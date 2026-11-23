@@ -1,0 +1,61 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Third Party Services
+    |--------------------------------------------------------------------------
+    |
+    | This file is for storing the credentials for third party services such
+    | as Resend, Postmark, AWS, and more. This file provides the de facto
+    | location for this type of information, allowing packages to have
+    | a conventional file to locate the various service credentials.
+    |
+    */
+
+    'postmark' => [
+        'key' => env('POSTMARK_API_KEY'),
+    ],
+
+    'resend' => [
+        'key' => env('RESEND_API_KEY'),
+    ],
+
+    'ses' => [
+        'key' => env('AWS_ACCESS_KEY_ID'),
+        'secret' => env('AWS_SECRET_ACCESS_KEY'),
+        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+    ],
+
+    'ringkaspaham' => [
+        'enabled' => (bool) env('RINGKASPAHAM_ENABLED', in_array(env('APP_ENV'), ['local', 'testing'], true)),
+        'url' => env('RINGKASPAHAM_URL', 'https://xnxbsiypnhudunrdhzpk.supabase.co/rest/v1'),
+        'anon_key' => env('RINGKASPAHAM_ANON_KEY'),
+    ],
+
+    'singapay' => [
+        'base_url' => env('SINGAPAY_BASE_URL', 'https://sandbox-payment-b2b.singapay.id'),
+        'partner_id' => env('SINGAPAY_PARTNER_ID'),
+        'client_id' => env('SINGAPAY_CLIENT_ID'),
+        'client_secret' => env('SINGAPAY_CLIENT_SECRET'),
+        'account_id' => env('SINGAPAY_ACCOUNT_ID'),
+    ],
+
+    'openai' => [
+        'realtime_url' => env('OPENAI_REALTIME_URL', 'wss://api.openai.com/v1/realtime'),
+        'responses_url' => env('OPENAI_RESPONSES_URL', 'https://api.openai.com/v1/responses'),
+    ],
+
+    'ffmpeg' => [
+        'path' => env('FFMPEG_PATH', 'ffmpeg'),
+    ],
+
+    'slack' => [
+        'notifications' => [
+            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
+            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
+        ],
+    ],
+
+];

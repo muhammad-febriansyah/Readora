@@ -1,0 +1,162 @@
+<?php
+
+use App\Enums\BookStatus;
+use App\Models\Announcement;
+use App\Models\Banner;
+use App\Models\Book;
+use App\Models\BookComment;
+use App\Models\CommentReport;
+use App\Models\DeviceToken;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
+
+function publishedCommentBook(): Book
+{
+    return Book::factory()->create(['status' => BookStatus::Published]);
+}
+
+test('only live banners are returned in the language', function () {
+    Banner::query()->create(['placement' => 'home_top', 'title' => ['id' => 'Promo', 'en' => 'Deal'], 'is_active' => true]);
+    Banner::query()->create(['placement' => 'home_top', 'title' => ['id' => 'Mati'], 'is_active' => false]);
+    Banner::query()->create(['placement' => 'home_top', 'title' => ['id' => 'Lewat'], 'is_active' => true, 'ends_at' => now()->subDay()]);
+    Banner::query()->create(['placement' => 'popup', 'title' => ['id' => 'Popup'], 'is_active' => true]);
+
+    $this->getJson(route('api.v1.banners.index', ['placement' => 'home_top']))
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.title', 'Promo');
+});
+
+test('admins can create a banner and non admins cannot', function () {
+    $this->actingAs(User::factory()->create())->post(route('admin.banners.store'), [])->assertForbidden();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.banners.store'), ['placement' => 'home_top', 'title' => ['id' => 'Promo'], 'link_url' => 'https://readora.id/promo', 'is_active' => '1'])
+        ->assertRedirect();
+
+    expect(Banner::query()->firstOrFail()->title)->toBe(['id' => 'Promo']);
+});
+
+test('banner links must be https', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.banners.store'), ['placement' => 'home_top', 'title' => ['id' => 'Promo'], 'link_url' => 'javascript:alert(1)'])
+        ->assertSessionHasErrors('link_url');
+});
+
+test('members see announcements and can mark them read', function () {
+    $user = User::factory()->create(['created_at' => now()->subDay()]);
+    $announcement = Announcement::query()->create(['title' => ['id' => 'Buku baru'], 'body' => ['id' => 'Ada buku baru'], 'published_at' => now()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.notifications.index'))
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.is_read', false);
+
+    $this->postJson(route('api.v1.notifications.read', $announcement))->assertOk();
+    $this->postJson(route('api.v1.notifications.read', $announcement))->assertOk();
+
+    $this->getJson(route('api.v1.notifications.index'))->assertJsonPath('data.0.is_read', true);
+});
+
+test('admins can publish announcements', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.announcements.store'), ['title' => ['id' => 'Info'], 'body' => ['id' => 'Isi info']])
+        ->assertRedirect(route('admin.announcements.index'));
+
+    expect(Announcement::query()->firstOrFail()->published_at)->not->toBeNull();
+});
+
+test('a device token moves to the latest signed in user', function () {
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+
+    $this->actingAs($first, 'sanctum')->putJson(route('api.v1.devices.store'), ['token' => 'fcm-token', 'platform' => 'android'])->assertOk();
+    $this->actingAs($second, 'sanctum')->putJson(route('api.v1.devices.store'), ['token' => 'fcm-token', 'platform' => 'android'])->assertOk();
+
+    expect(DeviceToken::query()->count())->toBe(1)
+        ->and(DeviceToken::query()->firstOrFail()->user_id)->toBe($second->id);
+});
+
+test('verified members can comment and everyone can read', function () {
+    $book = publishedCommentBook();
+    $user = User::factory()->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.books.comments.store', $book->slug), ['body' => 'Ringkasannya bagus'])
+        ->assertCreated()
+        ->assertJsonPath('data.is_mine', true);
+
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))->assertJsonCount(1, 'data');
+});
+
+test('unverified members cannot comment', function () {
+    $book = publishedCommentBook();
+
+    $this->actingAs(User::factory()->unverified()->create(), 'sanctum')
+        ->postJson(route('api.v1.books.comments.store', $book->slug), ['body' => 'Ringkasannya bagus'])
+        ->assertUnprocessable();
+});
+
+test('comment responses do not expose author emails', function () {
+    $book = publishedCommentBook();
+    $author = User::factory()->create(['email' => 'rahasia@example.test']);
+    BookComment::query()->create(['user_id' => $author->id, 'book_id' => $book->id, 'body' => 'Komentar']);
+
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))->assertDontSee('rahasia@example.test');
+});
+
+test('hidden comments and comments from deactivated users are not listed', function () {
+    $book = publishedCommentBook();
+    BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => $book->id, 'body' => 'Tersembunyi', 'is_hidden' => true]);
+    BookComment::query()->create(['user_id' => User::factory()->create(['deactivated_at' => now()])->id, 'book_id' => $book->id, 'body' => 'Nonaktif']);
+
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))->assertJsonCount(0, 'data');
+});
+
+test('blocked users disappear for the reader', function () {
+    $book = publishedCommentBook();
+    $author = User::factory()->create();
+    BookComment::query()->create(['user_id' => $author->id, 'book_id' => $book->id, 'body' => 'Komentar']);
+    $reader = User::factory()->create();
+
+    $this->actingAs($reader, 'sanctum')->putJson(route('api.v1.blocks.store', $author))->assertOk();
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))->assertJsonCount(0, 'data');
+
+    $this->deleteJson(route('api.v1.blocks.destroy', $author))->assertOk();
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))->assertJsonCount(1, 'data');
+});
+
+test('members can report comments but not their own', function () {
+    $book = publishedCommentBook();
+    $author = User::factory()->create();
+    $comment = BookComment::query()->create(['user_id' => $author->id, 'book_id' => $book->id, 'body' => 'Komentar']);
+
+    $this->actingAs($author, 'sanctum')->postJson(route('api.v1.comments.report', $comment), ['reason' => 'spam'])->assertNotFound();
+    $this->actingAs(User::factory()->create(), 'sanctum')->postJson(route('api.v1.comments.report', $comment), ['reason' => 'spam'])->assertOk();
+
+    expect(CommentReport::query()->count())->toBe(1);
+});
+
+test('members cannot delete another member comment', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar']);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')->deleteJson(route('api.v1.comments.destroy', $comment))->assertNotFound();
+
+    expect(BookComment::query()->whereKey($comment->id)->exists())->toBeTrue();
+});
+
+test('admins can moderate reported comments', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar buruk']);
+    CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'spam']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(route('admin.comments.index', ['state' => 'reported']))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/comments/index')->has('comments.data', 1)->where('comments.data.0.reports_count', 1));
+
+    $this->post(route('admin.comments.toggle', $comment))->assertRedirect();
+    expect($comment->refresh()->is_hidden)->toBeTrue();
+
+    $this->post(route('admin.comments.toggle', $comment))->assertRedirect();
+    expect($comment->refresh()->is_hidden)->toBeFalse()->and(CommentReport::query()->count())->toBe(0);
+});

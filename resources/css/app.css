@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@theme {
+    --font-sans:
+        'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-badge-success: var(--badge-success);
+    --color-badge-success-foreground: var(--badge-success-foreground);
+    --color-badge-warning: var(--badge-warning);
+    --color-badge-warning-foreground: var(--badge-warning-foreground);
+    --color-badge-danger: var(--badge-danger);
+    --color-badge-danger-foreground: var(--badge-danger-foreground);
+    --color-badge-info: var(--badge-info);
+    --color-badge-info-foreground: var(--badge-info-foreground);
+    --color-badge-violet: var(--badge-violet);
+    --color-badge-violet-foreground: var(--badge-violet-foreground);
+    --color-badge-orange: var(--badge-orange);
+    --color-badge-orange-foreground: var(--badge-orange-foreground);
+    --color-badge-teal: var(--badge-teal);
+    --color-badge-teal-foreground: var(--badge-teal-foreground);
+    --color-badge-neutral: var(--badge-neutral);
+    --color-badge-neutral-foreground: var(--badge-neutral-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    color-scheme: light;
+    --background: #f7f8fd;
+    --foreground: oklch(0.145 0 0);
+    --card: #ffffff;
+    --card-foreground: oklch(0.145 0 0);
+    --popover: #ffffff;
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: #016040;
+    --primary-foreground: #ffffff;
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.5 0 0);
+    --accent: #e6f2ed;
+    --accent-foreground: #016040;
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(0.577 0.245 27.325);
+    --badge-success: #dcfce7;
+    --badge-success-foreground: #166534;
+    --badge-warning: #fef3c7;
+    --badge-warning-foreground: #92400e;
+    --badge-danger: #fee2e2;
+    --badge-danger-foreground: #991b1b;
+    --badge-info: #dbeafe;
+    --badge-info-foreground: #1e40af;
+    --badge-violet: #ede9fe;
+    --badge-violet-foreground: #5b21b6;
+    --badge-orange: #ffedd5;
+    --badge-orange-foreground: #9a3412;
+    --badge-teal: #ccfbf1;
+    --badge-teal-foreground: #115e59;
+    --badge-neutral: #e2e8f0;
+    --badge-neutral-foreground: #334155;
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: #016040;
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --radius: 0.625rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: #016040;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e6f2ed;
+    --sidebar-accent-foreground: #016040;
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: #016040;
+}
+
+@utility card-clean {
+    border-radius: 1rem;
+    background-color: var(--card);
+    color: var(--card-foreground);
+    transition: box-shadow 0.3s ease-in-out;
+
+    &:hover,
+    &:focus-visible {
+        box-shadow: inset 0 0 0 2px var(--primary);
+        outline: none;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+}

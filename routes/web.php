@@ -1,0 +1,102 @@
+<?php
+
+use App\Http\Controllers\Admin\AffiliateController;
+use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\AuthorController;
+use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\BookController;
+use App\Http\Controllers\Admin\BookTranslationController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CommentController;
+use App\Http\Controllers\Admin\ContentPageController;
+use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\DeepDiveController;
+use App\Http\Controllers\Admin\MembershipPlanController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\RefundRequestController;
+use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\Admin\SubCategoryController;
+use App\Http\Controllers\Admin\SummaryAudioController;
+use App\Http\Controllers\Admin\SummaryController;
+use App\Http\Controllers\Admin\SummaryTranslationController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UserMembershipController;
+use App\Http\Controllers\BookContentController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', HomeController::class)->name('home');
+Route::get('books/{slug}/content', BookContentController::class)->name('books.content');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+});
+
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::redirect('settings', '/admin/settings/general')->name('settings.index');
+    Route::get('settings/{group}', [SiteSettingController::class, 'edit'])->name('settings.edit');
+    Route::post('settings/{group}', [SiteSettingController::class, 'update'])->name('settings.update');
+
+    Route::resource('categories', CategoryController::class)->except('show');
+    Route::scopeBindings()->prefix('categories/{category}/sub-categories')->name('categories.sub-categories.')->group(function () {
+        Route::post('/', [SubCategoryController::class, 'store'])->name('store');
+        Route::put('{sub_category}', [SubCategoryController::class, 'update'])->name('update');
+        Route::delete('{sub_category}', [SubCategoryController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::resource('authors', AuthorController::class)->except('show');
+
+    Route::resource('users', UserController::class);
+    Route::post('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::post('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+    Route::scopeBindings()->prefix('users/{user}/memberships')->name('users.memberships.')->group(function () {
+        Route::post('/', [UserMembershipController::class, 'store'])->name('store');
+        Route::put('{membership}', [UserMembershipController::class, 'update'])->name('update');
+        Route::post('{membership}/revoke', [UserMembershipController::class, 'revoke'])->name('revoke');
+    });
+
+    Route::resource('plans', MembershipPlanController::class)->except('show');
+    Route::resource('coupons', CouponController::class)->except('show');
+    Route::resource('orders', OrderController::class)->only(['index', 'show']);
+    Route::get('refunds', [RefundRequestController::class, 'index'])->name('refunds.index');
+    Route::post('refunds/{refund}/approve', [RefundRequestController::class, 'approve'])->name('refunds.approve');
+    Route::post('refunds/{refund}/reject', [RefundRequestController::class, 'reject'])->name('refunds.reject');
+
+    Route::get('affiliates', [AffiliateController::class, 'index'])->name('affiliates.index');
+    Route::put('affiliates/{affiliate}', [AffiliateController::class, 'update'])->name('affiliates.update');
+    Route::get('withdrawals', [AffiliateController::class, 'withdrawals'])->name('withdrawals.index');
+    Route::post('withdrawals/{withdrawal}/resolve', [AffiliateController::class, 'resolveWithdrawal'])->name('withdrawals.resolve');
+
+    Route::resource('banners', BannerController::class)->except('show');
+    Route::resource('announcements', AnnouncementController::class)->only(['index', 'store', 'destroy']);
+    Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
+    Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
+    Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+
+    Route::prefix('content/{type}')->name('content.')->group(function () {
+        Route::get('/', [ContentPageController::class, 'index'])->name('index');
+        Route::get('create', [ContentPageController::class, 'create'])->name('create');
+        Route::post('/', [ContentPageController::class, 'store'])->name('store');
+        Route::get('{contentPage}/edit', [ContentPageController::class, 'edit'])->name('edit');
+        Route::put('{contentPage}', [ContentPageController::class, 'update'])->name('update');
+        Route::delete('{contentPage}', [ContentPageController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::resource('books', BookController::class)->except('show');
+    Route::delete('books/{book}/translations/{locale}', [BookTranslationController::class, 'destroy'])->name('books.translations.destroy');
+    Route::post('books/{book}/deep-dives/{locale}', [DeepDiveController::class, 'store'])->middleware('throttle:10,1')->name('books.deep-dives.store');
+    Route::put('books/{book}/deep-dives/{locale}', [DeepDiveController::class, 'update'])->name('books.deep-dives.update');
+
+    Route::scopeBindings()->prefix('books/{book}/summaries')->name('books.summaries.')->group(function () {
+        Route::post('/', [SummaryController::class, 'store'])->name('store');
+        Route::delete('{summary}', [SummaryController::class, 'destroy'])->name('destroy');
+        Route::get('{summary}/{locale}', [SummaryTranslationController::class, 'edit'])->name('translations.edit');
+        Route::put('{summary}/{locale}', [SummaryTranslationController::class, 'update'])->name('translations.update');
+        Route::delete('{summary}/{locale}', [SummaryTranslationController::class, 'destroy'])->name('translations.destroy');
+        Route::post('{summary}/{locale}/audio', [SummaryAudioController::class, 'store'])->middleware('throttle:10,1')->name('translations.audio.store');
+        Route::get('{summary}/{locale}/audio', [SummaryAudioController::class, 'show'])->name('translations.audio.show');
+    });
+});
+
+require __DIR__.'/settings.php';

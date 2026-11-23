@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Books\SaveBookAction;
+use App\Enums\BookStatus;
+use App\Enums\ContentLocale;
+use App\Enums\SettingGroup;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SaveBookRequest;
+use App\Models\Book;
+use App\Models\BookTranslation;
+use App\Models\DeepDiveReport;
+use App\Models\Summary;
+use App\Models\SummaryTranslation;
+use App\Repositories\BookRepository;
+use App\Repositories\SettingRepository;
+use App\Services\Speech\SummaryAudioStorage;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class BookController extends Controller
+{
+    /**
+     * List books for admins.
+     */
+    public function index(Request $request, BookRepository $books): Response
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'integer'],
+            'status' => ['nullable', Rule::enum(BookStatus::class)],
+            'sort' => ['nullable', Rule::in(BookRepository::ADMIN_SORTABLE_COLUMNS)],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'per_page' => ['nullable', 'integer', Rule::in(BookRepository::ADMIN_PAGE_SIZES)],
+        ]);
+
+        $search = filled($filters['search'] ?? null) ? trim($filters['search']) : null;
+        $categoryId = isset($filters['category']) ? (int) $filters['category'] : null;
+        $status = $filters['status'] ?? null;
+        $sort = $filters['sort'] ?? null;
+        $direction = $filters['direction'] ?? 'asc';
+        $perPage = (int) ($filters['per_page'] ?? 20);
+
+        return Inertia::render('admin/books/index', [
+            'books' => $books->paginateForAdmin($search, $categoryId, $status, $sort, $direction, $perPage)->through(fn (Book $book): array => [
+                'id' => $book->id,
+                'title' => $book->title,
+                'author' => $book->author,
+                'cover_url' => $book->cover_url,
+                'category' => $book->category->name,
+                'status' => $book->status->value,
+                'access_level' => $book->access_level->value,
+                'locales' => $book->translations->map(fn (BookTranslation $translation): string => $translation->locale->value)->values(),
+                'summaries_count' => (int) $book->getAttribute('summaries_count'),
+                'updated_at' => $book->updated_at?->toIso8601String(),
+            ]),
+            'categories' => $books->categoryFilterOptions(),
+            'filters' => [
+                'search' => $search,
+                'category' => $categoryId,
+                'status' => $status,
+                'sort' => $sort,
+                'direction' => $direction,
+                'per_page' => $perPage,
+            ],
+            'pageSizes' => BookRepository::ADMIN_PAGE_SIZES,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a book.
+     */
+    public function create(BookRepository $books, SettingRepository $settings): Response
+    {
+        return Inertia::render('admin/books/create', [
+            'categories' => $books->categoryOptions(),
+            'locales' => $this->localeOptions($settings),
+            'defaultLocale' => $settings->group(SettingGroup::Content)['default_locale'],
+        ]);
+    }
+
+    /**
+     * Store a new book.
+     */
+    public function store(SaveBookRequest $request, SaveBookAction $saveBook): RedirectResponse
+    {
+        $book = $saveBook->handle($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Buku dibuat. Sekarang tambahkan ringkasannya.']);
+
+        return to_route('admin.books.edit', $book);
+    }
+
+    /**
+     * Show the form for editing a book and its summaries.
+     */
+    public function edit(Book $book, BookRepository $books, SettingRepository $settings): Response
+    {
+        $book->load([
+            'translations:id,book_id,locale,title,overview,learning_points,author_bio,tags',
+            'summaries:id,book_id,duration_minutes',
+            'summaries.translations:id,summary_id,locale,status,word_count',
+            'summaries.translations.audio:id,summary_translation_id,status',
+        ]);
+
+        $translations = $book->translations->mapWithKeys(fn (BookTranslation $translation): array => [
+            $translation->locale->value => [
+                'title' => $translation->title,
+                'overview' => $translation->overview,
+                'learning_points' => implode("\n", $translation->learning_points ?? []),
+                'author_bio' => $translation->author_bio,
+                'tags' => implode(', ', $translation->tags ?? []),
+            ],
+        ]);
+        $savedLocales = $translations->keys()->all();
+        $content = $settings->group(SettingGroup::Content);
+
+        if ($translations->isEmpty()) {
+            $translations = collect([$content['default_locale'] => [
+                'title' => $book->title,
+                'overview' => null,
+                'learning_points' => '',
+                'author_bio' => null,
+                'tags' => implode(', ', $book->tags ?? []),
+            ]]);
+        }
+
+        return Inertia::render('admin/books/edit', [
+            'book' => [
+                'id' => $book->id,
+                'slug' => $book->slug,
+                'title' => $book->title,
+                'author' => $book->author,
+                'category_id' => $book->category_id,
+                'sub_category_id' => $book->sub_category_id,
+                'tier' => $book->tier,
+                'status' => $book->status->value,
+                'access_level' => $book->access_level->value,
+                'is_featured' => $book->is_featured,
+                'is_popular' => $book->is_popular,
+                'rating' => $book->rating,
+                'rating_count' => $book->rating_count,
+                'cover_url' => $book->cover_url,
+                'translations' => $translations->toArray(),
+                'saved_locales' => $savedLocales,
+            ],
+            'summaries' => $book->summaries->sortBy('duration_minutes')->values()->map(fn (Summary $summary): array => [
+                'id' => $summary->id,
+                'duration_minutes' => $summary->duration_minutes,
+                'translations' => (object) $summary->translations->mapWithKeys(fn (SummaryTranslation $translation): array => [
+                    $translation->locale->value => [
+                        'status' => $translation->status->value,
+                        'word_count' => $translation->word_count,
+                        'audio_status' => $translation->audio?->status->value,
+                    ],
+                ])->all(),
+            ]),
+            'categories' => $books->categoryOptions(),
+            'locales' => $this->localeOptions($settings, $savedLocales),
+            'durationOptions' => $content['summary_durations'],
+            'deepDives' => fn (): object => (object) DeepDiveReport::query()
+                ->where('book_id', $book->id)
+                ->get(['id', 'book_id', 'locale', 'status', 'content', 'error_message', 'updated_at'])
+                ->mapWithKeys(fn (DeepDiveReport $report): array => [
+                    $report->locale->value => [
+                        'status' => $report->status->value,
+                        'content' => $report->content,
+                        'error_message' => $report->error_message,
+                        'is_running' => $report->isRunning(),
+                        'updated_at' => $report->updated_at?->toIso8601String(),
+                    ],
+                ])
+                ->all(),
+        ]);
+    }
+
+    /**
+     * Update a book.
+     */
+    public function update(SaveBookRequest $request, Book $book, SaveBookAction $saveBook): RedirectResponse
+    {
+        $saveBook->handle($request->validated(), $book);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Buku disimpan.']);
+
+        return to_route('admin.books.edit', $book);
+    }
+
+    /**
+     * Delete a book with its translations, summaries, and cover.
+     */
+    public function destroy(Book $book, SummaryAudioStorage $audioStorage): RedirectResponse
+    {
+        $coverPath = $book->cover_image_path;
+        $audioPaths = $audioStorage->pathsFor(
+            SummaryTranslation::query()->whereHas('summary', fn ($query) => $query->whereBelongsTo($book)),
+        );
+
+        $book->delete();
+        $audioStorage->delete($audioPaths);
+
+        if ($coverPath !== null) {
+            Storage::disk(SaveBookAction::DISK)->delete($coverPath);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Buku dihapus.']);
+
+        return to_route('admin.books.index');
+    }
+
+    /**
+     * Active languages plus any language the book already has content in.
+     *
+     * @param  list<string>  $savedLocales
+     * @return list<array{value: string, label: string}>
+     */
+    private function localeOptions(SettingRepository $settings, array $savedLocales = []): array
+    {
+        $activeLocales = $settings->group(SettingGroup::Content)['languages'];
+        $options = [];
+
+        foreach (ContentLocale::cases() as $locale) {
+            if (in_array($locale->value, [...$activeLocales, ...$savedLocales], true)) {
+                $options[] = ['value' => $locale->value, 'label' => $locale->label()];
+            }
+        }
+
+        return $options;
+    }
+}

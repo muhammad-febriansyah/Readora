@@ -1,0 +1,29 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\ContentLocale;
+use App\Models\Category;
+use App\Models\CategoryTranslation;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<CategoryTranslation>
+ */
+class CategoryTranslationFactory extends Factory
+{
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'category_id' => Category::factory(),
+            'locale' => ContentLocale::Indonesian,
+            'name' => fake()->unique()->words(2, true),
+            'description' => fake()->sentence(),
+        ];
+    }
+}
