@@ -1,0 +1,207 @@
+# Audit Performa Load Data — Readora
+
+Tanggal: 28 November 2026 · Fase 0 (read-only, belum ada kode yang diubah)
+
+## Ringkasan
+
+- **Hari ini belum ada halaman yang lambat.** Semua halaman dan endpoint yang diukur selesai di bawah 31 ms dengan 4–20 query. Penyebabnya data lokal masih kecil: `summary_translations`, `summary_chapters`, dan `reading_progress` kosong, dan hanya ada 2 summary.
+- **Risiko terbesar muncul saat data tumbuh:**
+  - Statistik per buku di analytics (5 subquery berkorelasi untuk *semua* buku di setiap halaman).
+  - Polling 4–5 detik di editor buku dan editor ringkasan, yang tetap membangun ulang seluruh props, termasuk teks panjang.
+  - Filter "buku yang bisa dibaca" di API (`EXISTS` bersarang di setiap halaman).
+  - Leaderboard tanpa cache.
+- **Biaya tetap di setiap request:**
+  - Cache store `database`: setiap `Cache::get` = 1 query.
+  - Rate limiter API ikut memakai cache store yang sama.
+  - `SettingRepository` dibaca berulang tanpa memo, sampai 7× per request.
+- **Frontend sudah cukup sehat:**
+  - Halaman sudah lazy (54 chunk dinamis).
+  - ApexCharts sudah `React.lazy`.
+  - Semua search sudah di-debounce 300 ms.
+  - Masalah utamanya: visit list/filter tidak memakai `only: [...]`, jadi setiap ketikan search menghitung ulang semua props.
+
+## Metodologi
+
+- **Baseline backend:** skrip sementara (di luar repo) yang memanggil HTTP kernel langsung untuk 34 halaman/endpoint GET.
+  - Sebagai admin, member, dan guest, dengan header Inertia dan auth Sanctum.
+  - Semua berjalan di dalam satu transaksi DB yang di-rollback, jadi data lokal tidak berubah.
+  - Dua pass per halaman: pass 1 cache dingin, pass 2 cache hangat. Tabel di bawah memakai pass 2.
+- **Data lokal saat diukur:** 1.528 buku, 1.190 penulis, 121 user, 77 order, 14 kategori, 2 summary, 0 summary_translations, 0 reading_progress, 117 search_logs.
+- **Lingkungan:** MySQL, `CACHE_STORE=database`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `APP_ENV=local`.
+- **Bundle:** output `npm run build` (Vite+/rolldown), ukuran mentah dan gzip.
+- **Audit kode:** controller Inertia, API V1, repository/action/service, migration, dan `resources/js`.
+
+> Karena data kecil, angka baseline lebih berguna sebagai pembanding sebelum/sesudah (jumlah query, payload) daripada sebagai ukuran kecepatan. Prioritas di bawah memperhitungkan pertumbuhan data.
+
+## Baseline (pass 2, cache hangat)
+
+| Halaman / endpoint | Status | Query | Waktu query | Total | Payload | Query duplikat |
+|---|---|---|---|---|---|---|
+| `GET /` (guest) | 200 | 10 | 5,4 ms | 15,3 ms | 13,9 KB | `count(*) books` ×2, cache ×2 |
+| `GET /dashboard` (member) | 200 | 4 | 0,6 ms | 3,2 ms | 0,8 KB | – |
+| `GET /books/{slug}/content` (member) | 200 | 8 | 1,4 ms | 3,7 ms | 0,1 KB | cache ×3 |
+| `GET /dashboard` (admin) | 200 | 5 | 0,8 ms | 3,1 ms | 0,8 KB | – |
+| `admin/books` | 200 | 10 | 1,7 ms | 10,8 ms | 9,1 KB | cache ×2 |
+| `admin/books/create` | 200 | 10 | 1,4 ms | 7,4 ms | 3,5 KB | cache ×4 |
+| `admin/books/{id}/edit` | 200 | **20** | 3,6 ms | 11,7 ms | 4,3 KB | cache ×4 |
+| `admin/books/{id}/setup` | 200 | 13 | 1,6 ms | 5,5 ms | 1,5 KB | cache ×6 |
+| `admin/books/lookup?search=a` | 200 | 7 | 4,0 ms | 7,3 ms | 5,8 KB | – |
+| `admin/summaries` | 200 | 11 | 2,2 ms | 7,2 ms | 2,3 KB | cache ×3 |
+| `admin/summaries?view=missing` | 200 | 12 | 4,8 ms | 13,8 ms | 7,9 KB | cache ×3 |
+| `admin/analytics` | 200 | 10 | 2,2 ms | 7,5 ms | 2,5 KB | – |
+| `admin/analytics/books` | 200 | 7 | **9,4 ms** (dingin 17,7) | 16,6 ms | 8,4 KB | – |
+| `admin/analytics/search` | 200 | 9 | 1,7 ms | 6,5 ms | 1,8 KB | – |
+| `admin/activity` | 200 | 9 | 1,7 ms | 7,4 ms | 7,0 KB | – |
+| `admin/users` | 200 | 7 | 1,3 ms | 8,3 ms | 6,7 KB | – |
+| `admin/users/{id}` | 200 | 13 | 2,1 ms | 5,7 ms | 1,5 KB | – |
+| `admin/orders` | 200 | 9 | 1,5 ms | 8,7 ms | 7,0 KB | – |
+| `admin/authors` | 200 | 8 | 2,5 ms (dingin 21,6) | 10,2 ms | 5,3 KB | – |
+| `admin/categories` | 200 | 8 | 1,6 ms | 6,6 ms | 2,7 KB | – |
+| `admin/comments` | 200 | 6 | 1,0 ms | 4,2 ms | 1,4 KB | – |
+| `admin/coupons` | 200 | 6 | 1,0 ms | 4,3 ms | 1,4 KB | – |
+| `admin/content/blog` | 200 | 6 | 0,9 ms | 4,2 ms | 1,5 KB | – |
+| `admin/settings/general` | 200 | 6 | 0,9 ms | 3,3 ms | 1,0 KB | cache ×3 |
+| `api/v1/books` | 200 | 7 | 1,0 ms | 2,0 ms | 0,5 KB | cache ×4 |
+| `api/v1/categories` | 200 | 7 | 1,0 ms | 1,7 ms | 0,0 KB | cache ×4 |
+| `api/v1/authors/{slug}` | 200 | 9 | 1,2 ms | 2,0 ms | 0,1 KB | cache ×4 |
+| `api/v1/settings` | 200 | 9 | 1,1 ms | 1,6 ms | 0,2 KB | **cache ×7** + `lock for update` |
+| `api/v1/plans` | 200 | 7 | 0,9 ms | 1,4 ms | 0,0 KB | cache ×4 |
+| `api/v1/banners` | 200 | 7 | 0,9 ms | 1,5 ms | 0,0 KB | cache ×4 |
+| `api/v1/library/continue` | 200 | 7 | 0,9 ms | 1,6 ms | 0,0 KB | cache ×4 |
+| `api/v1/me` | 200 | 7 | 1,1 ms | 1,9 ms | 0,2 KB | cache ×4 |
+
+Catatan:
+
+- **Endpoint detail buku tidak terukur.** `api/v1/books/{slug}` dan `.../summaries/{id}` mengembalikan 404, karena tidak ada buku yang sudah terbit dan punya summary terbit di data lokal. Endpoint ini perlu diukur ulang dengan seed yang sesuai sebelum Fase 1.
+- **Rincian kolom "cache ×N":** jumlah `select * from cache where key in (?)` per request, berasal dari `SettingRepository::stored()` dan rate limiter. Di API, setiap request `throttle:api` juga menulis ke tabel `cache` (`lock for update` + `update`).
+- **Query yang selalu ada di halaman web:** `sessions` select + update (session driver `database`).
+
+## Bundle frontend
+
+| Chunk | Mentah | Gzip | Dimuat di |
+|---|---|---|---|
+| `react-apexcharts.esm` | 934 KB | 273 KB | Hanya halaman analytics, sudah `React.lazy` (`components/charts/apex-chart.tsx:6`) |
+| `rich-text-field` (Tiptap) | 415 KB | 130 KB | Hanya `admin/content/form` dan `admin/summaries/edit` |
+| `wayfinder` (sebenarnya vendor inti: react-dom, Inertia, qs) | 377 KB | 116 KB | Semua halaman (static import entry) |
+| `app` (entry + layout + shell admin) | 192 KB | 47 KB | Semua halaman, termasuk guest/welcome |
+| `date-time-field` (react-day-picker + date-fns) | 100 KB | 27 KB | banners, coupons, activity, users/show |
+| `data-table` (TanStack Table) | 55 KB | 14 KB | Halaman list admin |
+
+- JS awal setiap halaman: sekitar **651 KB mentah** (15 file static import dari entry).
+- CSS `app`: 125 KB.
+
+## Temuan
+
+Severity: **H** = tinggi, **M** = sedang, **L** = rendah.
+
+### A. Lintas halaman (setiap request)
+
+| # | Temuan | Lokasi | Sev |
+|---|---|---|---|
+| A1 | **Cache store `database`.** Setiap `Cache::get` = 1 SELECT plus unserialize. Rate limiter `throttle:api` menulis ke tabel `cache` dengan transaksi + `lockForUpdate` di setiap request API. | `.env` `CACHE_STORE`, `AppServiceProvider.php:62`, `routes/api.php:38` | H (prod) |
+| A2 | **`SettingRepository::stored()` tanpa memo per request.** Tercatat sampai 6× di `admin/books/{id}/setup` dan 7× di `api/v1/settings`. | `SettingRepository.php:20-23, 117-128`, `BookSetupController.php:47,49,53,65`, `CatalogController.php:24-25` | M |
+| A3 | **`share()` menghitung `branding()` secara eager di setiap request web**, termasuk JSON, redirect POST, dan stream audio. | `HandleInertiaRequests.php:41` | M |
+| A4 | **`auth.user` mengirim model User utuh**, misalnya `deactivated_at`, `show_on_leaderboard`, dan `two_factor_confirmed_at`. | `HandleInertiaRequests.php:51` | L |
+| A5 | **Sanctum menulis `last_used_at`** di setiap request API yang terautentikasi. | bawaan Sanctum | L–M |
+| A6 | **`notificationCount` dihitung di setiap full visit admin**, termasuk setiap ketikan search, karena visit list tidak memakai `only`. | `HandleInertiaRequests.php:54-56` | L |
+
+### B. Halaman admin / web (Inertia)
+
+| # | Temuan | Lokasi | Sev |
+|---|---|---|---|
+| B1 | **Statistik per buku:** 5 subquery berkorelasi (readers, completed, listeners, saves, comments) dihitung untuk *semua* buku sebelum `LIMIT`, karena default sort `readers_count`. Akan memburuk seiring `reading_progress` tumbuh. | `AnalyticsRepository.php:132-153` | H |
+| B2 | **Polling di edit buku membangun ulang seluruh props.** Poll `deepDives` tiap 4 s dan `summaries` tiap 5 s memakai `only`, tapi `book`, `summaries`, `categories`, dan `locales` bukan closure. Setiap poll menjalankan sekitar 14 query, termasuk `load()` 7 relasi dan `SELECT *` books dengan JSON `ai_profile`. | `BookController.php:157-236`, `deep-dive-panel.tsx:35`, `summary-matrix.tsx:89` | H |
+| B3 | **Polling di editor ringkasan memuat ulang longText semua bab** dan JSON draf setiap 4–5 s. | `SummaryTranslationController.php:32-94`, `summaries/edit.tsx:48`, `summary-draft-panel.tsx:81` | H |
+| B4 | **Visit list tidak memakai `only`.** Search, filter, sort, dan ganti halaman di semua halaman list menghitung ulang semua props plus shared props. Terburuk di `admin/summaries`: `counts()` menjalankan 4 agregat, termasuk `whereDoesntHave` bersarang ke 1.528 buku, di setiap ketikan. | `hooks/use-list-table.ts:64-74`, `pages/admin/books/index.tsx:178-189`, `pages/welcome.tsx:72-76`, `SummaryLibraryController.php:58,165-176` | H |
+| B5 | **Overview dashboard admin tanpa cache.** Sekitar 12 agregat per kunjungan, meski sudah `Inertia::defer`. | `DashboardController.php:50-98` | M |
+| B6 | **Analytics overview menghitung `revenue()` + `funnel()` secara sinkron**, tanpa cache dan tanpa defer. Di-prefetch saat hover sidebar, jadi hover saja sudah memicu query berat. | `AnalyticsRepository.php:70-124`, `AnalyticsController.php:27-32,72-75`, `nav-main.tsx:38` | M |
+| B7 | **`relatedPreview` di edit buku** adalah closure tapi tidak di-defer. Scan katalog lewat `RelatedBookFinder` di setiap full load. | `BookController.php:235`, `RelatedBookFinder.php:26-44` | M |
+| B8 | **Katalog publik:** `mainCategoryCounts()` (`whereHas` + `withCount`, tanpa select) dan `count()` buku dihitung di setiap kunjungan guest, plus `count(*)` ganda. | `HomeController.php:32-33`, `BookRepository.php:119-131,164-167` | M |
+| B9 | **Query redundan kecil:** `translations()->pluck` padahal relasi sudah di-load, `book()->first()` untuk `ai_profile` yang sudah ada, dan `isLastActiveAdmin` dihitung 2×. | `BookSetupController.php:66`, `SummaryTranslationController.php:94`, `UserController.php:104-105,122,126` | L |
+| B10 | **`BookContentController` memuat `SELECT *` books**, termasuk `ai_profile`. Buku managed tidak di-cache. | `BookContentController.php:23-27,57-75` | L |
+
+### C. API V1 (Flutter)
+
+| # | Temuan | Lokasi | Sev |
+|---|---|---|---|
+| C1 | **`books.index`:** filter `whereHas('summaries.translations')` (EXISTS bersarang) dijalankan di query halaman *dan* di COUNT paginasi. Sort `created_at` / `rating` / `rating_count` tidak punya index, jadi filesort. | `Api/V1/BookController.php:63-70,169-176` | H |
+| C2 | **`books.show`:** `RelatedBookFinder` tanpa cache di setiap view. Polanya OR + EXISTS + `ORDER BY CASE`, total sekitar 20 query per endpoint. | `RelatedBookFinder.php:26-44`, `Api/V1/BookController.php:157-161` | H |
+| C3 | **Leaderboard:** GROUP BY atas `reading_progress ⋈ users` di setiap request, tanpa cache. Periode `all` men-scan semua baris yang selesai. | `LearningController.php:228-244` | H |
+| C4 | **`summaries.show`:** setiap bab mengirim `content` (HTML) *dan* `content_text` (regex dihitung di setiap request), jadi payload sekitar 2×. Tanpa cache. | `SummaryController.php:56-63`, `HtmlSanitizer.php:97-113` | M–H |
+| C5 | **Endpoint referensi tanpa cache dan tanpa HTTP cache header:** categories (2 subquery berkorelasi per kategori), plans, faqs, testimonials, banners, pages. | `CatalogController.php:43-53,91`, `MarketingController.php`, `EngagementController.php:26-31` | M |
+| C6 | **Playlists & reading plans memakai `get()` tanpa batas**, masing-masing eager-load sampai 100 buku. | `LearningController.php:102-106,166-170` | M |
+| C7 | **Audio:** setiap HTTP Range request (seek) mengulang binding, 3 eager load, cek membership, dan `exists` di disk. | `AudioController.php:24-36` | M |
+| C8 | **`updateProgress` (ping sering):** EXISTS membership 2×, lalu streak `firstOrCreate` + `lockForUpdate` + update di setiap ping. | `ReadingController.php:44,53`, `ContentAccess.php:44`, `RecordReadingProgressAction.php:44-59` | M |
+| C9 | **Search pakai `LIKE '%…%'`** di books dan book_translations, jadi full scan. | `Api/V1/BookController.php:49-54`, `BookRepository.php:104,220-221` | M |
+| C10 | **Binding `{book:slug}` memakai `SELECT *`**, termasuk JSON `ai_profile`. | `routes/api.php:54-56,103` | L–M |
+
+### D. Index database (MySQL; FK sudah otomatis ter-index)
+
+| Index usulan | Dipakai di | Sev |
+|---|---|---|
+| `books(status, created_at, id)` | Sort default katalog API | H |
+| `reading_progress(completed_at, user_id)` | Leaderboard | H |
+| `books(category_id, status)` | Filter kategori API, categories, related | M |
+| `books(status, rating_count)` / `(status, rating, rating_count)` | Sort rating API, related | M |
+| `users(role, created_at)` | Funnel analytics, dashboard, list user admin | M |
+| `orders(status, paid_at)` | Revenue analytics | M |
+| `orders(status, expires_at)` | `ExpireOrdersCommand` (cron) | M |
+| `orders(created_at)`, `summary_translations(updated_at)` | Sort default list admin | L |
+
+### E. Frontend
+
+| # | Temuan | Lokasi | Sev |
+|---|---|---|---|
+| E1 | **Visit list tanpa `only`.** Lihat B4. | `use-list-table.ts:64` | H |
+| E2 | **Setiap ketikan di editor ringkasan berat:** `JSON.stringify` semua bab 2×, `countWords` semua bab 2×, `getHTML()`, dan render ulang semua editor Tiptap. | `pages/admin/summaries/edit.tsx:61-62,126-172`, `rich-text-field.tsx:113-117` | M |
+| E3 | **Shell admin ada di entry chunk** (sidebar, definisi Wayfinder sekitar 20 controller admin, notification sheet). Guest/welcome ikut mengunduh sekitar 47 KB gz. | `app.tsx:4-6`, `app-sidebar.tsx:3-22` | M |
+| E4 | **Prefetch sidebar ke halaman analytics memicu query berat saat hover.** Lihat B6. | `nav-main.tsx:38` | M |
+| E5 | **Tiptap dan date picker belum lazy** di dalam halaman yang memakainya. Dampaknya kecil karena keduanya sudah terpisah per halaman. | `rich-text-field.tsx:2-6`, `user-history.tsx` | L |
+| E6 | **Konten buku di welcome di-fetch ulang setiap dialog dibuka**, tanpa cache. | `pages/welcome.tsx:396` | L |
+
+Sudah baik dan tidak perlu diubah:
+
+- Page resolver lazy (default `@inertiajs/vite`, tanpa `eager`).
+- ApexCharts sudah `React.lazy`.
+- Semua search sudah di-debounce 300 ms.
+- Semua polling sudah memakai `only` dan bersyarat.
+- Semua list admin sudah dipaginasi server, jadi virtualisasi tidak perlu.
+- Ikon lucide memakai named import.
+- Tidak ditemukan N+1 yang lolos dari `preventLazyLoading`.
+- Accessor `*_url` tidak menjalankan query.
+
+## Ranking prioritas
+
+| Urutan | Temuan | Dampak | Effort | Fase |
+|---|---|---|---|---|
+| 1 | B4/E1: `only` di `useListTable`, `books/index`, `welcome` + `counts()`/kategori jadi closure atau `Inertia::once` | Tinggi | Rendah | 3 |
+| 2 | B2 + B3: props non-poll di edit buku dan editor ringkasan jadi closure; `chapters` dipisah dari props yang di-poll | Tinggi | Rendah–sedang | 1 |
+| 3 | A2 + A3: memo `SettingRepository::stored()` per request (`Cache::memo()` atau properti), `branding` jadi closure | Sedang (semua request) | Rendah | 2 |
+| 4 | D: migration index baru (`books`, `reading_progress`, `users`, `orders`) | Tinggi saat data tumbuh | Rendah | 1 |
+| 5 | C3 + C5: cache leaderboard, categories, plans, faqs, testimonials, banners dengan invalidasi di Action | Tinggi (API) | Sedang | 2 |
+| 6 | B5 + B6 + E4: `Cache::flexible` overview dashboard dan analytics per periode; `Inertia::defer` + `<Deferred>` skeleton di analytics | Sedang | Sedang | 2–3 |
+| 7 | C2 + B7: cache hasil `RelatedBookFinder` per (buku, locale); `relatedPreview` jadi `Inertia::defer` | Tinggi (API) | Sedang | 2–3 |
+| 8 | B1: statistik per buku (agregat per metrik + cache, atau tabel ringkasan terjadwal) | Tinggi saat data tumbuh | Sedang–tinggi | 1–2 |
+| 9 | B8: cache hitungan kategori dan total buku di katalog publik | Sedang | Rendah | 2 |
+| 10 | C1: biaya EXISTS + COUNT di katalog API (lihat "Butuh keputusan") | Tinggi | Tinggi | 1 |
+| 11 | E2: editor ringkasan (`ChapterEditor` memo, word count per bab, debounce `onChange`) | Sedang | Sedang | 4 |
+| 12 | C8 + C7 + A5: memo membership per request, early-return streak, cache keputusan akses audio, kurangi tulis `last_used_at` | Sedang | Sedang | 1–2 |
+| 13 | B9, B10, C6, C10, A4, E3, E5, E6: perbaikan kecil | Rendah | Rendah | 1–4 |
+
+## Butuh keputusan sebelum dikerjakan
+
+Item berikut mengubah perilaku, kontrak API, atau infrastruktur, sehingga di luar aturan "tanpa mengubah behavior":
+
+1. **Cache/rate-limiter ke Redis (A1).** Ini perubahan infrastruktur, masuk checklist Fase 5. Di production dampaknya paling besar untuk API.
+2. **Format `content_text` di `summaries.show` (C4).** Menghapus salah satu field mengubah kontrak API untuk Flutter. Alternatif yang aman: simpan plain text saat bab disimpan, atau cache payload.
+3. **Search FULLTEXT (C9).** Mengubah hasil pencarian: pencocokan kata, bukan substring.
+4. **Denormalisasi locale yang bisa dibaca atau `simplePaginate` di katalog API (C1).** Denormalisasi butuh tabel/kolom baru. `simplePaginate` menghilangkan `total` dan `last_page` di response API.
+5. **Tabel ringkasan statistik buku (B1).** Tabel baru plus scheduler. Alternatif yang lebih ringan: cache agregat.
+6. **Playlists/reading plans dipaginasi (C6).** Mengubah bentuk response API.
+
+## Belum terverifikasi
+
+- Endpoint API detail buku dan summary belum diukur (404 di data lokal). Butuh seed buku terbit dengan summary terbit.
+- Jumlah query rate limiter per request API hanya terlihat sebagian (cache ×4 + 1 lock + 1 update di `api/v1/settings`).
+- Klaim agent audit yang tidak saya cek baris per baris: C5–C10, B9–B10, E2–E6.
+- Yang sudah saya cocokkan langsung ke kode: B1, B2, C1, C3, C4, A1–A3, dan `only` di `use-list-table`.
