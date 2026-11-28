@@ -3,6 +3,8 @@
 use App\Enums\BookAccessLevel;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Enums\SummaryReportCategory;
+use App\Enums\SummaryReportStatus;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Highlight;
@@ -13,6 +15,7 @@ use App\Models\ReadingStreak;
 use App\Models\SavedBook;
 use App\Models\Summary;
 use App\Models\SummaryChapter;
+use App\Models\SummaryReport;
 use App\Models\SummaryTranslation;
 use App\Models\User;
 
@@ -203,4 +206,69 @@ test('members can write, update, and delete notes', function () {
     $this->deleteJson(route('api.v1.notes.destroy', $noteId))->assertOk();
 
     expect(Note::query()->count())->toBe(0);
+});
+
+test('readers can report a mistake in the summary version they read', function () {
+    $content = readableSummary(BookAccessLevel::Free);
+    $reader = User::factory()->create();
+
+    $this->actingAs($reader, 'sanctum')
+        ->postJson(route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]), [
+            'category' => 'typo',
+            'chapter_id' => $content['second']->id,
+            'message' => '  Ada salah ketik di paragraf kedua.  ',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('message', 'Laporan diterima. Terima kasih sudah membantu.');
+
+    $report = SummaryReport::query()->sole();
+
+    expect($report->summary_translation_id)->toBe($content['translation']->id)
+        ->and($report->summary_chapter_id)->toBe($content['second']->id)
+        ->and($report->user_id)->toBe($reader->id)
+        ->and($report->category)->toBe(SummaryReportCategory::Typo)
+        ->and($report->message)->toBe('Ada salah ketik di paragraf kedua.')
+        ->and($report->status)->toBe(SummaryReportStatus::Open);
+});
+
+test('repeating the same open summary report does not create duplicates', function () {
+    $content = readableSummary();
+    $this->actingAs(User::factory()->create(), 'sanctum');
+    $url = route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]);
+
+    $this->postJson($url, ['category' => 'audio'])->assertCreated();
+    $this->postJson($url, ['category' => 'audio'])->assertOk();
+
+    expect(SummaryReport::query()->count())->toBe(1);
+});
+
+test('summary reports are validated', function (array $payload, string $field, string $message) {
+    $content = readableSummary();
+    $otherChapter = readableSummary()['first'];
+
+    $payload = array_map(fn (mixed $value) => $value === 'other-chapter' ? $otherChapter->id : $value, $payload);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]), $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field => $message]);
+})->with([
+    'missing category' => [[], 'category', 'Kolom kategori wajib diisi.'],
+    'unknown category' => [['category' => 'hoax'], 'category', 'Pilih kategori laporan yang tersedia.'],
+    'other needs a message' => [['category' => 'other'], 'message', 'Tulis pesan untuk laporan kategori Lainnya.'],
+    'chapter from another summary' => [['category' => 'typo', 'chapter_id' => 'other-chapter'], 'chapter_id', 'Bab tidak ditemukan di ringkasan ini.'],
+]);
+
+test('summary reports need a signed in reader and a published version', function () {
+    $content = readableSummary();
+    $url = route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]);
+
+    $this->postJson($url, ['category' => 'typo'])->assertUnauthorized();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->withHeader('Accept-Language', 'en')
+        ->postJson($url, ['category' => 'typo'])
+        ->assertNotFound();
+
+    expect(SummaryReport::query()->count())->toBe(0);
 });

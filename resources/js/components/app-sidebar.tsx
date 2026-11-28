@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, Banknote, FileText, FolderTree, GalleryHorizontal, Handshake, LayoutGrid, LibraryBig, Megaphone, MessageSquare, Newspaper, ReceiptText, RotateCcw, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, Banknote, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, LayoutGrid, LibraryBig, Megaphone, MessageSquare, Newspaper, ReceiptText, RotateCcw, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
@@ -13,6 +13,7 @@ import { index as plansIndex } from '@/actions/App/Http/Controllers/Admin/Member
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/Admin/OrderController';
 import { index as refundsIndex } from '@/actions/App/Http/Controllers/Admin/RefundRequestController';
 import { edit as editSiteSettings } from '@/actions/App/Http/Controllers/Admin/SiteSettingController';
+import { index as summaryReportsIndex } from '@/actions/App/Http/Controllers/Admin/SummaryReportController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/Admin/UserController';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -77,6 +78,7 @@ export function AppSidebar() {
                           { title: 'Banner', href: bannersIndex(), icon: GalleryHorizontal, isActive: url.startsWith('/admin/banners') },
                           { title: 'Pengumuman', href: announcementsIndex(), icon: Megaphone, isActive: url.startsWith('/admin/announcements') },
                           { title: 'Komentar', href: commentsIndex(), icon: MessageSquare, isActive: url.startsWith('/admin/comments') },
+                          { title: 'Laporan Ringkasan', href: summaryReportsIndex(), icon: Flag, isActive: url.startsWith('/admin/summary-reports') },
                       ],
                   },
                   {

@@ -69,3 +69,28 @@ export type AdminCommentsPageProps = {
     filters: AdminListFilters & { state: 'reported' | 'visible' | 'hidden' | null };
     pageSizes: number[];
 };
+
+export type SummaryReportStatus = 'open' | 'resolved' | 'dismissed';
+
+export type AdminSummaryReportRow = {
+    id: number;
+    book: { id: number; title: string };
+    summary: { id: number; duration_minutes: number };
+    locale: { value: string; label: string };
+    chapter: { position: number; title: string } | null;
+    category: { value: string; label: string };
+    message: string | null;
+    reporter: { name: string; email: string } | null;
+    status: SummaryReportStatus;
+    admin_note: string | null;
+    resolver: string | null;
+    created_at: string | null;
+    resolved_at: string | null;
+};
+
+export type AdminSummaryReportsPageProps = {
+    reports: Paginated<AdminSummaryReportRow>;
+    filters: AdminListFilters & { status: SummaryReportStatus | null; category: string | null };
+    pageSizes: number[];
+    categories: { value: string; label: string }[];
+};

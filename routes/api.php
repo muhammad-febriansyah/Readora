@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReadingController;
 use App\Http\Controllers\Api\V1\SeatController;
 use App\Http\Controllers\Api\V1\SummaryController;
+use App\Http\Controllers\Api\V1\SummaryReportController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('orders/{order}/refund', [OrderController::class, 'requestRefund'])->middleware('throttle:6,1')->name('orders.refund');
 
             Route::put('books/{book:slug}/summaries/{summary}/progress', [ReadingController::class, 'updateProgress'])->scopeBindings()->name('books.summaries.progress');
+            Route::post('books/{book:slug}/summaries/{summary}/reports', [SummaryReportController::class, 'store'])->scopeBindings()->middleware('throttle:10,1')->name('books.summaries.reports.store');
             Route::get('library/continue', [ReadingController::class, 'continueReading'])->name('library.continue');
             Route::get('library/saved', [ReadingController::class, 'savedBooks'])->name('library.saved');
             Route::put('library/saved/{book:slug}', [ReadingController::class, 'saveBook'])->name('library.saved.store');

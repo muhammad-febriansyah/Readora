@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\SubCategoryController;
 use App\Http\Controllers\Admin\SummaryAudioController;
 use App\Http\Controllers\Admin\SummaryController;
+use App\Http\Controllers\Admin\SummaryReportController;
 use App\Http\Controllers\Admin\SummaryTranslationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserMembershipController;
@@ -73,8 +74,11 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::resource('announcements', AnnouncementController::class)->only(['index', 'store', 'destroy']);
     Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
-    Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
     Route::delete('comments/{comment}/reports', [CommentController::class, 'dismissReports'])->name('comments.reports.destroy');
+    Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::get('summary-reports', [SummaryReportController::class, 'index'])->name('summary-reports.index');
+    Route::post('summary-reports/{report}/resolve', [SummaryReportController::class, 'resolve'])->name('summary-reports.resolve');
+    Route::post('summary-reports/{report}/dismiss', [SummaryReportController::class, 'dismiss'])->name('summary-reports.dismiss');
 
     Route::post('content/images', ContentImageController::class)->middleware('throttle:30,1')->name('content.images.store');
 
