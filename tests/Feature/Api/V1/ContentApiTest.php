@@ -243,3 +243,28 @@ test('book details take the author bio from the author profile in the language',
         ->assertJsonPath('data.author_bio', 'Bio Indonesia')
         ->assertJsonPath('data.author_profiles.0.bio', 'Bio Indonesia');
 });
+
+test('cached category counts include a book as soon as it is published', function () {
+    $category = Category::factory()->create();
+    [$first] = publishedBook();
+    $first->update(['category_id' => $category->id]);
+    $this->getJson(route('api.v1.categories.index'))->assertJsonPath('data.0.books_count', 1);
+
+    [$second] = publishedBook();
+    $second->update(['category_id' => $category->id]);
+
+    $this->getJson(route('api.v1.categories.index'))->assertJsonPath('data.0.books_count', 2);
+});
+
+test('cached related books drop a book as soon as it is unpublished', function () {
+    $category = Category::factory()->create();
+    [$book] = publishedBook();
+    [$related] = publishedBook();
+    $book->update(['category_id' => $category->id]);
+    $related->update(['category_id' => $category->id]);
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonPath('data.related_books.0.slug', $related->slug);
+
+    $related->update(['status' => BookStatus::Draft]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(0, 'data.related_books');
+});

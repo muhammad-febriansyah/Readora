@@ -16,12 +16,22 @@ class RelatedBookFinder
 {
     public const int LIMIT = 6;
 
+    public function __construct(private CatalogCache $catalogCache) {}
+
     /**
      * IDs of related books in display order.
      *
      * @return list<int>
      */
     public function ids(Book $book, ContentLocale $locale, int $limit = self::LIMIT): array
+    {
+        return $this->catalogCache->remember("related-books:{$book->id}:{$locale->value}:{$limit}", fn (): array => $this->find($book, $locale, $limit));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function find(Book $book, ContentLocale $locale, int $limit): array
     {
         $authorIds = $book->authors()->pluck('authors.id')->all();
 

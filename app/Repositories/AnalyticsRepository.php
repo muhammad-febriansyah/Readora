@@ -12,8 +12,10 @@ use App\Models\SavedBook;
 use App\Models\SearchLog;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 class AnalyticsRepository
 {
@@ -32,6 +34,11 @@ class AnalyticsRepository
     public const string DEFAULT_PERIOD = '30d';
 
     private const int TOP_SEARCH_TERMS = 20;
+
+    /**
+     * Period reports stay fresh for two minutes, then are served stale for up to ten while they refresh.
+     */
+    private const array REPORT_TTL = [120, 600];
 
     /**
      * The start, end, and bucket size of a period, ending today.
@@ -66,6 +73,15 @@ class AnalyticsRepository
      * @return array{series: list<array{date: string, revenue: int, orders: int}>, total: int, orders: int, average_order: int, previous_total: int, change_percent: float|null}
      */
     public function revenue(array $period): array
+    {
+        return $this->rememberForPeriod('revenue', $period, fn (): array => $this->calculateRevenue($period));
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable, granularity: 'day'|'month'}  $period
+     * @return array{series: list<array{date: string, revenue: int, orders: int}>, total: int, orders: int, average_order: int, previous_total: int, change_percent: float|null}
+     */
+    private function calculateRevenue(array $period): array
     {
         $daily = Order::query()
             ->where('status', OrderStatus::Paid)
@@ -111,6 +127,15 @@ class AnalyticsRepository
      * @return array{registered: int, ordered: int, paid: int}
      */
     public function funnel(array $period): array
+    {
+        return $this->rememberForPeriod('funnel', $period, fn (): array => $this->calculateFunnel($period));
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $period
+     * @return array{registered: int, ordered: int, paid: int}
+     */
+    private function calculateFunnel(array $period): array
     {
         $cohort = fn (): Builder => User::query()
             ->where('role', UserRole::User)
@@ -169,6 +194,15 @@ class AnalyticsRepository
      */
     public function searches(array $period): array
     {
+        return $this->rememberForPeriod('searches', $period, fn (): array => $this->calculateSearches($period));
+    }
+
+    /**
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $period
+     * @return array{total: int, zero_results: int, top: list<array{term: string, searches: int, results: int}>, missing: list<array{term: string, searches: int, last_searched_at: string|null}>}
+     */
+    private function calculateSearches(array $period): array
+    {
         $inPeriod = fn (): Builder => SearchLog::query()->whereBetween('created_at', [$period['start'], $period['end']]);
 
         $top = $inPeriod()
@@ -204,5 +238,19 @@ class AnalyticsRepository
             'top' => $top,
             'missing' => $missing,
         ];
+    }
+
+    /**
+     * Cache a period report. The key holds the period's dates, so a new day starts a new report.
+     *
+     * @template TValue
+     *
+     * @param  array{start: CarbonImmutable, end: CarbonImmutable}  $period
+     * @param  Closure(): TValue  $callback
+     * @return TValue
+     */
+    private function rememberForPeriod(string $report, array $period, Closure $callback): mixed
+    {
+        return Cache::flexible("analytics:{$report}:{$period['start']->toDateString()}:{$period['end']->toDateString()}", self::REPORT_TTL, $callback);
     }
 }

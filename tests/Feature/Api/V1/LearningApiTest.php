@@ -183,3 +183,14 @@ test('members are hidden from the leaderboard by default and can opt in', functi
         ->putJson(route('api.v1.me.leaderboard'), ['show_on_leaderboard' => true])
         ->assertJsonPath('data.show_on_leaderboard', true);
 });
+
+test('a member who hides from the cached leaderboard disappears at once', function () {
+    $user = User::factory()->create();
+    $user->forceFill(['show_on_leaderboard' => true])->save();
+    finishSummary($user);
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.leaderboard'))->assertJsonCount(1, 'data');
+
+    $this->putJson(route('api.v1.me.leaderboard'), ['show_on_leaderboard' => false])->assertOk();
+
+    $this->getJson(route('api.v1.leaderboard'))->assertJsonCount(0, 'data');
+});

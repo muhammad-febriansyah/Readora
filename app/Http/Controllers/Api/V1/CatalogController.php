@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\BookStatus;
+use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
 use App\Http\Controllers\Controller;
 use App\Models\Author;
@@ -10,6 +11,7 @@ use App\Models\Category;
 use App\Models\MembershipPlan;
 use App\Models\SubCategory;
 use App\Repositories\SettingRepository;
+use App\Services\CatalogCache;
 use App\Services\ContentLocaleResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,10 +38,18 @@ class CatalogController extends Controller
     /**
      * Categories that hold at least one published book.
      */
-    public function categories(Request $request, ContentLocaleResolver $locales): JsonResponse
+    public function categories(Request $request, ContentLocaleResolver $locales, CatalogCache $catalogCache): JsonResponse
     {
         $locale = $locales->resolve($request);
 
+        return response()->json(['data' => $catalogCache->remember("api-categories:{$locale->value}", fn (): array => $this->categoryList($locale))]);
+    }
+
+    /**
+     * @return list<array{id: int, name: string, description: string|null, books_count: int, sub_categories: list<array{id: int, name: string}>}>
+     */
+    private function categoryList(ContentLocale $locale): array
+    {
         $categories = Category::query()
             ->select(['id', 'name'])
             ->whereHas('books', fn ($query) => $query->where('status', BookStatus::Published))
@@ -52,7 +62,7 @@ class CatalogController extends Controller
             ->orderBy('name')
             ->get();
 
-        return response()->json(['data' => $categories->map(fn (Category $category): array => [
+        return $categories->map(fn (Category $category): array => [
             'id' => $category->id,
             'name' => $category->translations->first()->name ?? $category->name,
             'description' => $category->translations->first()?->description,
@@ -60,8 +70,8 @@ class CatalogController extends Controller
             'sub_categories' => $category->subCategories->map(fn (SubCategory $subCategory): array => [
                 'id' => $subCategory->id,
                 'name' => $subCategory->translations->first()->name ?? $subCategory->name,
-            ])->values(),
-        ])->values()]);
+            ])->values()->all(),
+        ])->values()->all();
     }
 
     /**
@@ -86,20 +96,25 @@ class CatalogController extends Controller
     /**
      * Active membership plans.
      */
-    public function plans(): JsonResponse
+    public function plans(CatalogCache $catalogCache): JsonResponse
     {
-        $plans = MembershipPlan::query()->where('is_active', true)->orderBy('sort_order')->orderBy('price')->get();
-
-        return response()->json(['data' => $plans->map(fn (MembershipPlan $plan): array => [
-            'slug' => $plan->slug,
-            'name' => $plan->name,
-            'description' => $plan->description,
-            'price' => $plan->price,
-            'compare_at_price' => $plan->compare_at_price,
-            'currency' => 'IDR',
-            'seats' => $plan->seats,
-            'duration_days' => $plan->duration_days,
-            'is_lifetime' => $plan->duration_days === null,
-        ])->values()]);
+        return response()->json(['data' => $catalogCache->remember('api-plans', fn (): array => MembershipPlan::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('price')
+            ->get()
+            ->map(fn (MembershipPlan $plan): array => [
+                'slug' => $plan->slug,
+                'name' => $plan->name,
+                'description' => $plan->description,
+                'price' => $plan->price,
+                'compare_at_price' => $plan->compare_at_price,
+                'currency' => 'IDR',
+                'seats' => $plan->seats,
+                'duration_days' => $plan->duration_days,
+                'is_lifetime' => $plan->duration_days === null,
+            ])
+            ->values()
+            ->all())]);
     }
 }

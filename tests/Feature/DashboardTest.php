@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\SummaryAudio;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -88,6 +89,8 @@ test('the dashboard overview query count does not grow with data', function () {
     Book::factory()->count(2)->create();
     loadDashboardOverview($this, $admin);
 
+    // The overview is cached, so clear it to measure the queries that build it.
+    Cache::flush();
     DB::enableQueryLog();
     DB::flushQueryLog();
     loadDashboardOverview($this, $admin);
@@ -96,9 +99,26 @@ test('the dashboard overview query count does not grow with data', function () {
 
     Book::factory()->count(8)->create();
     SummaryAudio::factory()->count(4)->create(['status' => AudioStatus::Failed]);
+    Cache::flush();
     DB::flushQueryLog();
 
     loadDashboardOverview($this, $admin);
 
     expect(count(DB::getQueryLog()))->toBe($baseline);
+});
+
+test('the dashboard overview is served from cache and refreshes when a book changes', function () {
+    $admin = User::factory()->admin()->create();
+    $book = Book::factory()->create(['title' => 'Judul Lama']);
+    expect(loadDashboardOverview($this, $admin)['recent_books'][0]['title'])->toBe('Judul Lama');
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    loadDashboardOverview($this, $admin);
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql): bool => str_contains($sql, 'from "books"')))->toBeEmpty();
+    DB::disableQueryLog();
+
+    $book->update(['title' => 'Judul Baru']);
+
+    expect(loadDashboardOverview($this, $admin)['recent_books'][0]['title'])->toBe('Judul Baru');
 });

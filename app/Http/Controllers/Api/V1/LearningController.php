@@ -10,6 +10,7 @@ use App\Models\Highlight;
 use App\Models\Playlist;
 use App\Models\ReadingPlan;
 use App\Models\User;
+use App\Services\LeaderboardCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -224,12 +225,12 @@ class LearningController extends Controller
     /**
      * Rank members who opted in by summaries finished this week or overall.
      */
-    public function leaderboard(Request $request): JsonResponse
+    public function leaderboard(Request $request, LeaderboardCache $leaderboardCache): JsonResponse
     {
         $validated = $request->validate(['period' => ['nullable', Rule::in(['week', 'all'])]]);
         $period = $validated['period'] ?? 'week';
 
-        $rows = User::query()
+        $rows = $leaderboardCache->remember($period, fn (): array => User::query()
             ->join('reading_progress', 'reading_progress.user_id', '=', 'users.id')
             ->where('users.show_on_leaderboard', true)
             ->whereNull('users.deactivated_at')
@@ -239,15 +240,18 @@ class LearningController extends Controller
             ->orderByDesc('finished_count')
             ->orderBy('users.id')
             ->limit(50)
-            ->get(['users.id', 'users.name', DB::raw('count(*) as finished_count')]);
+            ->get(['users.id', 'users.name', DB::raw('count(*) as finished_count')])
+            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'finished_count' => (int) $user->getAttribute('finished_count')])
+            ->values()
+            ->all());
 
         return response()->json([
             'period' => $period,
-            'data' => $rows->values()->map(fn (User $user, int $index): array => [
+            'data' => collect($rows)->map(fn (array $row, int $index): array => [
                 'rank' => $index + 1,
-                'name' => $user->name,
-                'finished_count' => (int) $user->getAttribute('finished_count'),
-                'is_me' => $user->id === $request->user()->id,
+                'name' => $row['name'],
+                'finished_count' => $row['finished_count'],
+                'is_me' => $row['id'] === $request->user()->id,
             ]),
         ]);
     }

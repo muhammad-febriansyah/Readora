@@ -13,6 +13,7 @@ use App\Models\SubCategory;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use App\Repositories\BookRepository;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -218,6 +219,17 @@ it('does not let the catalog sync overwrite a book edited by an admin', function
 
     expect(Book::where('slug', 'book-0001')->value('title'))->toBe('Judul Admin');
     expect(Book::where('slug', 'book-0002')->value('title'))->toBe('Book 2');
+});
+
+it('counts synced catalog books at once despite the cached book count', function () {
+    Sleep::fake();
+    Book::factory()->create();
+    expect(app(BookRepository::class)->count())->toBe(1);
+
+    fakeRingkasPahamCatalog(2);
+    app(SyncRingkasPahamBooksAction::class)->handle();
+
+    expect(app(BookRepository::class)->count())->toBe(3);
 });
 
 it('does not let the cover sync replace a cover managed by an admin', function () {

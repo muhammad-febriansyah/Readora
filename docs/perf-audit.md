@@ -285,3 +285,56 @@ Gate: 627 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. `npm run
 - **B9 sebagian:** `isLastActiveAdmin` 2× dan `passkeys()->count()` di `admin/users/{id}`. Hanya terjadi saat membuka admin aktif lain, dampaknya kecil.
 - **C1 (EXISTS di katalog API):** butuh keputusan, lihat "Butuh keputusan".
 - **C10 (`SELECT *` di binding `{book:slug}`):** mengubah route binding untuk semua endpoint buku, jadi digabung dengan pekerjaan cache API di Fase 2.
+
+## Fase 2 — Shared props & cache
+
+Perubahan:
+
+- **`CatalogCache` (`app/Services/CatalogCache.php`):** `Cache::flexible()` dengan kunci yang memuat versi katalog. Segar 10 menit, lalu boleh dipakai basi sampai 1 jam sambil di-refresh di latar.
+  - **Data yang di-cache:**
+    - hitungan kategori dan total buku di katalog publik
+    - opsi kategori admin
+    - `api/v1/categories` per bahasa
+    - `api/v1/plans`
+    - hasil `RelatedBookFinder` per (buku, bahasa)
+  - **Invalidasi:** `saved`/`deleted` pada Book, BookTranslation, Summary, SummaryTranslation, Category(+Translation), SubCategory(+Translation), Author(+Translation), dan MembershipPlan memanggil `flush()`.
+    - Flush berjalan **setelah commit** (`DB::afterCommit`), supaya request lain tidak sempat menyimpan data lama di bawah versi baru.
+    - Upsert massal sync katalog (`BookRepository::upsertMany`) juga melakukan flush, karena upsert tidak memicu model event.
+- **Overview dashboard admin:** `CatalogCache` dengan TTL [60, 300]. Perubahan buku langsung terlihat, sedangkan angka penjualan dan pembaca boleh telat sekitar 1–5 menit.
+- **Analytics:** `revenue`, `funnel`, dan `searches` di-cache per tanggal periode dengan `Cache::flexible` [120, 600], sehingga hari baru otomatis memakai kunci baru.
+- **Leaderboard (`LeaderboardCache`):** [60, 300] per periode dan minggu. `is_me` tetap dihitung per request. Cache langsung dibuang saat `show_on_leaderboard`, `name`, atau `deactivated_at` user berubah, atau user dihapus, jadi opt-out langsung hilang dari daftar.
+- **Shared props:**
+  - `name` dan `site` menjadi closure (tidak dihitung saat partial reload).
+  - `auth.user` hanya berisi field yang dipakai frontend (`id, name, email, role, avatar_url, email_verified_at, created_at, updated_at`). Flag internal seperti `deactivated_at`, `show_on_leaderboard`, dan `two_factor_confirmed_at` tidak lagi dikirim.
+- **Test baru:**
+  - Kategori API langsung bertambah setelah buku terbit.
+  - Related books langsung kehilangan buku yang di-unpublish.
+  - Sync katalog langsung terhitung.
+  - Opt-out leaderboard langsung hilang.
+  - Overview dashboard dilayani dari cache, dan refresh saat buku berubah.
+  - Test lama "query count does not grow" di dashboard sekarang membersihkan cache sebelum mengukur, supaya tetap mendeteksi N+1 di perhitungan overview.
+
+### Sebelum → Fase 1 → Fase 2 (cache hangat, fixture yang sama)
+
+| Halaman / endpoint | Query | Waktu query |
+|---|---|---|
+| `api/v1/leaderboard?period=all` | 7 → 7 → 8 | 9,8 → 13,8 → **0,7 ms** |
+| `api/v1/categories` | 10 → 10 → 7 | 2,3 → 2,4 → **0,7 ms** |
+| `api/v1/books/{slug}` (related books di-cache) | 26 → 26 → 25 | 4,1 → 6,0 → **2,7 ms** |
+| `admin/books/{id}/edit` | 21 → 17 → 15 | 4,4 → 5,3 → **1,8 ms** |
+| `admin/analytics` | 10 → 8 → 5 | 3,4 → 1,4 → 0,9 ms |
+| `admin/analytics/search` | 9 → 7 → 4 | 1,4 → 1,1 → 0,5 ms |
+| `admin/analytics/books` | 7 → 5 → 5 | 1.222 → 48 → 36 ms |
+| `admin/books/create` | 9 → 5 → 4 | 1,7 → 1,0 → 0,5 ms |
+
+**Catatan penting:** jumlah query di tabel ini hampir tidak turun di Fase 2, karena cache store lokal adalah `database`. Setiap cache hit tetap berupa 1–2 query ke tabel `cache` (nilai + penanda waktu `flexible`). Waktunya turun karena query berat diganti lookup berdasarkan primary key. Dengan Redis di production, query-query itu hilang dari database. Ini memperkuat rekomendasi A1 (lihat Fase 5).
+
+Overview dashboard adalah deferred prop, jadi tidak ikut terukur di baris `admin dashboard`. Dampaknya dicakup oleh test cache dashboard.
+
+Gate: 636 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. Masalah format di `npm run check` tidak bertambah dari file Fase 2.
+
+### Belum dikerjakan di Fase 2
+
+- **`api/v1/faqs`, `testimonials`, `banners`:** tabel kecil dan dampaknya rendah. Banner punya jendela waktu tayang, jadi cache bisa menunda banner terjadwal. Tidak di-cache.
+- **`notificationCount`:** tetap dihitung di setiap full visit admin (1 `COUNT` ber-index). Dampaknya berkurang di Fase 3 lewat `only` pada visit list.
+- **Kategori di `SummaryLibraryController`:** file ini sedang diubah oleh pekerjaan lain di working tree (hapus massal ringkasan), jadi tidak disentuh supaya tidak tercampur.
