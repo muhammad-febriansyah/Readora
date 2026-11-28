@@ -1,20 +1,20 @@
 import { Form, Link, router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Ban, BadgeCheck, CalendarClock, Eye, Plus, ReceiptText, Save, X } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { create as createPlan } from '@/actions/App/Http/Controllers/Admin/MembershipPlanController';
 import { show as showOrder } from '@/actions/App/Http/Controllers/Admin/OrderController';
 import { revoke, store, update } from '@/actions/App/Http/Controllers/Admin/UserMembershipController';
-import { DateTimeField } from '@/components/admin/date-time-field';
 import { RowActions } from '@/components/admin/row-actions';
 import { OrderStatusBadge } from '@/components/admin/sales-badges';
-import { SelectField, TextareaField } from '@/components/admin/setting-fields';
+import { FieldShell, SelectField, TextareaField } from '@/components/admin/setting-fields';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ADMIN_FIELD_STYLES, formatDateTime, formatRupiah } from '@/lib/admin';
 import { MEMBERSHIP_STATUS_TONES } from '@/lib/badge-tones';
@@ -29,6 +29,9 @@ const MEMBERSHIP_STATUS_LABELS: Record<AdminUserMembershipStatus, string> = {
 };
 
 type FormErrors = Record<string, string | undefined>;
+
+/** The calendar is only needed once an admin picks an end date, so it loads on demand. */
+const DateTimeField = lazy(() => import('@/components/admin/date-time-field').then((module) => ({ default: module.DateTimeField })));
 
 function sourceLabel(membership: AdminUserMembership): string {
     if (membership.source === 'order') {
@@ -46,7 +49,20 @@ function AccessFields({ accessType, onAccessTypeChange, options, endsAt, note, e
     return (
         <>
             <SelectField name="access_type" label="Masa aktif" value={accessType} onValueChange={onAccessTypeChange} options={options} placeholder="Pilih masa aktif" required error={errors.access_type} />
-            {accessType === 'until' ? <DateTimeField name="ends_at" label="Berakhir pada" value={endsAt} error={errors.ends_at} required placeholder="Pilih tanggal berakhir" defaultTime="23:59" disablePast /> : <InputError message={errors.ends_at} />}
+            {accessType === 'until' ? (
+                <Suspense
+                    fallback={
+                        <FieldShell name="ends_at" label="Berakhir pada" error={errors.ends_at} required>
+                            <input type="hidden" name="ends_at" value={endsAt ?? ''} />
+                            <Skeleton className="h-11 w-full rounded-full" />
+                        </FieldShell>
+                    }
+                >
+                    <DateTimeField name="ends_at" label="Berakhir pada" value={endsAt} error={errors.ends_at} required placeholder="Pilih tanggal berakhir" defaultTime="23:59" disablePast />
+                </Suspense>
+            ) : (
+                <InputError message={errors.ends_at} />
+            )}
             <TextareaField name="note" label="Catatan" value={note} error={errors.note} maxLength={255} rows={2} placeholder="Contoh: kompensasi gangguan pembayaran" />
         </>
     );

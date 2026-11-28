@@ -379,3 +379,39 @@ Gate: 637 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. Masalah 
   - dismiss laporan ringkasan (`admin.summary-reports.dismiss`)
 
   Keduanya aksi cepat dengan hasil yang bisa ditebak.
+
+## Fase 4 — Bundle frontend
+
+Perubahan:
+
+- **Editor Tiptap lazy:**
+  - Implementasi editor dipindah ke `components/admin/rich-text-editor.tsx` dan dimuat dengan `React.lazy`.
+  - `rich-text-field.tsx` sekarang wrapper ringan dengan API yang sama, jadi pemanggil (`content/form`, `summaries/edit`) tidak berubah.
+  - Selama editor dimuat, fallback (Skeleton shadcn) sudah merender hidden input berisi nilai awal. Form yang disimpan sebelum editor siap tetap mengirim isinya.
+- **Date picker lazy di dialog membership (`user-history.tsx`):** `DateTimeField` (react-day-picker + date-fns) baru dimuat saat admin memilih "berakhir pada". Fallback-nya juga merender hidden input `ends_at`.
+- **Tidak dikerjakan:**
+  - **Virtualisasi:** semua list sudah dipaginasi server.
+  - **Shell admin di entry chunk (E3):** halaman guest hanya login dan katalog pengembangan, jadi biayanya dibayar sekali per sesi. Memecah layout menambah waterfall di setiap halaman admin.
+  - **`rollup-plugin-visualizer`:** dependency baru, dan ukuran chunk sudah terbaca dari manifest build.
+
+### Hasil bundle (gzip)
+
+| Ukuran | Sebelum | Sesudah |
+|---|---|---|
+| JS statis halaman `admin/content/form` | 350 KB | **219 KB** |
+| JS statis halaman `admin/summaries/edit` | 356 KB | **225 KB** |
+| JS statis halaman `admin/users/show` | 268 KB | **239 KB** |
+
+5 chunk terbesar sesudah Fase 4. Semua kecuali vendor inti dan entry kini dimuat sesuai kebutuhan:
+
+| Chunk | Mentah | Gzip | Dimuat |
+|---|---|---|---|
+| `react-apexcharts` | 934 KB | 272 KB | lazy, hanya grafik analytics |
+| `rich-text-editor` (Tiptap) | 415 KB | 130 KB | lazy, saat editor dirender |
+| vendor inti (react-dom, Inertia) | 341 KB | 104 KB | semua halaman |
+| `app` (entry + layout) | 193 KB | 47 KB | semua halaman |
+| `date-time-field` | 100 KB | 27 KB | form banner/kupon, activity log, dan lazy di dialog membership |
+
+Gate: 639 test lolos, `tsc` bersih, `npm run build` lolos.
+- Smoke test di browser: form blog baru memuat editor lazy beserta hidden input untuk tiap bahasa.
+- Dialog membership tidak diuji di browser, karena data lokal belum punya paket aktif.
