@@ -143,3 +143,50 @@ export type AdminRefundsPageProps = {
     filters: AdminListFilters & { status: RefundStatus | null };
     pageSizes: number[];
 };
+
+export type TransactionReportFilters = {
+    from: string;
+    to: string;
+    status: OrderStatus | null;
+    plan: number | null;
+    search: string | null;
+    per_page: number;
+};
+
+export type TransactionReportRow = {
+    id: number;
+    order_number: string;
+    created_at: string | null;
+    paid_at: string | null;
+    status: OrderStatus;
+    customer: { name: string; email: string } | null;
+    plan: string | null;
+    coupon: string | null;
+    subtotal: number;
+    discount: number;
+    total: number;
+    provider: string | null;
+};
+
+export type TransactionReportPageProps = {
+    filters: TransactionReportFilters;
+    summary: {
+        orders: number;
+        paid: number;
+        pending: number;
+        unpaid: number;
+        refunded: number;
+        gross: number;
+        discount: number;
+        net: number;
+        refunded_amount: number;
+        average: number;
+        conversion: number | null;
+    };
+    trend: { granularity: 'day' | 'month'; series: { date: string; revenue: number; orders: number; refunded: number }[] };
+    byPlan: { name: string; orders: number; revenue: number }[];
+    byCoupon: { code: string; orders: number; discount: number; revenue: number }[];
+    transactions: Paginated<TransactionReportRow>;
+    plans: { value: string; label: string }[];
+    pageSizes: number[];
+};

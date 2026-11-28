@@ -13,9 +13,12 @@ use App\Models\Category;
 use App\Models\SummaryDraft;
 use App\Models\SummaryTranslation;
 use App\Repositories\SettingRepository;
+use App\Services\Speech\SummaryAudioStorage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -62,6 +65,82 @@ class SummaryLibraryController extends Controller
             'summaries' => $filters['view'] === self::VIEW_SUMMARIES ? $this->summaries($filters) : null,
             'books' => $filters['view'] === self::VIEW_MISSING ? $this->booksWithoutSummaries($filters) : null,
         ]);
+    }
+
+    /**
+     * Delete one or more summary versions with their chapters and voice files.
+     */
+    public function destroy(Request $request, SummaryAudioStorage $audioStorage): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ], attributes: ['ids' => 'ringkasan']);
+
+        $translations = SummaryTranslation::query()->with('summary:id,book_id')->whereKey($validated['ids'])->get();
+        $audioPaths = $audioStorage->pathsFor(SummaryTranslation::query()->whereKey($translations->modelKeys()));
+
+        DB::transaction(fn () => $translations->each->delete());
+        $audioStorage->delete($audioPaths);
+        Book::query()->whereKey($translations->pluck('summary.book_id')->unique()->all())->get()->each->unpublishIfEmpty();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $translations->count().' ringkasan dihapus.']);
+
+        return back();
+    }
+
+    /**
+     * Publish the chosen draft summaries that are ready; the rest are skipped with a reason.
+     */
+    public function publish(Request $request, SettingRepository $settings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ], attributes: ['ids' => 'ringkasan']);
+
+        $requiresVoice = (bool) $settings->group(SettingGroup::Ai)['voice_enabled'];
+        $translations = SummaryTranslation::query()
+            ->with(['audio:id,summary_translation_id,status,content_hash', 'chapters:id,summary_translation_id,position,title,content'])
+            ->whereKey($validated['ids'])
+            ->where('status', SummaryStatus::Draft)
+            ->get();
+        $published = 0;
+        $withoutText = 0;
+        $withoutVoice = 0;
+
+        foreach ($translations as $translation) {
+            if ($translation->chapters->isEmpty()) {
+                $withoutText++;
+
+                continue;
+            }
+
+            $voiceMatchesText = $translation->audio?->status === AudioStatus::Ready
+                && $translation->audio->content_hash === SummaryTranslation::hashChapters($translation->chapters->all(), $translation->reflection);
+
+            if ($requiresVoice && ! $voiceMatchesText) {
+                $withoutVoice++;
+
+                continue;
+            }
+
+            $translation->update(['status' => SummaryStatus::Published, 'published_at' => $translation->published_at ?? now()]);
+            $published++;
+        }
+
+        $skipped = array_filter([
+            $withoutText > 0 ? "{$withoutText} belum punya teks" : null,
+            $withoutVoice > 0 ? "{$withoutVoice} voice-nya belum siap" : null,
+        ]);
+        $message = $published > 0 ? "{$published} ringkasan diterbitkan." : 'Tidak ada ringkasan yang diterbitkan.';
+
+        Inertia::flash('toast', [
+            'type' => $published > 0 ? 'success' : 'error',
+            'message' => $skipped === [] ? $message : $message.' Dilewati: '.implode(', ', $skipped).'.',
+        ]);
+
+        return back();
     }
 
     /**

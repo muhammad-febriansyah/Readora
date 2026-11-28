@@ -53,11 +53,12 @@ test('the summary step offers every active language with its title when there is
         ->get(route('admin.books.setup', $book))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/books/setup')
-            ->where('locales', [
-                ['value' => 'id', 'label' => 'Indonesia', 'title' => 'Kebiasaan Atomik'],
-                ['value' => 'en', 'label' => 'English', 'title' => 'Atomic Habits'],
-                ['value' => 'ms', 'label' => 'Melayu', 'title' => null],
-            ])
+            ->where('locales.0', ['value' => 'id', 'label' => 'Indonesia', 'title' => 'Kebiasaan Atomik', 'voice' => null, 'style' => null, 'default_voice' => 'marin'])
+            ->where('locales.1.title', 'Atomic Habits')
+            ->where('locales.2', ['value' => 'ms', 'label' => 'Melayu', 'title' => null, 'voice' => null, 'style' => null, 'default_voice' => 'marin'])
+            ->has('narrationVoices', 10)
+            ->has('narrationStyles', 5)
+            ->has('depths', 3)
             ->where('aiReady', true)
             ->where('voiceReady', true));
 });
@@ -67,7 +68,7 @@ test('the manual method creates the durations and opens the first editor', funct
     $book = bookReadyForSetup();
 
     $response = $this->actingAs(User::factory()->admin()->create())
-        ->post(route('admin.books.setup.store', $book), ['durations' => [10, 5], 'locales' => ['en', 'id'], 'method' => 'manual']);
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text_voice', 'durations' => [10, 5], 'locales' => ['en', 'id'], 'method' => 'manual']);
 
     $first = $book->summaries()->where('duration_minutes', 5)->sole();
     $response->assertRedirect(route('admin.books.summaries.translations.edit', [$book, $first, 'en']));
@@ -85,28 +86,37 @@ test('the ai method queues a draft for every duration and language that has no t
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)
-        ->post(route('admin.books.setup.store', $book), ['durations' => [5, 10], 'locales' => ['id', 'en'], 'method' => 'ai', 'notes' => 'Fokus ke sistem', 'auto_voice' => '1', 'chapter_count' => '4', 'style' => 'semi_formal'])
-        ->assertRedirect(route('admin.books.edit', $book))
-        ->assertInertiaFlash('toast.message', 'AI sedang menulis 3 ringkasan. Statusnya terlihat di tabel ringkasan.');
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text_voice', 'durations' => [5, 10], 'locales' => ['id', 'en'], 'method' => 'ai', 'notes' => 'Fokus ke sistem', 'chapter_count' => '4', 'style' => 'semi_formal', 'voices' => ['id' => ['voice' => 'cedar', 'style' => 'teacher'], 'en' => ['voice' => null, 'style' => null]]])
+        ->assertRedirect(route('admin.books.summaries.translations.edit', [$book, $written, 'en']))
+        ->assertInertiaFlash('toast.message', 'AI sedang menulis 3 ringkasan. Yang lain bisa dipantau di menu Ringkasan.');
 
     $drafts = SummaryDraft::query()->get();
 
     expect($drafts)->toHaveCount(3)
         ->and($drafts->every(fn (SummaryDraft $draft) => $draft->auto_apply && $draft->auto_voice && $draft->notes === 'Fokus ke sistem' && $draft->requested_by === $admin->id && $draft->chapter_count === 4 && $draft->style?->value === 'semi_formal'))->toBeTrue()
-        ->and($drafts->where('summary_id', $written->id)->pluck('locale.value')->all())->toBe(['en']);
+        ->and($drafts->where('summary_id', $written->id)->pluck('locale.value')->all())->toBe(['en'])
+        ->and($book->translations()->where('locale', 'id')->first(['narration_voice', 'narration_style'])->toArray())->toBe(['narration_voice' => 'cedar', 'narration_style' => 'teacher'])
+        ->and($book->translations()->where('locale', 'en')->value('narration_voice'))->toBeNull();
     Queue::assertPushed(GenerateSummaryDraft::class, 3);
 });
 
-test('voice is only requested when the admin ticks it', function () {
-    config(['services.openai.key' => 'sk-test-key-for-fake-http-only']);
+test('text only summaries are sized by chapters and depth and never get a voice', function () {
+    enableSetupVoice();
     Queue::fake();
     $book = bookReadyForSetup();
+    BookTranslation::query()->where('book_id', $book->id)->where('locale', 'id')->update(['narration_voice' => 'ash']);
 
     $this->actingAs(User::factory()->admin()->create())
-        ->post(route('admin.books.setup.store', $book), ['durations' => [5], 'locales' => ['id'], 'method' => 'ai'])
-        ->assertRedirect();
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text', 'durations' => [5], 'chapter_count' => 5, 'depth' => 'standard', 'locales' => ['id'], 'method' => 'ai', 'voices' => ['id' => ['voice' => 'cedar']]])
+        ->assertRedirect(route('admin.books.summaries.translations.edit', [$book, $book->summaries()->sole(), 'id']))
+        ->assertInertiaFlash('toast.message', 'AI sedang menulis ringkasan ini. Teksnya muncul otomatis begitu selesai.');
 
-    expect(SummaryDraft::query()->sole()->auto_voice)->toBeFalse();
+    $draft = SummaryDraft::query()->sole();
+    expect($book->summaries()->pluck('duration_minutes')->all())->toBe([8])
+        ->and($draft->auto_voice)->toBeFalse()
+        ->and($draft->chapter_count)->toBe(5)
+        ->and($draft->target_words)->toBe(1250)
+        ->and($book->translations()->where('locale', 'id')->value('narration_voice'))->toBe('ash');
 });
 
 test('the summary step is validated', function (array $payload, string $field, string $message) {
@@ -115,7 +125,7 @@ test('the summary step is validated', function (array $payload, string $field, s
     $book = bookReadyForSetup();
 
     $this->actingAs(User::factory()->admin()->create())
-        ->post(route('admin.books.setup.store', $book), ['durations' => [5], 'locales' => ['id'], 'method' => 'manual', ...$payload])
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text_voice', 'durations' => [5], 'locales' => ['id'], 'method' => 'manual', ...$payload])
         ->assertSessionHasErrors([$field => $message]);
 
     expect($book->summaries()->count())->toBe(0);
@@ -123,6 +133,9 @@ test('the summary step is validated', function (array $payload, string $field, s
     'no duration' => [['durations' => []], 'durations', 'Pilih minimal satu durasi.'],
     'inactive language' => [['locales' => ['ms']], 'locales.0', 'Bahasa ini tidak aktif.'],
     'ai without a key' => [['method' => 'ai'], 'method', 'Isi OPENAI_API_KEY di file .env untuk membuat ringkasan dengan AI.'],
+    'no output type' => [['output' => null], 'output', 'Kolom jenis ringkasan wajib diisi.'],
+    'text only without chapters' => [['output' => 'text', 'depth' => 'deep'], 'chapter_count', 'Pilih jumlah bab.'],
+    'unknown voice' => [['voices' => ['id' => ['voice' => 'robot']]], 'voices.id.voice', 'Suara ini tidak tersedia.'],
 ]);
 
 test('an auto applied draft becomes the summary text and queues the voice', function () {
@@ -130,7 +143,7 @@ test('an auto applied draft becomes the summary text and queues the voice', func
     Queue::fake([GenerateSummaryAudio::class]);
     Http::fake(['api.openai.com/*' => Http::response([
         'status' => 'completed',
-        'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['chapters' => [['title' => 'Kekuatan 1%', 'content' => 'Isi bab satu.'], ['title' => 'Sistem', 'content' => 'Isi bab dua.']]])]]]],
+        'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['chapters' => [['title' => 'Kekuatan 1%', 'content' => 'Isi bab satu.'], ['title' => 'Sistem', 'content' => 'Isi bab dua.']], 'key_points' => ['Poin satu.'], 'reflection' => 'Refleksi.'])]]]],
     ])]);
     $book = bookReadyForSetup();
     $summary = Summary::factory()->for($book)->create(['duration_minutes' => 5]);
@@ -143,6 +156,8 @@ test('an auto applied draft becomes the summary text and queues the voice', func
     expect($draft->refresh()->status)->toBe(SummaryDraftStatus::Applied)
         ->and($translation->status)->toBe(SummaryStatus::Draft)
         ->and($translation->chapters()->orderBy('position')->pluck('title')->all())->toBe(['Kekuatan 1%', 'Sistem'])
+        ->and($translation->key_points)->toBe(['Poin satu.'])
+        ->and($translation->reflection)->toBe('<p>Refleksi.</p>')
         ->and($translation->audio?->status)->toBe(AudioStatus::Pending);
     Queue::assertPushed(GenerateSummaryAudio::class, fn (GenerateSummaryAudio $job) => $job->translation->is($translation));
 });
@@ -182,11 +197,22 @@ test('choosing a language the book has no title in adds it with the original tit
     $book = bookReadyForSetup();
 
     $this->actingAs(User::factory()->admin()->create())
-        ->post(route('admin.books.setup.store', $book), ['durations' => [5], 'locales' => ['ms', 'id'], 'method' => 'manual'])
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text_voice', 'durations' => [5], 'locales' => ['ms', 'id'], 'method' => 'manual'])
         ->assertRedirect(route('admin.books.summaries.translations.edit', [$book, $book->summaries()->sole(), 'ms']));
 
     expect($book->translations()->where('locale', 'ms')->value('title'))->toBe('Atomic Habits')
         ->and($book->translations()->where('locale', 'id')->value('title'))->toBe('Kebiasaan Atomik');
 
     $this->get(route('admin.books.summaries.translations.edit', [$book, $book->summaries()->sole(), 'ms']))->assertOk();
+});
+
+test('a manual text only summary opens the editor with the chosen chapter count', function () {
+    Queue::fake();
+    $book = bookReadyForSetup();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.books.setup.store', $book), ['output' => 'text', 'chapter_count' => 4, 'depth' => 'concise', 'locales' => ['id'], 'method' => 'manual'])
+        ->assertRedirect(route('admin.books.summaries.translations.edit', [$book, $book->summaries()->sole(), 'id', 'chapters' => 4]));
+
+    expect($book->summaries()->value('duration_minutes'))->toBe(4);
 });

@@ -71,6 +71,18 @@ class SaveContentPageRequest extends FormRequest
     }
 
     /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'slug.required' => 'Isi judul minimal dalam satu bahasa. Slug dibuat otomatis dari judul.',
+        ];
+    }
+
+    /**
      * Get custom attributes for validator errors.
      *
      * @return array<string, string>

@@ -1,16 +1,21 @@
 <?php
 
 use App\Enums\AudioStatus;
+use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Enums\SettingGroup;
 use App\Enums\SummaryDraftStatus;
 use App\Enums\SummaryStatus;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Summary;
 use App\Models\SummaryAudio;
+use App\Models\SummaryChapter;
 use App\Models\SummaryDraft;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use App\Repositories\SettingRepository;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
@@ -93,4 +98,69 @@ test('books without summary text are listed with what they still need', function
             ->where('books.data.1.ai_running', false)
             ->where('books.data.2.title', 'Tanpa Judul Bahasa')
             ->where('books.data.2.has_translation', false));
+});
+
+test('admins can delete several summary versions at once with their voice files', function () {
+    Storage::fake('local');
+    ['atomic' => $atomic, 'sapiens' => $sapiens] = summaryLibrary();
+    $atomic->summary->book->update(['status' => BookStatus::Published]);
+    $atomic->audio->update(['file_path' => 'summary-audio/atomic.mp3']);
+    Storage::disk('local')->put('summary-audio/atomic.mp3', 'audio');
+    $kept = SummaryTranslation::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->from(route('admin.summaries.index'))
+        ->delete(route('admin.summaries.destroy'), ['ids' => [$atomic->id, $sapiens->id]])
+        ->assertRedirect(route('admin.summaries.index'))
+        ->assertInertiaFlash('toast.message', '2 ringkasan dihapus.');
+
+    $this->assertModelMissing($atomic);
+    $this->assertModelMissing($sapiens);
+    $this->assertModelExists($kept);
+    Storage::disk('local')->assertMissing('summary-audio/atomic.mp3');
+    expect($atomic->summary->book->refresh()->status)->toBe(BookStatus::Draft);
+});
+
+test('bulk delete needs a list of summaries and an admin', function () {
+    ['atomic' => $atomic] = summaryLibrary();
+
+    $this->actingAs(User::factory()->create())->delete(route('admin.summaries.destroy'), ['ids' => [$atomic->id]])->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->delete(route('admin.summaries.destroy'), ['ids' => []])->assertSessionHasErrors('ids');
+
+    $this->assertModelExists($atomic);
+});
+
+test('admins can publish several draft summaries at once and unready ones are skipped', function () {
+    $book = Book::factory()->create();
+    $ready = SummaryTranslation::factory()->for(Summary::factory()->for($book)->create(['duration_minutes' => 5]))->create(['locale' => ContentLocale::Indonesian, 'status' => SummaryStatus::Draft]);
+    SummaryChapter::factory()->for($ready, 'translation')->create();
+    $empty = SummaryTranslation::factory()->for(Summary::factory()->for($book)->create(['duration_minutes' => 10]))->create(['locale' => ContentLocale::Indonesian, 'status' => SummaryStatus::Draft]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->from(route('admin.summaries.index'))
+        ->post(route('admin.summaries.publish'), ['ids' => [$ready->id, $empty->id]])
+        ->assertRedirect(route('admin.summaries.index'))
+        ->assertInertiaFlash('toast.message', '1 ringkasan diterbitkan. Dilewati: 1 belum punya teks.');
+
+    expect($ready->refresh()->status)->toBe(SummaryStatus::Published)
+        ->and($ready->published_at)->not->toBeNull()
+        ->and($empty->refresh()->status)->toBe(SummaryStatus::Draft);
+});
+
+test('bulk publish waits for a matching voice when voice is required', function () {
+    app(SettingRepository::class)->save(SettingGroup::Ai, ['voice_enabled' => true]);
+    $translation = SummaryTranslation::factory()->create(['status' => SummaryStatus::Draft]);
+    SummaryChapter::factory()->for($translation, 'translation')->create();
+    SummaryAudio::factory()->create(['summary_translation_id' => $translation->id, 'status' => AudioStatus::Ready, 'content_hash' => 'outdated']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.summaries.publish'), ['ids' => [$translation->id]])
+        ->assertInertiaFlash('toast.message', 'Tidak ada ringkasan yang diterbitkan. Dilewati: 1 voice-nya belum siap.');
+
+    expect($translation->refresh()->status)->toBe(SummaryStatus::Draft);
+
+    $translation->audio->update(['content_hash' => SummaryTranslation::hashChapters($translation->chapters()->get()->all())]);
+    $this->post(route('admin.summaries.publish'), ['ids' => [$translation->id]])->assertInertiaFlash('toast.message', '1 ringkasan diterbitkan.');
+
+    expect($translation->refresh()->status)->toBe(SummaryStatus::Published);
 });

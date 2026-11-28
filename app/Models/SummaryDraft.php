@@ -19,10 +19,13 @@ use Illuminate\Support\Carbon;
  * @property SummaryDraftStatus $status
  * @property string|null $notes
  * @property int|null $chapter_count
+ * @property int|null $target_words Total length to write; null uses the summary duration.
  * @property SummaryWritingStyle|null $style
  * @property bool $auto_apply
  * @property bool $auto_voice
  * @property list<array{title: string, content: string}>|null $chapters
+ * @property list<string>|null $key_points
+ * @property string|null $reflection
  * @property string|null $knowledge How well the AI knew the book: high, medium, or low.
  * @property list<string>|null $claims Specific claims the admin should check against the book.
  * @property list<string>|null $flagged_phrases Stock AI phrases still present after revision.
@@ -33,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Summary $summary
  */
-#[Fillable(['summary_id', 'locale', 'status', 'notes', 'chapter_count', 'style', 'auto_apply', 'auto_voice', 'chapters', 'knowledge', 'claims', 'flagged_phrases', 'model', 'error_message', 'requested_by'])]
+#[Fillable(['summary_id', 'locale', 'status', 'notes', 'chapter_count', 'target_words', 'style', 'auto_apply', 'auto_voice', 'chapters', 'key_points', 'reflection', 'knowledge', 'claims', 'flagged_phrases', 'model', 'error_message', 'requested_by'])]
 class SummaryDraft extends Model
 {
     /**
@@ -66,9 +69,11 @@ class SummaryDraft extends Model
             'locale' => ContentLocale::class,
             'status' => SummaryDraftStatus::class,
             'chapters' => 'array',
+            'key_points' => 'array',
             'claims' => 'array',
             'flagged_phrases' => 'array',
             'chapter_count' => 'integer',
+            'target_words' => 'integer',
             'style' => SummaryWritingStyle::class,
             'auto_apply' => 'boolean',
             'auto_voice' => 'boolean',

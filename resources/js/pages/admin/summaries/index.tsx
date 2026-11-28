@@ -1,28 +1,45 @@
-import { Head, Link } from '@inertiajs/react';
-import type { ColumnDef } from '@tanstack/react-table';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     AudioLines,
-    BookOpen,
     BookX,
     FilePenLine,
     FileText,
     Pencil,
+    Send,
     Sparkles,
+    Trash2,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { edit as editBook } from '@/actions/App/Http/Controllers/Admin/BookController';
 import { show as setup } from '@/actions/App/Http/Controllers/Admin/BookSetupController';
-import { index } from '@/actions/App/Http/Controllers/Admin/SummaryLibraryController';
+import {
+    destroy,
+    index,
+    publish,
+} from '@/actions/App/Http/Controllers/Admin/SummaryLibraryController';
 import { edit as editSummary } from '@/actions/App/Http/Controllers/Admin/SummaryTranslationController';
 import { BookPickerDialog } from '@/components/admin/book-picker-dialog';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { ContentGuideDialog } from '@/components/admin/content-guide-dialog';
+import {
+    COVER_CARD,
+    COVER_GRID,
+    COVER_PILL,
+    CoverCardImage,
+    CoverCardMenu,
+    CoverCardNumber,
+    CoverGridSkeleton,
+} from '@/components/admin/cover-card';
 import { ListSearch } from '@/components/admin/list-search';
 import { RowActions } from '@/components/admin/row-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
-import { DataTable } from '@/components/data-table';
+import { DataTablePager } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { LocaleFlag } from '@/components/locale-flag';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Select,
     SelectContent,
@@ -65,41 +82,6 @@ const VOICE_OPTIONS = [
     })),
 ];
 
-function BookCell({
-    book,
-    href,
-}: {
-    book: { title: string; author: string | null; cover_url: string | null };
-    href: ReturnType<typeof editSummary>;
-}) {
-    return (
-        <Link href={href} className="flex min-w-0 items-center gap-3">
-            <span className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background">
-                {book.cover_url ? (
-                    <img
-                        src={book.cover_url}
-                        alt=""
-                        className="size-full object-cover"
-                    />
-                ) : (
-                    <BookOpen
-                        className="size-4 text-muted-foreground"
-                        aria-hidden
-                    />
-                )}
-            </span>
-            <span className="flex min-w-0 flex-col">
-                <span className="line-clamp-1 font-semibold hover:text-primary">
-                    {book.title}
-                </span>
-                <span className="line-clamp-1 text-xs text-muted-foreground">
-                    {book.author ?? 'Tanpa penulis'}
-                </span>
-            </span>
-        </Link>
-    );
-}
-
 function summaryHref(row: AdminSummaryLibraryRow) {
     return editSummary({
         book: row.book.id,
@@ -108,203 +90,268 @@ function summaryHref(row: AdminSummaryLibraryRow) {
     });
 }
 
-const summaryColumns: ColumnDef<AdminSummaryLibraryRow>[] = [
-    {
-        id: 'title',
-        accessorKey: 'title',
-        header: 'Buku',
-        enableSorting: true,
-        meta: { cellClassName: 'min-w-56 whitespace-normal' },
-        cell: ({ row: { original } }) => (
-            <BookCell book={original.book} href={summaryHref(original)} />
-        ),
-    },
-    {
-        id: 'version',
-        header: 'Versi',
-        cell: ({ row: { original } }) => (
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                <LocaleFlag locale={original.locale.value} />
-                <span className="font-medium">
-                    {original.duration_minutes} menit
-                </span>
+function VoiceState({ row }: { row: AdminSummaryLibraryRow }) {
+    if (row.audio_in_progress) {
+        return (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Spinner className="size-3" />
+                Voice diproses
             </span>
-        ),
-    },
-    {
-        id: 'status',
-        header: 'Status',
-        cell: ({ row: { original } }) => (
-            <StatusBadge status={original.status} />
-        ),
-    },
-    {
-        id: 'word_count',
-        accessorKey: 'word_count',
-        header: 'Kata',
-        enableSorting: true,
-        meta: {
-            headerClassName: 'hidden md:table-cell',
-            cellClassName: 'hidden tabular-nums md:table-cell',
-        },
-        cell: ({ row: { original } }) =>
-            numberFormatter.format(original.word_count),
-    },
-    {
-        id: 'voice',
-        header: 'Voice',
-        meta: {
-            headerClassName: 'hidden lg:table-cell',
-            cellClassName: 'hidden lg:table-cell',
-        },
-        cell: ({ row: { original } }) =>
-            original.audio_in_progress ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Spinner className="size-3" />
-                    Diproses
-                </span>
-            ) : original.audio_status ? (
-                <Badge
-                    variant={
-                        AUDIO_STATUS_TONES[original.audio_status] ?? 'neutral'
-                    }
-                    className="rounded-full"
-                >
-                    {AUDIO_STATUS_LABELS[original.audio_status]}
-                </Badge>
-            ) : (
-                <span className="text-xs text-muted-foreground">Belum ada</span>
-            ),
-    },
-    {
-        id: 'draft',
-        header: 'AI',
-        meta: {
-            headerClassName: 'hidden xl:table-cell',
-            cellClassName: 'hidden xl:table-cell',
-        },
-        cell: ({ row: { original } }) =>
-            original.draft?.is_running ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                    <Spinner className="size-3" />
-                    Menulis
-                </span>
-            ) : original.draft?.status === 'ready' ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                    <Sparkles className="size-3" aria-hidden />
-                    Draf siap
-                </span>
-            ) : original.draft?.status === 'failed' ? (
-                <span className="text-xs text-destructive">Gagal</span>
-            ) : (
-                <span className="text-xs text-muted-foreground">-</span>
-            ),
-    },
-    {
-        id: 'updated_at',
-        accessorKey: 'updated_at',
-        header: 'Diubah',
-        enableSorting: true,
-        meta: {
-            headerClassName: 'hidden xl:table-cell',
-            cellClassName: 'hidden text-muted-foreground xl:table-cell',
-        },
-        cell: ({ row: { original } }) => formatDateTime(original.updated_at),
-    },
-    {
-        id: 'actions',
-        header: () => <span className="sr-only">Aksi</span>,
-        meta: { cellClassName: 'w-px' },
-        cell: ({ row: { original } }) => (
-            <RowActions
-                label={`Aksi ringkasan ${original.book.title} ${original.duration_minutes} menit`}
-                actions={[
-                    {
-                        label: 'Buka editor',
-                        icon: FilePenLine,
-                        href: summaryHref(original),
-                    },
-                    {
-                        label: 'Lihat buku',
-                        icon: Pencil,
-                        href: editBook(original.book.id),
-                    },
-                    {
-                        label: 'Tambah versi lain',
-                        icon: Sparkles,
-                        href: setup(original.book.id),
-                    },
-                ]}
-            />
-        ),
-    },
-];
+        );
+    }
 
-const missingColumns: ColumnDef<AdminBookWithoutSummaryRow>[] = [
-    {
-        id: 'title',
-        accessorKey: 'title',
-        header: 'Buku',
-        enableSorting: true,
-        meta: { cellClassName: 'min-w-56 whitespace-normal' },
-        cell: ({ row: { original } }) => (
-            <BookCell book={original} href={editBook(original.id)} />
-        ),
-    },
-    {
-        id: 'status',
-        header: 'Status buku',
-        meta: {
-            headerClassName: 'hidden md:table-cell',
-            cellClassName: 'hidden md:table-cell',
-        },
-        cell: ({ row: { original } }) => (
-            <span className="text-sm text-muted-foreground">
-                {BOOK_STATUS_LABELS[original.status]}
+    if (!row.audio_status) {
+        return (
+            <span className="text-xs text-muted-foreground">
+                Belum ada voice
             </span>
-        ),
-    },
-    {
-        id: 'progress',
-        header: 'Keterangan',
-        cell: ({ row: { original } }) =>
-            original.ai_running ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                    <Spinner className="size-3" />
-                    AI sedang menulis
+        );
+    }
+
+    return (
+        <Badge
+            variant={AUDIO_STATUS_TONES[row.audio_status] ?? 'neutral'}
+            className="rounded-full"
+        >
+            <AudioLines aria-hidden />
+            {AUDIO_STATUS_LABELS[row.audio_status]}
+        </Badge>
+    );
+}
+
+function DraftState({ row }: { row: AdminSummaryLibraryRow }) {
+    if (row.draft?.is_running) {
+        return (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                <Spinner className="size-3" />
+                AI menulis
+            </span>
+        );
+    }
+
+    if (row.draft?.status === 'ready') {
+        return (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                <Sparkles className="size-3" aria-hidden />
+                Draf AI siap
+            </span>
+        );
+    }
+
+    if (row.draft?.status === 'failed') {
+        return <span className="text-xs text-destructive">Draf AI gagal</span>;
+    }
+
+    return null;
+}
+
+function SummaryCard({
+    row,
+    number,
+    isSelected,
+    onSelectedChange,
+    onPublish,
+    onDelete,
+}: {
+    row: AdminSummaryLibraryRow;
+    number: number;
+    isSelected: boolean;
+    onSelectedChange: (isSelected: boolean) => void;
+    onPublish: () => void;
+    onDelete: () => void;
+}) {
+    const label = `${row.book.title} ${row.duration_minutes} menit ${row.locale.label}`;
+
+    return (
+        <li
+            className={cn(
+                COVER_CARD,
+                isSelected
+                    ? 'border-primary ring-2 ring-primary/20'
+                    : 'border-transparent',
+            )}
+        >
+            <CoverCardImage book={row.book} href={summaryHref(row)}>
+                <label
+                    className={cn(
+                        COVER_PILL,
+                        'absolute top-2 left-2 cursor-pointer',
+                    )}
+                >
+                    <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={(value) =>
+                            onSelectedChange(value === true)
+                        }
+                        aria-label={`Pilih ${label}`}
+                        className="bg-card"
+                    />
+                    <CoverCardNumber value={number} />
+                </label>
+                <CoverCardMenu>
+                    <RowActions
+                        label={`Aksi ringkasan ${label}`}
+                        actions={[
+                            {
+                                label: 'Buka editor',
+                                icon: FilePenLine,
+                                href: summaryHref(row),
+                            },
+                            {
+                                label: 'Lihat buku',
+                                icon: Pencil,
+                                href: editBook(row.book.id),
+                            },
+                            {
+                                label: 'Tambah versi lain',
+                                icon: Sparkles,
+                                href: setup(row.book.id),
+                            },
+                            row.status === 'draft' && {
+                                label: 'Terbitkan',
+                                icon: Send,
+                                onSelect: onPublish,
+                            },
+                            {
+                                label: 'Hapus',
+                                icon: Trash2,
+                                isDestructive: true,
+                                confirm: {
+                                    title: 'Hapus ringkasan ini?',
+                                    description: `Ringkasan ${row.duration_minutes} menit bahasa ${row.locale.label} untuk "${row.book.title}" beserta bab dan voice-nya akan dihapus permanen.`,
+                                    confirmLabel: 'Hapus',
+                                    confirmIcon: Trash2,
+                                    onConfirm: onDelete,
+                                },
+                            },
+                        ]}
+                    />
+                </CoverCardMenu>
+                <span
+                    className={cn(
+                        COVER_PILL,
+                        'absolute bottom-2 left-2 h-7 text-xs font-semibold',
+                    )}
+                >
+                    <LocaleFlag locale={row.locale.value} />
+                    {row.duration_minutes} menit
                 </span>
-            ) : original.has_translation ? (
-                <span className="text-xs text-muted-foreground">
-                    Siap dibuatkan ringkasan
+            </CoverCardImage>
+
+            <Link
+                href={summaryHref(row)}
+                className="flex min-w-0 flex-col gap-0.5 px-0.5"
+            >
+                <span className="line-clamp-2 text-sm leading-snug font-semibold group-hover/card:text-primary">
+                    {row.book.title}
                 </span>
-            ) : (
-                <span className="text-xs text-muted-foreground">
-                    Siap, judul asli dipakai untuk bahasa yang dipilih
+                <span className="line-clamp-1 text-xs text-muted-foreground">
+                    {row.book.author ?? 'Tanpa penulis'}
                 </span>
-            ),
-    },
-    {
-        id: 'actions',
-        header: () => <span className="sr-only">Aksi</span>,
-        meta: { cellClassName: 'w-px' },
-        cell: ({ row: { original } }) => (
-            <RowActions
-                label={`Aksi ${original.title}`}
-                actions={[
-                    {
-                        label: 'Buat ringkasan',
-                        icon: Sparkles,
-                        href: setup(original.id),
-                    },
-                    {
-                        label: 'Edit buku',
-                        icon: Pencil,
-                        href: editBook(original.id),
-                    },
-                ]}
-            />
-        ),
-    },
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+                <StatusBadge status={row.status} />
+                <VoiceState row={row} />
+                <DraftState row={row} />
+            </div>
+
+            <p className="mt-auto flex items-center justify-between gap-2 border-t border-border px-0.5 pt-2.5 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                    {numberFormatter.format(row.word_count)} kata
+                </span>
+                <span className="truncate">
+                    {formatDateTime(row.updated_at)}
+                </span>
+            </p>
+        </li>
+    );
+}
+
+function MissingBookCard({
+    row,
+    number,
+}: {
+    row: AdminBookWithoutSummaryRow;
+    number: number;
+}) {
+    return (
+        <li className={cn(COVER_CARD, 'border-transparent')}>
+            <CoverCardImage book={row} href={editBook(row.id)}>
+                <span className={cn(COVER_PILL, 'absolute top-2 left-2')}>
+                    <CoverCardNumber value={number} />
+                </span>
+                <CoverCardMenu>
+                    <RowActions
+                        label={`Aksi ${row.title}`}
+                        actions={[
+                            {
+                                label: 'Buat ringkasan',
+                                icon: Sparkles,
+                                href: setup(row.id),
+                            },
+                            {
+                                label: 'Edit buku',
+                                icon: Pencil,
+                                href: editBook(row.id),
+                            },
+                        ]}
+                    />
+                </CoverCardMenu>
+                <span
+                    className={cn(
+                        COVER_PILL,
+                        'absolute bottom-2 left-2 h-7 text-xs font-semibold',
+                        row.ai_running && 'text-primary',
+                    )}
+                >
+                    {row.ai_running ? (
+                        <>
+                            <Spinner className="size-3" />
+                            AI menulis
+                        </>
+                    ) : (
+                        BOOK_STATUS_LABELS[row.status]
+                    )}
+                </span>
+            </CoverCardImage>
+
+            <Link
+                href={editBook(row.id)}
+                className="flex min-w-0 flex-col gap-0.5 px-0.5"
+            >
+                <span className="line-clamp-2 text-sm leading-snug font-semibold group-hover/card:text-primary">
+                    {row.title}
+                </span>
+                <span className="line-clamp-1 text-xs text-muted-foreground">
+                    {row.author ?? 'Tanpa penulis'}
+                </span>
+            </Link>
+
+            <div className="mt-auto">
+                <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full rounded-full bg-card shadow-none group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                >
+                    <Link href={setup(row.id)}>
+                        <Sparkles />
+                        Buat ringkasan
+                    </Link>
+                </Button>
+            </div>
+        </li>
+    );
+}
+
+const SORT_OPTIONS = [
+    { value: 'updated_at:desc', label: 'Terbaru diubah' },
+    { value: 'updated_at:asc', label: 'Terlama diubah' },
+    { value: 'title:asc', label: 'Judul A–Z' },
+    { value: 'title:desc', label: 'Judul Z–A' },
+    { value: 'word_count:desc', label: 'Kata terbanyak' },
+    { value: 'word_count:asc', label: 'Kata tersedikit' },
 ];
 
 function FilterSelect({
@@ -351,6 +398,44 @@ export default function SummariesIndex({
 }: AdminSummaryLibraryProps) {
     const table = useListTable(index.url(), filters);
     const isMissingView = filters.view === 'missing';
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [isPublishing, setIsPublishing] = useState(false);
+    const pageIds = summaries?.data.map((row) => row.id) ?? [];
+    const pageKey = pageIds.join(',');
+    const allSelected =
+        pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+
+    useEffect(() => {
+        setSelected(new Set());
+    }, [pageKey, filters.view]);
+
+    const selectedDraftIds = (summaries?.data ?? [])
+        .filter((row) => row.status === 'draft' && selected.has(row.id))
+        .map((row) => row.id);
+
+    function publishSummaries(ids: number[]): void {
+        router.post(
+            publish.url(),
+            { ids },
+            {
+                preserveScroll: true,
+                onStart: () => setIsPublishing(true),
+                onSuccess: () => setSelected(new Set()),
+                onFinish: () => setIsPublishing(false),
+            },
+        );
+    }
+
+    function deleteSummaries(ids: number[]): void {
+        router.delete(destroy.url(), {
+            data: { ids },
+            preserveScroll: true,
+            onStart: () => setIsDeleting(true),
+            onSuccess: () => setSelected(new Set()),
+            onFinish: () => setIsDeleting(false),
+        });
+    }
 
     const tabs = [
         {
@@ -538,43 +623,239 @@ export default function SummariesIndex({
                     </div>
 
                     {summaries && (
-                        <DataTable
-                            columns={summaryColumns}
-                            data={summaries.data}
-                            getRowId={(row) => String(row.id)}
-                            label="Daftar ringkasan"
-                            isLoading={table.isLoading}
-                            sorting={table.sorting}
-                            onSortingChange={table.handleSortingChange}
-                            pagination={table.pagination(summaries, pageSizes)}
-                            empty={
+                        <>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <label className="inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-background px-4 text-sm font-medium">
+                                    <Checkbox
+                                        checked={
+                                            allSelected
+                                                ? true
+                                                : selected.size > 0
+                                                  ? 'indeterminate'
+                                                  : false
+                                        }
+                                        onCheckedChange={(value) =>
+                                            setSelected(
+                                                value === true
+                                                    ? new Set(pageIds)
+                                                    : new Set(),
+                                            )
+                                        }
+                                        disabled={pageIds.length === 0}
+                                        aria-label="Pilih semua ringkasan di halaman ini"
+                                    />
+                                    {selected.size > 0
+                                        ? `${numberFormatter.format(selected.size)} dipilih`
+                                        : 'Pilih semua'}
+                                </label>
+                                {selected.size > 0 && (
+                                    <>
+                                        {selectedDraftIds.length > 0 && (
+                                            <ConfirmDialog
+                                                trigger={
+                                                    <Button
+                                                        type="button"
+                                                        className="h-10 rounded-full px-4 shadow-none"
+                                                        disabled={isPublishing}
+                                                    >
+                                                        {isPublishing ? (
+                                                            <Spinner />
+                                                        ) : (
+                                                            <Send />
+                                                        )}
+                                                        Terbitkan{' '}
+                                                        {numberFormatter.format(
+                                                            selectedDraftIds.length,
+                                                        )}{' '}
+                                                        draft
+                                                    </Button>
+                                                }
+                                                title={`Terbitkan ${numberFormatter.format(selectedDraftIds.length)} ringkasan?`}
+                                                description="Ringkasan draft yang dipilih akan muncul di aplikasi. Ringkasan tanpa teks, atau tanpa voice yang siap saat voice diwajibkan, akan dilewati. Status buku tidak berubah; terbitkan bukunya dari halaman buku."
+                                                confirmLabel="Terbitkan"
+                                                confirmIcon={Send}
+                                                confirmVariant="default"
+                                                onConfirm={() =>
+                                                    publishSummaries(
+                                                        selectedDraftIds,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                        <ConfirmDialog
+                                            trigger={
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    className="h-10 rounded-full px-4 shadow-none"
+                                                    disabled={isDeleting}
+                                                >
+                                                    {isDeleting ? (
+                                                        <Spinner />
+                                                    ) : (
+                                                        <Trash2 />
+                                                    )}
+                                                    Hapus{' '}
+                                                    {numberFormatter.format(
+                                                        selected.size,
+                                                    )}{' '}
+                                                    ringkasan
+                                                </Button>
+                                            }
+                                            title={`Hapus ${numberFormatter.format(selected.size)} ringkasan?`}
+                                            description="Ringkasan yang dipilih beserta bab dan voice-nya akan dihapus permanen. Buku yang tidak lagi punya ringkasan terbit akan kembali menjadi draft."
+                                            confirmLabel="Hapus"
+                                            confirmIcon={Trash2}
+                                            onConfirm={() =>
+                                                deleteSummaries([...selected])
+                                            }
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            className="h-10 rounded-full"
+                                            onClick={() =>
+                                                setSelected(new Set())
+                                            }
+                                        >
+                                            Batal pilih
+                                        </Button>
+                                    </>
+                                )}
+                                <div className="ml-auto w-full sm:w-52">
+                                    <Select
+                                        value={
+                                            filters.sort
+                                                ? `${filters.sort}:${filters.direction}`
+                                                : 'updated_at:desc'
+                                        }
+                                        onValueChange={(value) => {
+                                            const [sort, direction] =
+                                                value.split(':');
+
+                                            table.visit({
+                                                ...filters,
+                                                sort,
+                                                direction:
+                                                    direction as typeof filters.direction,
+                                            });
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            className="w-full"
+                                            aria-label="Urutkan"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {SORT_OPTIONS.map((option) => (
+                                                <SelectItem
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {table.isLoading && summaries.data.length === 0 ? (
+                                <CoverGridSkeleton />
+                            ) : summaries.data.length === 0 ? (
                                 <EmptyState
                                     icon={FileText}
                                     title="Tidak ada ringkasan"
                                     description="Ubah filter, atau buat ringkasan baru lewat tombol di atas."
                                 />
-                            }
-                        />
+                            ) : (
+                                <ul
+                                    className={cn(
+                                        COVER_GRID,
+                                        table.isLoading &&
+                                            'pointer-events-none opacity-60',
+                                    )}
+                                    aria-label="Daftar ringkasan"
+                                    aria-busy={table.isLoading}
+                                >
+                                    {summaries.data.map((row, index) => (
+                                        <SummaryCard
+                                            key={row.id}
+                                            row={row}
+                                            number={
+                                                (summaries.from ?? 1) + index
+                                            }
+                                            isSelected={selected.has(row.id)}
+                                            onSelectedChange={(isSelected) =>
+                                                setSelected((current) => {
+                                                    const next = new Set(
+                                                        current,
+                                                    );
+
+                                                    if (isSelected) {
+                                                        next.add(row.id);
+                                                    } else {
+                                                        next.delete(row.id);
+                                                    }
+
+                                                    return next;
+                                                })
+                                            }
+                                            onPublish={() =>
+                                                publishSummaries([row.id])
+                                            }
+                                            onDelete={() =>
+                                                deleteSummaries([row.id])
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            )}
+
+                            <DataTablePager
+                                pagination={table.pagination(
+                                    summaries,
+                                    pageSizes,
+                                )}
+                            />
+                        </>
                     )}
 
                     {books && (
-                        <DataTable
-                            columns={missingColumns}
-                            data={books.data}
-                            getRowId={(row) => String(row.id)}
-                            label="Buku tanpa ringkasan"
-                            isLoading={table.isLoading}
-                            sorting={table.sorting}
-                            onSortingChange={table.handleSortingChange}
-                            pagination={table.pagination(books, pageSizes)}
-                            empty={
+                        <>
+                            {table.isLoading && books.data.length === 0 ? (
+                                <CoverGridSkeleton />
+                            ) : books.data.length === 0 ? (
                                 <EmptyState
                                     icon={BookX}
                                     title="Semua buku sudah punya ringkasan"
                                     description="Buku baru tanpa ringkasan akan muncul di sini."
                                 />
-                            }
-                        />
+                            ) : (
+                                <ul
+                                    className={cn(
+                                        COVER_GRID,
+                                        table.isLoading &&
+                                            'pointer-events-none opacity-60',
+                                    )}
+                                    aria-label="Buku tanpa ringkasan"
+                                    aria-busy={table.isLoading}
+                                >
+                                    {books.data.map((row, index) => (
+                                        <MissingBookCard
+                                            key={row.id}
+                                            row={row}
+                                            number={(books.from ?? 1) + index}
+                                        />
+                                    ))}
+                                </ul>
+                            )}
+
+                            <DataTablePager
+                                pagination={table.pagination(books, pageSizes)}
+                            />
+                        </>
                     )}
                 </section>
             </div>

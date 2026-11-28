@@ -268,3 +268,20 @@ test('cached related books drop a book as soon as it is unpublished', function (
 
     $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(0, 'data.related_books');
 });
+
+test('key points are shown to everyone but the closing reflection only to full readers', function () {
+    [$book, $summary, $translation] = publishedBook();
+    $translation->update(['key_points' => ['Fokus ke <em>sistem</em>.'], 'reflection' => '<p>Apa yang akan kamu ubah?</p>']);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$book->slug, $summary]))
+        ->assertJsonPath('data.key_points', ['Fokus ke <em>sistem</em>.'])
+        ->assertJsonPath('data.reflection', null);
+
+    $user = User::factory()->create();
+    Membership::factory()->for($user)->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.books.summaries.show', [$book->slug, $summary]))
+        ->assertJsonPath('data.reflection', '<p>Apa yang akan kamu ubah?</p>')
+        ->assertJsonPath('data.reflection_text', 'Apa yang akan kamu ubah?');
+});

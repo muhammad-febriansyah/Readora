@@ -84,7 +84,8 @@ function SortableHeader<TData>({ column, title }: { column: Column<TData>; title
     );
 }
 
-function DataTablePager({ pagination }: { pagination: DataTablePagination }) {
+/** Page summary, page size, and page links, shared by tables and card grids. */
+export function DataTablePager({ pagination }: { pagination: DataTablePagination }) {
     const { currentPage, lastPage, perPage, total, from, to, pageSizes, pageUrl, onPageChange, onPageSizeChange } = pagination;
     const isFirstPage = currentPage <= 1;
     const isLastPage = currentPage >= lastPage;

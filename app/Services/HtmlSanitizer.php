@@ -75,6 +75,22 @@ class HtmlSanitizer
     }
 
     /**
+     * One line of text that may only keep bold and italic, or null when nothing is left.
+     */
+    public function cleanInline(?string $html): ?string
+    {
+        $cleaned = $this->clean($html);
+
+        if ($cleaned === null) {
+            return null;
+        }
+
+        $inline = trim(preg_replace('/\s+/u', ' ', strip_tags(str_replace(['</p>', '<br>'], ' ', $cleaned), '<em><strong>')) ?? '');
+
+        return $inline === '' ? null : $inline;
+    }
+
+    /**
      * Wrap legacy plain text (paragraphs separated by blank lines) in paragraph tags; HTML is returned as is.
      */
     public static function fromPlainText(?string $text): ?string

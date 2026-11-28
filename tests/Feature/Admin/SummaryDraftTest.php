@@ -357,6 +357,8 @@ test('the book is profiled first and the profile, author bio, and review list sh
                 ['title' => 'Satu', 'content' => '<p><strong>Four Laws</strong> dan <em>habit stacking</em>.</p><script>alert(1)</script>'],
                 ['title' => '<b>Dua</b>', 'content' => "Teks polos.\n\nParagraf kedua."],
             ],
+            'key_points' => ['Ubah <em>sistem</em>, bukan target.', '<p>Satu persen setiap hari.</p>', ''],
+            'reflection' => '<p>Kebiasaan mana yang mulai hari ini?</p><script>x</script>',
             'claims_to_verify' => ['  Tim balap sepeda Inggris menang Tour de France.  ', ''],
         ]))
         ->push(openAiJsonResponse(['chapters' => [], 'claims_to_verify' => []]));
@@ -373,6 +375,8 @@ test('the book is profiled first and the profile, author bio, and review list sh
         ['title' => 'Satu', 'content' => '<p><strong>Four Laws</strong> dan <em>habit stacking</em>.</p>'],
         ['title' => 'Dua', 'content' => '<p>Teks polos.</p><p>Paragraf kedua.</p>'],
     ])
+        ->and($draft->key_points)->toBe(['Ubah <em>sistem</em>, bukan target.', 'Satu persen setiap hari.'])
+        ->and($draft->reflection)->toBe('<p>Kebiasaan mana yang mulai hari ini?</p>')
         ->and($draft->knowledge)->toBe('medium')
         ->and($draft->claims)->toBe(['Tim balap sepeda Inggris menang Tour de France.'])
         ->and($draft->flagged_phrases)->toBe([])
@@ -461,4 +465,38 @@ test('short summaries get fewer chapters so each chapter still has room for one 
         ->and(GenerateSummaryDraftAction::maxChapterCount(200))->toBe(2)
         ->and(GenerateSummaryDraftAction::maxChapterCount(5000))->toBe(12);
     Http::assertSent(fn (Request $request): bool => str_contains($request['instructions'], 'write exactly 3 chapters and about 450 words in total'));
+});
+
+test('admins can write key points and a closing reflection with ai from the editor chapters', function () {
+    configureDraftOpenAiKey();
+    $summary = draftableSummary();
+    $summary->book->forceFill(['ai_profile' => ['knowledge' => 'high'], 'ai_profile_signature' => 'stale'])->save();
+    Http::fakeSequence('api.openai.com/*')
+        ->push(bookProfileResponse())
+        ->push(openAiJsonResponse(['key_points' => ['Ubah <em>sistem</em>.', '<script>x</script>'], 'reflection' => 'Kebiasaan mana yang mulai hari ini?']));
+    $url = route('admin.books.summaries.translations.closing.store', [$summary->book_id, $summary, 'id']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->postJson($url, ['chapters' => [['title' => 'Sistem', 'content' => '<p>Fokus ke sistem, bukan target.</p>']], 'style' => 'casual'])
+        ->assertOk()
+        ->assertExactJson(['key_points' => ['Ubah <em>sistem</em>.'], 'reflection' => '<p>Kebiasaan mana yang mulai hari ini?</p>']);
+
+    Http::assertSent(fn (Request $request): bool => $request['text']['format']['name'] === 'summary_closing'
+        && str_contains($request['input'][0]['content'], '<chapters>## Sistem')
+        && str_contains($request['instructions'], 'key_points holds 5 to 7'));
+    expect($summary->translations()->count())->toBe(0);
+});
+
+test('closing generation needs chapters, a key, and an admin', function () {
+    $summary = draftableSummary();
+    $url = route('admin.books.summaries.translations.closing.store', [$summary->book_id, $summary, 'id']);
+    $chapters = ['chapters' => [['title' => 'Sistem', 'content' => 'Isi']]];
+
+    $this->actingAs(User::factory()->create())->postJson($url, $chapters)->assertForbidden();
+
+    $this->actingAs(User::factory()->admin()->create());
+    $this->postJson($url, $chapters)->assertJsonValidationErrors(['closing' => 'Isi OPENAI_API_KEY di file .env dulu.']);
+
+    configureDraftOpenAiKey();
+    $this->postJson($url, ['chapters' => []])->assertJsonValidationErrors(['chapters' => 'Tulis bab dulu sebelum membuat poin utama dan refleksi.']);
 });

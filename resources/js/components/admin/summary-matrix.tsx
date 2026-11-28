@@ -61,7 +61,7 @@ function CellContent({ cell, draft }: { cell?: AdminSummaryCell; draft?: AdminSu
     if (!cell) {
         return (
             <span className="flex flex-col gap-1">
-                {draft ? (
+                {draft && draft.status !== 'applied' ? (
                     <DraftNote draft={draft} />
                 ) : (
                     <span className="inline-flex items-center gap-1 text-muted-foreground">

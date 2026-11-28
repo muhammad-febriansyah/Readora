@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Ai\GenerateSummaryDraftAction;
 use App\Actions\Ai\QueueSummaryDraftAction;
 use App\Enums\ContentLocale;
+use App\Enums\NarrationStyle;
+use App\Enums\NarrationVoice;
 use App\Enums\SettingGroup;
+use App\Enums\SummaryDepth;
 use App\Enums\SummaryWritingStyle;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
@@ -29,17 +32,25 @@ class BookSetupController extends Controller
 
     public const string METHOD_AI = 'ai';
 
+    public const string OUTPUT_TEXT = 'text';
+
+    public const string OUTPUT_TEXT_VOICE = 'text_voice';
+
     /**
      * Show the summary step for a book.
      */
     public function show(Book $book, SettingRepository $settings): Response
     {
-        $book->load(['translations:id,book_id,locale,title', 'summaries:id,book_id,duration_minutes']);
-        $titles = $book->translations->mapWithKeys(fn ($translation): array => [$translation->locale->value => $translation->title]);
+        $book->load(['translations:id,book_id,locale,title,narration_voice,narration_style', 'summaries:id,book_id,duration_minutes']);
+        $translations = $book->translations->keyBy(fn (BookTranslation $translation): string => $translation->locale->value);
+        $ai = $settings->group(SettingGroup::Ai);
         $locales = array_map(fn (ContentLocale $locale): array => [
             'value' => $locale->value,
             'label' => $locale->label(),
-            'title' => $titles[$locale->value] ?? null,
+            'title' => $translations->get($locale->value)?->title,
+            'voice' => $translations->get($locale->value)?->narration_voice,
+            'style' => $translations->get($locale->value)?->narration_style?->value,
+            'default_voice' => (string) $ai["voice_{$locale->value}"],
         ], $this->availableLocales($book, $settings));
 
         return Inertia::render('admin/books/setup', [
@@ -53,6 +64,9 @@ class BookSetupController extends Controller
             'writingStyles' => SummaryWritingStyle::options(),
             'defaultWritingStyle' => $settings->group(SettingGroup::Ai)['writing_style'],
             'chapterLimits' => ['min' => GenerateSummaryDraftAction::MIN_CHAPTERS, 'max' => GenerateSummaryDraftAction::MAX_CHAPTERS, 'min_words' => GenerateSummaryDraftAction::MIN_WORDS_PER_CHAPTER],
+            'depths' => SummaryDepth::options(),
+            'narrationVoices' => NarrationVoice::options(),
+            'narrationStyles' => NarrationStyle::options(),
         ]);
     }
 
@@ -82,29 +96,38 @@ class BookSetupController extends Controller
     }
 
     /**
-     * Create the chosen durations and, for the AI method, queue a draft per duration and language.
+     * Create the summaries and, for the AI method, queue a draft per summary and language.
+     * "Text + voice" summaries are sized by listening minutes; text-only summaries by chapters and depth.
      */
     public function store(Request $request, Book $book, SettingRepository $settings, QueueSummaryDraftAction $queueDraft): RedirectResponse
     {
         $availableLocales = array_map(fn (ContentLocale $locale): string => $locale->value, $this->availableLocales($book, $settings));
 
         $validated = $request->validate([
-            'durations' => ['required', 'array', 'min:1', 'max:6'],
+            'output' => ['required', Rule::in([self::OUTPUT_TEXT, self::OUTPUT_TEXT_VOICE])],
+            'durations' => ['exclude_unless:output,'.self::OUTPUT_TEXT_VOICE, 'required', 'array', 'min:1', 'max:6'],
             'durations.*' => ['integer', 'between:1,120', 'distinct'],
+            'depth' => ['exclude_unless:output,'.self::OUTPUT_TEXT, 'required', Rule::enum(SummaryDepth::class)],
+            'chapter_count' => ['nullable', 'required_if:output,'.self::OUTPUT_TEXT, 'integer', 'between:'.GenerateSummaryDraftAction::MIN_CHAPTERS.','.GenerateSummaryDraftAction::MAX_CHAPTERS],
             'locales' => ['required', 'array', 'min:1'],
             'locales.*' => ['string', Rule::in($availableLocales), 'distinct'],
             'method' => ['required', Rule::in([self::METHOD_MANUAL, self::METHOD_AI])],
             'notes' => ['nullable', 'string', 'max:20000'],
-            'auto_voice' => ['boolean'],
-            'chapter_count' => ['nullable', 'integer', 'between:'.GenerateSummaryDraftAction::MIN_CHAPTERS.','.GenerateSummaryDraftAction::MAX_CHAPTERS],
             'style' => ['nullable', Rule::enum(SummaryWritingStyle::class)],
+            'voices' => ['exclude_unless:output,'.self::OUTPUT_TEXT_VOICE, 'nullable', 'array:'.implode(',', $availableLocales)],
+            'voices.*.voice' => ['nullable', Rule::enum(NarrationVoice::class)],
+            'voices.*.style' => ['nullable', Rule::enum(NarrationStyle::class)],
         ], [
             'durations.required' => 'Pilih minimal satu durasi.',
+            'chapter_count.required_if' => 'Pilih jumlah bab.',
             'locales.required' => 'Pilih minimal satu bahasa.',
             'locales.*.in' => 'Bahasa ini tidak aktif.',
-        ], ['durations.*' => 'durasi', 'locales.*' => 'bahasa', 'method' => 'cara membuat', 'notes' => 'catatan', 'chapter_count' => 'jumlah bab', 'style' => 'gaya bahasa']);
+            'voices.*.voice' => 'Suara ini tidak tersedia.',
+            'voices.*.style' => 'Gaya bicara ini tidak tersedia.',
+        ], ['output' => 'jenis ringkasan', 'durations.*' => 'durasi', 'depth' => 'kedalaman', 'locales.*' => 'bahasa', 'method' => 'cara membuat', 'notes' => 'catatan', 'chapter_count' => 'jumlah bab', 'style' => 'gaya bahasa', 'voices.*.voice' => 'suara', 'voices.*.style' => 'gaya bicara']);
 
         $usesAi = $validated['method'] === self::METHOD_AI;
+        $isTextOnly = $validated['output'] === self::OUTPUT_TEXT;
 
         if ($usesAi && $settings->openAiApiKey() === null) {
             throw ValidationException::withMessages(['method' => 'Isi OPENAI_API_KEY di file .env untuk membuat ringkasan dengan AI.']);
@@ -113,20 +136,31 @@ class BookSetupController extends Controller
         $locales = array_map(fn (string $locale): ContentLocale => ContentLocale::from($locale), $validated['locales']);
         $this->ensureBookLanguages($book, $locales);
 
-        $summaries = DB::transaction(fn (): array => collect($validated['durations'])
+        $chapterCount = isset($validated['chapter_count']) ? (int) $validated['chapter_count'] : null;
+        $targetWords = $isTextOnly ? $chapterCount * SummaryDepth::from($validated['depth'])->wordsPerChapter() : null;
+        $durations = $isTextOnly
+            ? [max(1, (int) round($targetWords / (int) $settings->group(SettingGroup::Content)['words_per_minute']))]
+            : $validated['durations'];
+
+        if (! $isTextOnly) {
+            $this->saveNarration($book, $locales, $validated['voices'] ?? []);
+        }
+
+        $summaries = DB::transaction(fn (): array => collect($durations)
             ->sort()
             ->map(fn (int $minutes): Summary => $book->summaries()->firstOrCreate(['duration_minutes' => $minutes]))
             ->values()
             ->all());
 
         if (! $usesAi) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => 'Durasi ditambahkan. Mulai tulis ringkasan pertama.']);
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Ringkasan disiapkan. Mulai tulis ringkasan pertama.']);
 
-            return to_route('admin.books.summaries.translations.edit', [$book, $summaries[0], $locales[0]]);
+            return to_route('admin.books.summaries.translations.edit', array_filter([$book, $summaries[0], $locales[0], 'chapters' => $isTextOnly ? $chapterCount : null]));
         }
 
         $queued = 0;
-        $autoVoice = $request->boolean('auto_voice') && $settings->isVoiceConfigured();
+        $firstQueued = null;
+        $autoVoice = ! $isTextOnly && $settings->isVoiceConfigured();
 
         foreach ($summaries as $summary) {
             foreach ($locales as $locale) {
@@ -144,17 +178,41 @@ class BookSetupController extends Controller
                     $validated['notes'] ?? null,
                     autoApply: true,
                     autoVoice: $autoVoice,
-                    chapterCount: isset($validated['chapter_count']) ? (int) $validated['chapter_count'] : null,
+                    chapterCount: $chapterCount,
                     style: isset($validated['style']) ? SummaryWritingStyle::from($validated['style']) : null,
+                    targetWords: $targetWords,
                 );
+                $firstQueued ??= [$summary, $locale];
                 $queued++;
             }
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $queued === 0
-            ? 'Semua ringkasan yang dipilih sudah punya teks atau sedang dibuat.'
-            : "AI sedang menulis {$queued} ringkasan. Statusnya terlihat di tabel ringkasan."]);
+        if ($firstQueued === null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Semua ringkasan yang dipilih sudah punya teks atau sedang dibuat.']);
 
-        return to_route('admin.books.edit', $book);
+            return to_route('admin.books.edit', $book);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $queued === 1
+            ? 'AI sedang menulis ringkasan ini. Teksnya muncul otomatis begitu selesai.'
+            : "AI sedang menulis {$queued} ringkasan. Yang lain bisa dipantau di menu Ringkasan."]);
+
+        return to_route('admin.books.summaries.translations.edit', [$book, $firstQueued[0], $firstQueued[1]]);
+    }
+
+    /**
+     * Remember the voice and narration style chosen for each language of the book.
+     *
+     * @param  list<ContentLocale>  $locales
+     * @param  array<string, array{voice?: string|null, style?: string|null}>  $voices
+     */
+    private function saveNarration(Book $book, array $locales, array $voices): void
+    {
+        foreach ($locales as $locale) {
+            $book->translations()->where('locale', $locale)->update([
+                'narration_voice' => $voices[$locale->value]['voice'] ?? null,
+                'narration_style' => $voices[$locale->value]['style'] ?? null,
+            ]);
+        }
     }
 }

@@ -181,6 +181,20 @@ it('deletes a book with its content and cover', function () {
     Storage::disk('public')->assertMissing('book-covers/book.png');
 });
 
+it('keeps the list filters after deleting a book from the list', function () {
+    $book = Book::factory()->create();
+    $listUrl = route('admin.books.index', ['search' => 'habit', 'page' => 2]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->from($listUrl)
+        ->delete(route('admin.books.destroy', $book))
+        ->assertRedirect($listUrl);
+
+    $this->from(route('admin.books.edit', Book::factory()->create()))
+        ->delete(route('admin.books.destroy', Book::query()->latest('id')->first()))
+        ->assertRedirect(route('admin.books.index'));
+});
+
 it('removes a language with its summaries and unpublishes an emptied book', function () {
     $book = Book::factory()->create(['status' => BookStatus::Published]);
     BookTranslation::factory()->for($book)->create(['locale' => ContentLocale::Indonesian]);

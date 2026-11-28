@@ -36,7 +36,7 @@ type SummaryDraftPanelProps = {
     defaultWritingStyle: string;
     autoChapterCount: number;
     chapterLimits: { min: number; max: number };
-    onUse: (chapters: AdminSummaryDraft['chapters']) => void;
+    onUse: (draft: AdminSummaryDraft) => void;
 };
 
 const AUTO = 'auto';
@@ -204,13 +204,13 @@ export function SummaryDraftPanel({
                                     description="Bab yang sedang ada di editor akan diganti. Perubahan baru tersimpan setelah kamu menekan Simpan ringkasan."
                                     confirmLabel="Pakai draf"
                                     confirmVariant="default"
-                                    onConfirm={() => onUse(draft.chapters)}
+                                    onConfirm={() => onUse(draft)}
                                 />
                             ) : (
                                 <Button
                                     type="button"
                                     className="h-10 w-full rounded-full font-semibold shadow-none"
-                                    onClick={() => onUse(draft.chapters)}
+                                    onClick={() => onUse(draft)}
                                 >
                                     <FileInput />
                                     Pakai draf

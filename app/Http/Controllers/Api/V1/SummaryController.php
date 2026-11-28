@@ -11,6 +11,7 @@ use App\Models\Summary;
 use App\Models\SummaryChapter;
 use App\Services\ContentAccess;
 use App\Services\ContentLocaleResolver;
+use App\Services\HtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -33,7 +34,7 @@ class SummaryController extends Controller
             ->with('audio:id,summary_translation_id,status,duration_seconds')
             ->where('locale', $locale)
             ->where('status', SummaryStatus::Published)
-            ->firstOrFail(['id', 'summary_id', 'locale', 'status', 'word_count']);
+            ->firstOrFail(['id', 'summary_id', 'locale', 'status', 'word_count', 'key_points', 'reflection', 'reflection_audio_start_seconds']);
 
         $user = $request->user('sanctum');
         $canReadFull = $access->canReadFull($user, $book);
@@ -53,6 +54,10 @@ class SummaryController extends Controller
             'is_preview' => ! $canReadFull,
             'chapters_count' => $chaptersCount,
             'locked_chapters_count' => max(0, $chaptersCount - $chapters->count()),
+            'key_points' => $translation->key_points ?? [],
+            'reflection' => $canReadFull ? $translation->reflection : null,
+            'reflection_text' => $canReadFull && $translation->reflection !== null ? HtmlSanitizer::toPlainText($translation->reflection) : null,
+            'reflection_audio_start_seconds' => $hasPlayableAudio ? $translation->reflection_audio_start_seconds : null,
             'chapters' => $chapters->map(fn (SummaryChapter $chapter): array => [
                 'id' => $chapter->id,
                 'position' => $chapter->position,

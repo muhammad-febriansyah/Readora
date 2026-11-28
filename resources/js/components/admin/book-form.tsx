@@ -392,7 +392,17 @@ export function BookForm({ book, relatedPreview, categories, locales, defaultLoc
                                 <p className="rounded-xl bg-background p-3.5 text-xs leading-relaxed text-muted-foreground">Buku dibuat sebagai draft. Terbitkan setelah minimal satu ringkasan terbit.</p>
                             </>
                         ) : (
-                            <SelectField name="status" label="Status" value={status} onValueChange={setStatus} options={toOptions(BOOK_STATUS_LABELS)} placeholder="Pilih status" required error={errors.status} />
+                            <SelectField
+                                name="status"
+                                label="Status"
+                                value={status}
+                                onValueChange={setStatus}
+                                options={toOptions(BOOK_STATUS_LABELS)}
+                                placeholder="Pilih status"
+                                required
+                                error={errors.status}
+                                hint={book?.has_published_summary ? undefined : 'Buku baru bisa terbit setelah minimal satu ringkasannya terbit.'}
+                            />
                         )}
                         <SelectField name="access_level" label="Akses" value={accessLevel} onValueChange={setAccessLevel} options={toOptions(ACCESS_LEVEL_LABELS)} placeholder="Pilih akses" required error={errors.access_level} />
                         <SelectField name="tier" label="Tier" value={tier} onValueChange={setTier} options={TIER_OPTIONS} emptyLabel="Tanpa tier" error={errors.tier} />

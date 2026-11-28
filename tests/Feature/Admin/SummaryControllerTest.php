@@ -267,3 +267,21 @@ it('keeps the voice current when only the chapter formatting changes', function 
 
     expect($audio->refresh()->status)->toBe(AudioStatus::Ready);
 });
+
+it('saves key points and a closing reflection with safe markup only', function () {
+    [$book, $summary] = bookWithSummary();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.books.summaries.translations.update', [$book, $summary, 'id']), validSummaryPayload([
+            'key_points' => ['Fokus ke <em onclick="x()">sistem</em>, bukan <strong>target</strong>.', '  ', '<script>alert(1)</script>'],
+            'reflection' => '<p>Apa yang akan kamu ubah?</p><script>alert(1)</script><p onclick="x()">Mulai dari satu kebiasaan.</p>',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $translation = $summary->translations()->sole();
+    expect($translation->key_points)->toBe(['Fokus ke <em>sistem</em>, bukan <strong>target</strong>.'])
+        ->and($translation->reflection)->toBe('<p>Apa yang akan kamu ubah?</p><p>Mulai dari satu kebiasaan.</p>');
+
+    $this->put(route('admin.books.summaries.translations.update', [$book, $summary, 'id']), validSummaryPayload(['key_points' => array_fill(0, 11, 'Poin')]))
+        ->assertSessionHasErrors('key_points');
+});

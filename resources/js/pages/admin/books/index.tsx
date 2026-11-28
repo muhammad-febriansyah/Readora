@@ -1,25 +1,26 @@
 import { Head, Link, router } from '@inertiajs/react';
-import type { ColumnDef, SortingState } from '@tanstack/react-table';
-import { BookOpen, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, Crown, FileText, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { create, destroy, edit, index } from '@/actions/App/Http/Controllers/Admin/BookController';
-import { LocaleBadge } from '@/components/admin/locale-badge';
+import { show as setup } from '@/actions/App/Http/Controllers/Admin/BookSetupController';
 import { RowActions } from '@/components/admin/row-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { ContentGuideDialog } from '@/components/admin/content-guide-dialog';
-import { DataTable } from '@/components/data-table';
+import { COVER_CARD, COVER_GRID, COVER_PILL, CoverCardImage, CoverCardMenu, CoverCardNumber, CoverCardTitle, CoverGridSkeleton, GridSortSelect } from '@/components/admin/cover-card';
+import { DataTablePager } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
+import { LocaleFlag } from '@/components/locale-flag';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ACCESS_LEVEL_LABELS, ADMIN_FIELD_STYLES } from '@/lib/admin';
+import { ADMIN_FIELD_STYLES } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 import type { AdminBookFilters, AdminBookRow, AdminBooksPageProps } from '@/types';
 
 const ALL = 'all';
 const DEFAULT_PAGE_SIZE = 20;
-const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: '2-digit' });
 
 function listUrl(filters: AdminBookFilters, page?: number): string {
     const query: Record<string, string | number> = {};
@@ -52,116 +53,82 @@ function listUrl(filters: AdminBookFilters, page?: number): string {
     return index.url({ query });
 }
 
-const bookColumns: ColumnDef<AdminBookRow>[] = [
-    {
-        id: 'title',
-        accessorKey: 'title',
-        header: 'Buku',
-        enableSorting: true,
-        meta: { cellClassName: 'min-w-56 whitespace-normal' },
-        cell: ({ row: { original: book } }) => (
-            <Link href={edit(book.id)} className="flex min-w-0 items-center gap-3">
-                <span className="flex h-16 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background">
-                    {book.cover_url ? (
-                        <img src={book.cover_url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-                    ) : (
-                        <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />
-                    )}
-                </span>
-                <span className="min-w-0">
-                    <span className="line-clamp-2 font-semibold">{book.title}</span>
-                    <span className="line-clamp-1 text-xs text-muted-foreground lg:hidden">{book.author ?? 'Penulis belum diisi'}</span>
-                </span>
-            </Link>
-        ),
-    },
-    {
-        id: 'author',
-        accessorKey: 'author',
-        header: 'Penulis',
-        enableSorting: true,
-        meta: { headerClassName: 'hidden lg:table-cell', cellClassName: 'hidden max-w-44 truncate text-muted-foreground lg:table-cell' },
-        cell: ({ row: { original: book } }) => book.author ?? 'Belum diisi',
-    },
-    {
-        id: 'category',
-        accessorKey: 'category',
-        header: 'Kategori',
-        meta: { headerClassName: 'hidden md:table-cell', cellClassName: 'hidden max-w-44 truncate text-muted-foreground md:table-cell' },
-    },
-    {
-        id: 'locales',
-        header: 'Bahasa',
-        meta: { headerClassName: 'hidden xl:table-cell', cellClassName: 'hidden xl:table-cell' },
-        cell: ({ row: { original: book } }) =>
-            book.locales.length === 0 ? (
-                <span className="text-xs text-muted-foreground">Belum ada</span>
-            ) : (
-                <span className="flex gap-1">
-                    {book.locales.map((locale) => (
-                        <LocaleBadge key={locale} locale={locale} />
-                    ))}
-                </span>
-            ),
-    },
-    {
-        id: 'summaries_count',
-        accessorKey: 'summaries_count',
-        header: 'Durasi',
-        meta: { headerClassName: 'hidden xl:table-cell', cellClassName: 'hidden text-muted-foreground tabular-nums xl:table-cell' },
-    },
-    {
-        id: 'status',
-        accessorKey: 'status',
-        header: 'Status',
-        enableSorting: true,
-        cell: ({ row: { original: book } }) => (
-            <span className="flex flex-col items-start gap-1">
-                <StatusBadge status={book.status} />
-                <span className="text-xs text-muted-foreground">{ACCESS_LEVEL_LABELS[book.access_level]}</span>
-            </span>
-        ),
-    },
-    {
-        id: 'updated_at',
-        accessorKey: 'updated_at',
-        header: 'Diubah',
-        enableSorting: true,
-        meta: { headerClassName: 'hidden lg:table-cell', cellClassName: 'hidden text-muted-foreground lg:table-cell' },
-        cell: ({ row: { original: book } }) => (book.updated_at ? dateFormatter.format(new Date(book.updated_at)) : '-'),
-    },
-    {
-        id: 'actions',
-        header: () => <span className="sr-only">Aksi</span>,
-        meta: { cellClassName: 'w-px' },
-        cell: ({ row: { original: book } }) => (
-            <RowActions
-                label={`Aksi ${book.title}`}
-                actions={[
-                    { label: 'Edit', icon: Pencil, href: edit(book.id) },
-                    {
-                        label: 'Hapus',
-                        icon: Trash2,
-                        isDestructive: true,
-                        confirm: {
-                            title: 'Hapus buku ini?',
-                            description: `"${book.title}" beserta semua terjemahan, ringkasan, dan voice-nya akan terhapus permanen.`,
-                            confirmLabel: 'Hapus buku',
-                            onConfirm: () => router.delete(destroy.url(book.id), { preserveScroll: true }),
-                        },
-                    },
-                ]}
-            />
-        ),
-    },
+const SORT_OPTIONS = [
+    { value: 'default', label: 'Terbaru dikelola' },
+    { value: 'updated_at:desc', label: 'Terbaru diubah' },
+    { value: 'updated_at:asc', label: 'Terlama diubah' },
+    { value: 'title:asc', label: 'Judul A–Z' },
+    { value: 'title:desc', label: 'Judul Z–A' },
+    { value: 'author:asc', label: 'Penulis A–Z' },
 ];
+
+function BookCard({ book, number }: { book: AdminBookRow; number: number }) {
+    return (
+        <li className={cn(COVER_CARD, 'border-transparent')}>
+            <CoverCardImage book={book} href={edit(book.id)}>
+                <span className={cn(COVER_PILL, 'absolute top-2 left-2')}>
+                    <CoverCardNumber value={number} />
+                </span>
+                <CoverCardMenu>
+                    <RowActions
+                        label={`Aksi ${book.title}`}
+                        actions={[
+                            { label: 'Edit', icon: Pencil, href: edit(book.id) },
+                            { label: 'Atur ringkasan', icon: Sparkles, href: setup(book.id) },
+                            {
+                                label: 'Hapus',
+                                icon: Trash2,
+                                isDestructive: true,
+                                confirm: {
+                                    title: 'Hapus buku ini?',
+                                    description: `"${book.title}" beserta semua terjemahan, ringkasan, dan voice-nya akan terhapus permanen.`,
+                                    confirmLabel: 'Hapus buku',
+                                    onConfirm: () => router.delete(destroy.url(book.id), { preserveScroll: true }),
+                                },
+                            },
+                        ]}
+                    />
+                </CoverCardMenu>
+                {book.locales.length > 0 && (
+                    <span className={cn(COVER_PILL, 'absolute bottom-2 left-2 h-7 gap-1 px-2')} aria-label={`Bahasa: ${book.locales.join(', ')}`}>
+                        {book.locales.map((locale) => (
+                            <LocaleFlag key={locale} locale={locale} />
+                        ))}
+                    </span>
+                )}
+                {book.access_level === 'premium' && (
+                    <span className={cn(COVER_PILL, 'absolute right-2 bottom-2 h-7 text-xs font-semibold text-amber-700')}>
+                        <Crown className="size-3.5" aria-hidden />
+                        Premium
+                    </span>
+                )}
+            </CoverCardImage>
+
+            <CoverCardTitle href={edit(book.id)} title={book.title} subtitle={book.author ?? 'Penulis belum diisi'} />
+
+            <div className="flex min-w-0 items-center gap-1.5 px-0.5">
+                <StatusBadge status={book.status} />
+                <span className="min-w-0 truncate text-xs text-muted-foreground" title={book.category}>
+                    {book.category}
+                </span>
+            </div>
+
+            <p className="mt-auto flex items-center justify-between gap-2 border-t border-border px-0.5 pt-2.5 text-xs text-muted-foreground">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate tabular-nums">
+                    <FileText className="size-3 shrink-0" aria-hidden />
+                    {book.summaries_count} durasi
+                </span>
+                <span className="shrink-0">{book.updated_at ? dateFormatter.format(new Date(book.updated_at)) : '-'}</span>
+            </p>
+        </li>
+    );
+}
 
 export default function BooksIndex({ books, categories, filters, pageSizes }: AdminBooksPageProps) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [isLoading, setIsLoading] = useState(false);
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
     const latestVisit = useRef(0);
-    const sorting: SortingState = filters.sort ? [{ id: filters.sort, desc: filters.direction === 'desc' }] : [];
 
     useEffect(() => {
         return () => {
@@ -198,14 +165,15 @@ export default function BooksIndex({ books, categories, filters, pageSizes }: Ad
         searchTimeout.current = setTimeout(() => visit({ ...filters, search: value.trim() || null }), 300);
     }
 
-    function handleSortingChange(nextSorting: SortingState): void {
-        const [nextSort] = nextSorting;
+    function handleSortChange(value: string): void {
+        if (value === 'default') {
+            visit({ ...filters, sort: null, direction: 'asc' });
 
-        visit({
-            ...filters,
-            sort: (nextSort?.id as AdminBookFilters['sort']) ?? null,
-            direction: nextSort?.desc ? 'desc' : 'asc',
-        });
+            return;
+        }
+
+        const [sort, direction] = value.split(':');
+        visit({ ...filters, sort: sort as AdminBookFilters['sort'], direction: direction as AdminBookFilters['direction'] });
     }
 
     return (
@@ -265,29 +233,41 @@ export default function BooksIndex({ books, categories, filters, pageSizes }: Ad
                         </Select>
                     </div>
 
-                    <DataTable
-                        columns={bookColumns}
-                        data={books.data}
-                        getRowId={(book) => String(book.id)}
-                        label="Daftar buku"
-                        isLoading={isLoading}
-                        skeletonRows={Math.min(filters.per_page, 10)}
-                        sorting={sorting}
-                        onSortingChange={handleSortingChange}
-                        empty={<EmptyState icon={BookOpen} title="Buku tidak ditemukan" description="Coba kata kunci atau filter lain." />}
-                        pagination={{
-                            currentPage: books.current_page,
-                            lastPage: books.last_page,
-                            perPage: books.per_page,
-                            total: books.total,
-                            from: books.from,
-                            to: books.to,
-                            pageSizes,
-                            pageUrl: (page) => listUrl(filters, page),
-                            onPageChange: (page) => visit(filters, page),
-                            onPageSizeChange: (pageSize) => visit({ ...filters, per_page: pageSize }),
-                        }}
-                    />
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-muted-foreground">
+                            {books.total === 0 ? 'Tidak ada buku' : `Menampilkan ${(books.from ?? 0).toLocaleString('id-ID')}–${(books.to ?? 0).toLocaleString('id-ID')} dari ${books.total.toLocaleString('id-ID')} buku`}
+                        </p>
+                        <GridSortSelect value={filters.sort ? `${filters.sort}:${filters.direction}` : 'default'} options={SORT_OPTIONS} onChange={handleSortChange} className="sm:w-52" />
+                    </div>
+
+                    {isLoading && books.data.length === 0 ? (
+                        <CoverGridSkeleton />
+                    ) : books.data.length === 0 ? (
+                        <EmptyState icon={BookOpen} title="Buku tidak ditemukan" description="Coba kata kunci atau filter lain." />
+                    ) : (
+                        <ul className={cn(COVER_GRID, isLoading && 'pointer-events-none opacity-60')} aria-label="Daftar buku" aria-busy={isLoading}>
+                            {books.data.map((book, position) => (
+                                <BookCard key={book.id} book={book} number={(books.from ?? 1) + position} />
+                            ))}
+                        </ul>
+                    )}
+
+                    <div className="mt-5">
+                        <DataTablePager
+                            pagination={{
+                                currentPage: books.current_page,
+                                lastPage: books.last_page,
+                                perPage: books.per_page,
+                                total: books.total,
+                                from: books.from,
+                                to: books.to,
+                                pageSizes,
+                                pageUrl: (page) => listUrl(filters, page),
+                                onPageChange: (page) => visit(filters, page),
+                                onPageSizeChange: (pageSize) => visit({ ...filters, per_page: pageSize }),
+                            }}
+                        />
+                    </div>
                 </section>
             </div>
         </>

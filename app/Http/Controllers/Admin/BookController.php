@@ -228,6 +228,7 @@ class BookController extends Controller
             'cover_url' => $book->cover_url,
             'translations' => $translations->toArray(),
             'saved_locales' => $this->savedLocales($book),
+            'has_published_summary' => $book->hasPublishedSummary(),
             'author_profiles' => $book->authors->map(fn (Author $author): array => [
                 'id' => $author->id,
                 'name' => $author->name,
@@ -315,7 +316,12 @@ class BookController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Buku dihapus.']);
 
-        return to_route('admin.books.index');
+        $previous = url()->previous();
+
+        // Deleting from the list keeps its search, filters, and page; deleting from the edit page goes back to the list.
+        return parse_url($previous, PHP_URL_PATH) === parse_url(route('admin.books.index'), PHP_URL_PATH)
+            ? redirect()->to($previous)
+            : to_route('admin.books.index');
     }
 
     /**

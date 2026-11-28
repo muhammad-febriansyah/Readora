@@ -5,9 +5,11 @@ namespace App\Actions\Books;
 use App\Enums\AudioStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
+use App\Models\BookTranslation;
 use App\Models\SummaryChapter;
 use App\Models\SummaryTranslation;
 use App\Repositories\SettingRepository;
+use App\Services\HtmlSanitizer;
 use App\Services\Speech\OpenAiRealtimeSynthesizer;
 use App\Services\Speech\SpeechOptions;
 use App\Services\Speech\SpeechSynthesisException;
@@ -21,6 +23,11 @@ use Illuminate\Support\Str;
 class GenerateSummaryAudioAction
 {
     public const int MAX_SEGMENT_CHARACTERS = 1500;
+
+    /**
+     * Segment marker for the closing reflection, which comes after every chapter (chapters start at 1).
+     */
+    private const int REFLECTION_POSITION = 0;
 
     private const int BYTES_PER_SECOND = OpenAiRealtimeSynthesizer::SAMPLE_RATE * 2;
 
@@ -45,8 +52,8 @@ class GenerateSummaryAudioAction
     {
         $translation->load(['chapters', 'audio']);
         $audio = $translation->audio ?? $translation->audio()->create(['status' => AudioStatus::Pending]);
-        $options = $this->speechOptions($translation->locale);
-        $generatedHash = SummaryTranslation::hashChapters($translation->chapters->all());
+        $options = $this->speechOptions($translation);
+        $generatedHash = SummaryTranslation::hashChapters($translation->chapters->all(), $translation->reflection);
 
         $audio->update(['status' => AudioStatus::Processing, 'error_message' => null, 'content_hash' => $generatedHash]);
 
@@ -105,7 +112,8 @@ class GenerateSummaryAudioAction
 
         DB::transaction(function () use ($translation, $audio, $options, $generatedHash, $finalPath, $disk, $writtenBytes, $chapterStarts): void {
             $currentChapters = $translation->chapters()->get();
-            $isCurrent = SummaryTranslation::hashChapters($currentChapters->all()) === $generatedHash;
+            $currentReflection = SummaryTranslation::query()->whereKey($translation->id)->value('reflection');
+            $isCurrent = SummaryTranslation::hashChapters($currentChapters->all(), $currentReflection) === $generatedHash;
 
             $audio->update([
                 'status' => $isCurrent ? AudioStatus::Ready : AudioStatus::Stale,
@@ -121,6 +129,8 @@ class GenerateSummaryAudioAction
                 foreach ($currentChapters as $chapter) {
                     $chapter->update(['audio_start_seconds' => $chapterStarts[$chapter->position] ?? null]);
                 }
+
+                $translation->update(['reflection_audio_start_seconds' => $chapterStarts[self::REFLECTION_POSITION] ?? null]);
             }
         });
 
@@ -129,25 +139,34 @@ class GenerateSummaryAudioAction
         }
     }
 
-    private function speechOptions(ContentLocale $locale): SpeechOptions
+    /**
+     * Speech settings for one translation: the book's chosen voice and narration style for that language, or the site defaults.
+     */
+    private function speechOptions(SummaryTranslation $translation): SpeechOptions
     {
         $ai = $this->settings->group(SettingGroup::Ai);
         $apiKey = $this->settings->openAiApiKey();
+        $locale = $translation->locale;
 
         if ($apiKey === null) {
             throw new SpeechSynthesisException('OPENAI_API_KEY belum diisi di file .env.');
         }
 
+        $narration = BookTranslation::query()
+            ->where('book_id', $translation->summary()->value('book_id'))
+            ->where('locale', $locale)
+            ->first(['id', 'narration_voice', 'narration_style']);
+
         return new SpeechOptions(
             apiKey: $apiKey,
             model: $ai['tts_model'],
-            voice: $ai["voice_{$locale->value}"],
+            voice: $narration?->narration_voice ?? $ai["voice_{$locale->value}"],
             languageName: match ($locale) {
                 ContentLocale::Indonesian => 'Indonesian',
                 ContentLocale::English => 'English',
                 ContentLocale::Malay => 'Malay',
             },
-            style: $ai['voice_instructions'],
+            style: $narration?->narration_style?->instruction() ?? $ai['voice_instructions'],
             organization: $ai['openai_organization'],
             project: $ai['openai_project'],
         );
@@ -166,6 +185,20 @@ class GenerateSummaryAudioAction
             foreach ($this->splitText("{$chapter->title}.\n\n{$chapter->plainText()}") as $segment) {
                 $segments[] = $segment;
                 $chapters[] = $chapter->position;
+            }
+        }
+
+        $reflection = HtmlSanitizer::toPlainText($translation->reflection);
+
+        if ($reflection !== '') {
+            $heading = match ($translation->locale) {
+                ContentLocale::English => 'Closing reflection',
+                ContentLocale::Indonesian, ContentLocale::Malay => 'Refleksi penutup',
+            };
+
+            foreach ($this->splitText("{$heading}.\n\n{$reflection}") as $segment) {
+                $segments[] = $segment;
+                $chapters[] = self::REFLECTION_POSITION;
             }
         }
 

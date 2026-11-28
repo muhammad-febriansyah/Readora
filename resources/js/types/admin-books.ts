@@ -101,6 +101,7 @@ export type AdminBook = {
     cover_url: string | null;
     translations: Partial<Record<ContentLocale, AdminBookTranslation>>;
     saved_locales: ContentLocale[];
+    has_published_summary: boolean;
     author_profiles: { id: number; name: string; bios: Partial<Record<ContentLocale, string>> }[];
 };
 
@@ -138,6 +139,7 @@ export type AdminSummaryEditorProps = {
     };
     /** The saved chapters, kept out of `translation` so the audio poll does not reload them. */
     savedChapters: { title: string; content: string }[];
+    savedClosing: { key_points: string[]; reflection: string | null };
     draft: AdminSummaryDraft | null;
     aiReady: boolean;
     writingStyles: { value: string; label: string }[];
@@ -156,6 +158,8 @@ export type AdminSummaryDraft = {
     chapter_count: number | null;
     style: string | null;
     chapters: { title: string; content: string }[];
+    key_points: string[];
+    reflection: string | null;
     knowledge: AiKnowledge | null;
     claims: string[];
     flagged_phrases: string[];
@@ -180,7 +184,7 @@ export type AiBookProfile = {
 
 export type AdminBookSetupProps = {
     book: { id: number; title: string; cover_url: string | null; author: string | null };
-    locales: { value: ContentLocale; label: string; title: string | null }[];
+    locales: { value: ContentLocale; label: string; title: string | null; voice: string | null; style: string | null; default_voice: string }[];
     durationOptions: number[];
     existingDurations: number[];
     wordsPerMinute: number;
@@ -189,6 +193,9 @@ export type AdminBookSetupProps = {
     writingStyles: { value: string; label: string }[];
     defaultWritingStyle: string;
     chapterLimits: { min: number; max: number; min_words: number };
+    depths: { value: string; label: string; words: number }[];
+    narrationVoices: { value: string; label: string; description: string }[];
+    narrationStyles: { value: string; label: string }[];
 };
 
 export type AdminSummaryLibraryRow = {

@@ -95,8 +95,8 @@ const TABS: GuideTab[] = [
         steps: [
             {
                 icon: ListChecks,
-                title: 'Pilih durasi dan bahasa',
-                body: 'Centang durasi (misalnya 3, 5, 10 menit), lalu pilih bendera bahasa: Indonesia, English, atau Melayu, boleh lebih dari satu. Setiap bahasa dibuatkan ringkasannya sendiri. Kalau judul bahasa itu belum diisi, judul asli dipakai dulu.',
+                title: 'Pilih jenis, panjang, dan bahasa',
+                body: 'Pilih "Teks saja" (panjang diatur lewat jumlah bab dan kedalaman) atau "Teks + voice" (panjang diatur lewat durasi dengar, lalu pilih suara dan gaya bicara per bahasa). Setelah itu pilih bendera bahasa, boleh lebih dari satu. Kalau judul bahasa itu belum diisi, judul asli dipakai dulu.',
             },
             {
                 icon: WandSparkles,
@@ -130,7 +130,7 @@ const TABS: GuideTab[] = [
             {
                 icon: AudioLines,
                 title: 'Buat voice',
-                body: 'Di editor ringkasan, panel Voice AI → Buat voice (teks harus sudah disimpan). Saat membuat ringkasan dengan AI, centang "Buat voice otomatis" agar voice dibuat begitu teks jadi.',
+                body: 'Kalau memilih "Teks + voice" dengan AI, voice dibuat otomatis begitu teks jadi, memakai suara dan gaya bicara yang dipilih. Voice juga bisa dibuat dari panel Voice AI di editor ringkasan (teks harus sudah disimpan).',
             },
             {
                 icon: Info,

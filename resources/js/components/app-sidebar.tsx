@@ -1,8 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, FilePenLine, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
+import { index as transactionReport } from '@/actions/App/Http/Controllers/Admin/TransactionReportController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
 import { index as bannersIndex } from '@/actions/App/Http/Controllers/Admin/BannerController';
@@ -104,6 +105,7 @@ export function AppSidebar() {
                       label: 'Analitik',
                       items: [
                           { title: 'Ikhtisar', href: analyticsOverview(), icon: ChartColumn, isActive: url === '/admin/analytics' || url.startsWith('/admin/analytics?') },
+                          { title: 'Laporan Transaksi', href: transactionReport(), icon: FileSpreadsheet, isActive: url.startsWith('/admin/reports/transactions') },
                           { title: 'Statistik Buku', href: bookStats(), icon: BookOpenCheck, isActive: url.startsWith('/admin/analytics/books') },
                           { title: 'Pencarian', href: searchAnalytics(), icon: Search, isActive: url.startsWith('/admin/analytics/search') },
                       ],

@@ -42,6 +42,7 @@ class SummaryTranslationController extends Controller
                 ->get(['title', 'content'])
                 ->map(fn (SummaryChapter $chapter): array => ['title' => $chapter->title, 'content' => $chapter->content])
                 ->all(),
+            'savedClosing' => fn (): array => $this->closingProps($summary, $locale),
             'draft' => fn (): ?array => $this->draftProps($book, $summary, $locale),
             'aiReady' => $settings->openAiApiKey() !== null,
             'writingStyles' => SummaryWritingStyle::options(),
@@ -52,6 +53,18 @@ class SummaryTranslationController extends Controller
             'voiceRequired' => fn (): bool => (bool) $settings->group(SettingGroup::Ai)['voice_enabled'],
             'voiceReady' => $settings->isVoiceConfigured(),
         ]);
+    }
+
+    /**
+     * The saved key points and closing reflection of one language.
+     *
+     * @return array{key_points: list<string>, reflection: string|null}
+     */
+    private function closingProps(Summary $summary, ContentLocale $locale): array
+    {
+        $translation = $summary->translations()->where('locale', $locale)->first(['id', 'key_points', 'reflection']);
+
+        return ['key_points' => $translation->key_points ?? [], 'reflection' => $translation?->reflection];
     }
 
     /**
@@ -86,14 +99,14 @@ class SummaryTranslationController extends Controller
     }
 
     /**
-     * @return array{status: string, is_running: bool, notes: string|null, chapter_count: int|null, style: string|null, chapters: list<array{title: string, content: string}>, knowledge: string|null, claims: list<string>, flagged_phrases: list<string>, profile: array<string, mixed>|null, error_message: string|null, updated_at: string|null}|null
+     * @return array{status: string, is_running: bool, notes: string|null, chapter_count: int|null, style: string|null, chapters: list<array{title: string, content: string}>, key_points: list<string>, reflection: string|null, knowledge: string|null, claims: list<string>, flagged_phrases: list<string>, profile: array<string, mixed>|null, error_message: string|null, updated_at: string|null}|null
      */
     private function draftProps(Book $book, Summary $summary, ContentLocale $locale): ?array
     {
         $draft = SummaryDraft::query()
             ->where('summary_id', $summary->id)
             ->where('locale', $locale)
-            ->first(['id', 'summary_id', 'locale', 'status', 'notes', 'chapter_count', 'style', 'chapters', 'knowledge', 'claims', 'flagged_phrases', 'error_message', 'updated_at']);
+            ->first(['id', 'summary_id', 'locale', 'status', 'notes', 'chapter_count', 'style', 'chapters', 'key_points', 'reflection', 'knowledge', 'claims', 'flagged_phrases', 'error_message', 'updated_at']);
 
         return $draft === null ? null : [
             'status' => $draft->status->value,
@@ -102,6 +115,8 @@ class SummaryTranslationController extends Controller
             'chapter_count' => $draft->chapter_count,
             'style' => $draft->style?->value,
             'chapters' => $draft->chapters ?? [],
+            'key_points' => $draft->key_points ?? [],
+            'reflection' => $draft->reflection,
             'knowledge' => $draft->knowledge,
             'claims' => $draft->claims ?? [],
             'flagged_phrases' => $draft->flagged_phrases ?? [],

@@ -18,6 +18,8 @@ use Illuminate\Validation\Validator;
 
 class UpdateSummaryTranslationRequest extends FormRequest
 {
+    public const int MAX_KEY_POINTS = 10;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -38,6 +40,9 @@ class UpdateSummaryTranslationRequest extends FormRequest
             'chapters' => ['required', 'array', 'min:1', 'max:50'],
             'chapters.*.title' => ['required', 'string', 'max:255'],
             'chapters.*.content' => ['required', 'string', 'max:50000'],
+            'key_points' => ['nullable', 'array', 'max:'.self::MAX_KEY_POINTS],
+            'key_points.*' => ['nullable', 'string', 'max:400'],
+            'reflection' => ['nullable', 'string', 'max:20000'],
         ];
     }
 
@@ -62,7 +67,8 @@ class UpdateSummaryTranslationRequest extends FormRequest
                 $locale = $this->route('locale');
 
                 $audio = $summary->translations()->with('audio')->where('locale', $locale)->first()?->audio;
-                $matchesText = $audio?->content_hash === SummaryTranslation::hashChapters((array) $this->input('chapters'));
+                $reflection = $this->has('reflection') ? $this->input('reflection') : $summary->translations()->where('locale', $locale)->value('reflection');
+                $matchesText = $audio?->content_hash === SummaryTranslation::hashChapters((array) $this->input('chapters'), $reflection);
 
                 if ($audio?->status !== AudioStatus::Ready || ! $matchesText) {
                     $validator->errors()->add('status', 'Voice harus siap dan sesuai teks terbaru sebelum diterbitkan.');
@@ -91,6 +97,10 @@ class UpdateSummaryTranslationRequest extends FormRequest
         }
 
         $this->merge(['chapters' => $chapters]);
+
+        if (is_string($this->input('reflection'))) {
+            $this->merge(['reflection' => $sanitizer->clean(HtmlSanitizer::fromPlainText($this->input('reflection')))]);
+        }
     }
 
     /**
@@ -105,6 +115,9 @@ class UpdateSummaryTranslationRequest extends FormRequest
             'chapters' => 'bab',
             'chapters.*.title' => 'judul bab',
             'chapters.*.content' => 'isi bab',
+            'key_points' => 'poin utama',
+            'key_points.*' => 'poin utama',
+            'reflection' => 'refleksi penutup',
         ];
     }
 }

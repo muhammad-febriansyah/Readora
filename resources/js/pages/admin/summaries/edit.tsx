@@ -1,8 +1,10 @@
-import { Form, Head, Link, router, usePoll } from '@inertiajs/react';
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import { Form, Head, Link, router, useHttp, usePage, usePoll } from '@inertiajs/react';
+import { ArrowDown, ArrowLeft, ArrowUp, Lightbulb, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { edit as editBook, index as booksIndex } from '@/actions/App/Http/Controllers/Admin/BookController';
 import { store as storeAudio } from '@/actions/App/Http/Controllers/Admin/SummaryAudioController';
+import { store as storeClosing } from '@/actions/App/Http/Controllers/Admin/SummaryClosingController';
 import { destroy, edit, update } from '@/actions/App/Http/Controllers/Admin/SummaryTranslationController';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { RowActions } from '@/components/admin/row-actions';
@@ -19,7 +21,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ADMIN_FIELD_STYLES, AUDIO_STATUS_LABELS, BOOK_STATUS_LABELS } from '@/lib/admin';
 import { AUDIO_STATUS_TONES } from '@/lib/badge-tones';
 import { cn } from '@/lib/utils';
-import type { AdminSummaryEditorProps } from '@/types';
+import type { AdminSummaryDraft, AdminSummaryEditorProps } from '@/types';
 
 type EditableChapter = {
     key: number;
@@ -29,23 +31,102 @@ type EditableChapter = {
 
 const AUDIO_POLL_MILLISECONDS = 4000;
 
+const MAX_KEY_POINTS = 10;
+
+type EditableKeyPoint = {
+    key: number;
+    text: string;
+};
+
+/** Key points keep only bold and italic, edited as **bold** and *italic* in a plain input. */
+function keyPointToText(html: string): string {
+    const marked = html.replace(/<strong>(.*?)<\/strong>/gi, '**$1**').replace(/<em>(.*?)<\/em>/gi, '*$1*').replace(/<[^>]+>/g, '');
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = marked;
+
+    return decoder.value;
+}
+
+function keyPointToHtml(text: string): string {
+    const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    return escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+
+function toEditableKeyPoints(points: string[]): EditableKeyPoint[] {
+    return points.map((point, index) => ({ key: index, text: keyPointToText(point) }));
+}
+
+function plainText(html: string): string {
+    return html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function countWords(text: string): number {
     const trimmed = text.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim();
 
     return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
 }
 
-export default function EditSummary({ book, summary, locale, translation, savedChapters, draft, aiReady, writingStyles, defaultWritingStyle, autoChapterCount, chapterLimits, wordsPerMinute, voiceRequired }: AdminSummaryEditorProps) {
+function ClosingButton({ isProcessing, isDisabled, ...props }: { isProcessing: boolean; isDisabled: boolean } & ComponentProps<typeof Button>) {
+    return (
+        <Button type="button" variant="outline" className="h-10 rounded-full bg-background shadow-none" disabled={isProcessing || isDisabled} {...props}>
+            {isProcessing ? <Spinner /> : <Sparkles />}
+            {isProcessing ? 'AI menulis…' : 'Buat dengan AI'}
+        </Button>
+    );
+}
+
+export default function EditSummary({ book, summary, locale, translation, savedChapters, savedClosing, draft, aiReady, writingStyles, defaultWritingStyle, autoChapterCount, chapterLimits, wordsPerMinute, voiceRequired }: AdminSummaryEditorProps) {
     const nextKey = useRef(savedChapters.length + 1);
     const [status, setStatus] = useState<string>(translation.status);
     const [generateError, setGenerateError] = useState<string | undefined>();
-    const [chapters, setChapters] = useState<EditableChapter[]>(() =>
-        savedChapters.length > 0
-            ? savedChapters.map((chapter, index) => ({ key: index, ...chapter }))
-            : [{ key: 0, title: '', content: '' }],
-    );
+    const { url: pageUrl } = usePage();
+    const [chapters, setChapters] = useState<EditableChapter[]>(() => {
+        if (savedChapters.length > 0) {
+            return savedChapters.map((chapter, index) => ({ key: index, ...chapter }));
+        }
+
+        // The setup step passes the chosen chapter count so a manual text-only summary opens with that many chapters.
+        const requested = Number(new URLSearchParams(pageUrl.split('?')[1] ?? '').get('chapters'));
+        const count = Number.isInteger(requested) ? Math.min(12, Math.max(1, requested)) : 1;
+        nextKey.current = count + 1;
+
+        return Array.from({ length: count }, (_, index) => ({ key: index, title: '', content: '' }));
+    });
+
+    const nextKeyPoint = useRef(savedClosing.key_points.length + 1);
+    const [keyPoints, setKeyPoints] = useState<EditableKeyPoint[]>(() => toEditableKeyPoints(savedClosing.key_points));
+    const [reflection, setReflection] = useState(savedClosing.reflection ?? '');
+    const [reflectionVersion, setReflectionVersion] = useState(0);
+    const [focusedKeyPoint, setFocusedKeyPoint] = useState<number | null>(null);
+    const [closingError, setClosingError] = useState<string | undefined>();
+    const closingHttp = useHttp<{ chapters: { title: string; content: string }[]; style: string | null }, { key_points: string[]; reflection: string | null }>({ chapters: [], style: null });
 
     const { start: startPolling, stop: stopPolling } = usePoll(AUDIO_POLL_MILLISECONDS, { only: ['translation'] }, { autoStart: false });
+    const wasDraftRunning = useRef(Boolean(draft?.is_running));
+    const isDraftRunning = Boolean(draft?.is_running);
+    const isEditorEmpty = chapters.every((chapter) => chapter.title.trim() === '' && countWords(chapter.content) === 0);
+
+    useEffect(() => {
+        if (wasDraftRunning.current && !isDraftRunning && draft?.status === 'applied') {
+            router.reload({ only: ['translation', 'savedChapters', 'savedClosing'] });
+        }
+
+        wasDraftRunning.current = isDraftRunning;
+    }, [isDraftRunning, draft?.status]);
+
+    useEffect(() => {
+        if (savedChapters.length > 0 && isEditorEmpty) {
+            nextKey.current = savedChapters.length + 1;
+            setChapters(savedChapters.map((chapter, index) => ({ key: index, ...chapter })));
+            nextKeyPoint.current = savedClosing.key_points.length + 1;
+            setKeyPoints(toEditableKeyPoints(savedClosing.key_points));
+            setReflection(savedClosing.reflection ?? '');
+            setReflectionVersion((version) => version + 1);
+        }
+        // Only an AI draft landing in an untouched editor should replace its content.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedChapters]);
 
     useEffect(() => {
         if (!translation.audio_in_progress) {
@@ -58,7 +139,11 @@ export default function EditSummary({ book, summary, locale, translation, savedC
     }, [translation.audio_in_progress, startPolling, stopPolling]);
 
     const routeArgs = { book: book.id, summary: summary.id, locale: locale.value };
-    const hasUnsavedText = JSON.stringify(chapters.map(({ title, content }) => [title.trim(), content.trim()])) !== JSON.stringify(savedChapters.map(({ title, content }) => [title.trim(), content.trim()]));
+    const hasUnsavedText =
+        JSON.stringify(chapters.map(({ title, content }) => [title.trim(), content.trim()])) !== JSON.stringify(savedChapters.map(({ title, content }) => [title.trim(), content.trim()])) ||
+        plainText(reflection) !== plainText(savedClosing.reflection ?? '');
+    const hasChapterText = chapters.some((chapter) => chapter.title.trim() !== '' && countWords(chapter.content) > 0);
+    const hasClosing = keyPoints.some((point) => point.text.trim() !== '') || plainText(reflection) !== '';
     const totalWords = chapters.reduce((total, chapter) => total + countWords(chapter.content), 0);
     const targetWords = summary.duration_minutes * wordsPerMinute;
     const progress = Math.min(100, Math.round((totalWords / targetWords) * 100));
@@ -73,15 +158,45 @@ export default function EditSummary({ book, summary, locale, translation, savedC
         setChapters((current) => [...current, { key, title: '', content: '' }]);
     }
 
-    function applyDraft(draftChapters: { title: string; content: string }[]): void {
+    function applyDraft(draftToUse: AdminSummaryDraft): void {
+        nextKeyPoint.current = draftToUse.key_points.length + 1;
+        setKeyPoints(toEditableKeyPoints(draftToUse.key_points));
+        setReflection(draftToUse.reflection ?? '');
+        setReflectionVersion((version) => version + 1);
         setChapters(
-            draftChapters.map((chapter) => {
+            draftToUse.chapters.map((chapter) => {
                 const key = nextKey.current;
                 nextKey.current += 1;
 
                 return { key, title: chapter.title, content: chapter.content };
             }),
         );
+    }
+
+    async function generateClosing(): Promise<void> {
+        setClosingError(undefined);
+        closingHttp.transform(() => ({
+            chapters: chapters.map(({ title, content }) => ({ title, content })),
+            style: draft?.style ?? null,
+        }));
+
+        try {
+            const closing = await closingHttp.submit(storeClosing(routeArgs));
+            nextKeyPoint.current = closing.key_points.length + 1;
+            setKeyPoints(toEditableKeyPoints(closing.key_points));
+            setReflection(closing.reflection ?? '');
+            setReflectionVersion((version) => version + 1);
+        } catch {
+            const errors = closingHttp.errors as Record<string, string | undefined>;
+            setClosingError(errors.closing ?? errors.chapters ?? Object.values(errors).find(Boolean) ?? 'Gagal membuat poin utama dan refleksi. Coba lagi.');
+        }
+    }
+
+    function addKeyPoint(): void {
+        const key = nextKeyPoint.current;
+        nextKeyPoint.current += 1;
+        setKeyPoints((current) => [...current, { key, text: '' }]);
+        setFocusedKeyPoint(key);
     }
 
     function moveChapter(index: number, offset: number): void {
@@ -178,6 +293,81 @@ export default function EditSummary({ book, summary, locale, translation, savedC
                                     <Plus />
                                     Tambah bab
                                 </Button>
+
+                                <section className="grid gap-4 rounded-2xl bg-card p-5" aria-labelledby="key-points-heading">
+                                    <div className="flex flex-wrap items-start gap-3">
+                                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                                            <Lightbulb className="size-4" aria-hidden />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <h2 id="key-points-heading" className="text-base font-semibold">
+                                                Poin utama
+                                            </h2>
+                                            <p className="text-sm text-muted-foreground">
+                                                5–7 hal terpenting dari buku, satu kalimat per poin. Tulis *miring* untuk istilah asing dan **tebal** untuk penekanan.
+                                            </p>
+                                        </div>
+                                        {aiReady &&
+                                            (hasClosing ? (
+                                                <ConfirmDialog
+                                                    trigger={<ClosingButton isProcessing={closingHttp.processing} isDisabled={!hasChapterText} />}
+                                                    title="Ganti poin utama dan refleksi?"
+                                                    description="AI menulis ulang poin utama dan refleksi penutup dari bab yang ada di editor sekarang. Isi yang lama diganti, dan baru tersimpan setelah kamu menekan Simpan ringkasan."
+                                                    confirmLabel="Buat dengan AI"
+                                                    confirmIcon={Sparkles}
+                                                    confirmVariant="default"
+                                                    onConfirm={() => void generateClosing()}
+                                                />
+                                            ) : (
+                                                <ClosingButton isProcessing={closingHttp.processing} isDisabled={!hasChapterText} onClick={() => void generateClosing()} />
+                                            ))}
+                                    </div>
+                                    {closingHttp.processing && <p className="text-xs text-muted-foreground">AI sedang menulis poin utama dan refleksi penutup dari bab di editor. Biasanya 10–30 detik.</p>}
+                                    <InputError message={closingError} />
+                                    {keyPoints.length > 0 && (
+                                        <ol className="grid gap-2">
+                                            {keyPoints.map((point, index) => (
+                                                <li key={point.key} className="flex items-center gap-2">
+                                                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold text-muted-foreground tabular-nums">{index + 1}</span>
+                                                    <input type="hidden" name={`key_points[${index}]`} value={keyPointToHtml(point.text)} />
+                                                    <Input
+                                                        value={point.text}
+                                                        autoFocus={point.key === focusedKeyPoint}
+                                                        maxLength={400}
+                                                        placeholder="Contoh: Sistem yang baik lebih menentukan hasil daripada target."
+                                                        aria-label={`Poin utama ${index + 1}`}
+                                                        aria-invalid={Boolean(errors[`key_points.${index}`])}
+                                                        onChange={(event) => setKeyPoints((current) => current.map((item) => (item.key === point.key ? { ...item, text: event.target.value } : item)))}
+                                                    />
+                                                    <Button type="button" variant="ghost" size="icon" aria-label={`Hapus poin ${index + 1}`} onClick={() => setKeyPoints((current) => current.filter((item) => item.key !== point.key))}>
+                                                        <Trash2 />
+                                                    </Button>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                    <InputError message={errors.key_points ?? Object.entries(errors).find(([field]) => field.startsWith('key_points.'))?.[1]} />
+                                    {keyPoints.length < MAX_KEY_POINTS && (
+                                        <Button type="button" variant="outline" className="h-10 w-fit rounded-full border-dashed bg-background shadow-none" onClick={addKeyPoint}>
+                                            <Plus />
+                                            Tambah poin
+                                        </Button>
+                                    )}
+                                </section>
+
+                                <section className="grid gap-4 rounded-2xl bg-card p-5" aria-label="Refleksi penutup">
+                                    <RichTextField
+                                        key={reflectionVersion}
+                                        name="reflection"
+                                        label="Refleksi penutup"
+                                        value={reflection}
+                                        error={errors.reflection}
+                                        hint="Penutup 120–220 kata setelah bab terakhir: apa arti buku ini bagi pembaca, diakhiri pertanyaan atau langkah pertama. Ikut dibacakan di akhir voice. Boleh dikosongkan."
+                                        placeholder="Tulis refleksi penutup"
+                                        minHeightClass="min-h-40"
+                                        onChange={setReflection}
+                                    />
+                                </section>
                             </div>
 
                             <aside className="grid min-w-0 gap-5 rounded-2xl bg-card p-5 lg:sticky lg:top-4">

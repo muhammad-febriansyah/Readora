@@ -63,7 +63,10 @@ class AnnouncementController extends Controller
             'body.*' => ['nullable', 'required_with:title.*', 'string', 'max:1000'],
             'body.id' => ['required_without_all:body.en,body.ms', 'nullable', 'required_with:title.id', 'string', 'max:1000'],
             'link_url' => ['nullable', 'url:https', 'max:500'],
-        ], attributes: ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'isi', 'body.id' => 'isi', 'link_url' => 'tautan']);
+        ], [
+            'title.id.required_without_all' => 'Isi judul pengumuman minimal dalam satu bahasa.',
+            'body.id.required_without_all' => 'Isi pengumuman minimal dalam satu bahasa.',
+        ], ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'isi', 'body.id' => 'isi', 'link_url' => 'tautan']);
 
         Announcement::query()->create([
             'title' => array_filter($validated['title']),

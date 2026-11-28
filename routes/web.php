@@ -22,12 +22,14 @@ use App\Http\Controllers\Admin\RefundRequestController;
 use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\SubCategoryController;
 use App\Http\Controllers\Admin\SummaryAudioController;
+use App\Http\Controllers\Admin\SummaryClosingController;
 use App\Http\Controllers\Admin\SummaryController;
 use App\Http\Controllers\Admin\SummaryDraftController;
 use App\Http\Controllers\Admin\SummaryLibraryController;
 use App\Http\Controllers\Admin\SummaryReportController;
 use App\Http\Controllers\Admin\SummaryTranslationController;
 use App\Http\Controllers\Admin\TestimonialController;
+use App\Http\Controllers\Admin\TransactionReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserMembershipController;
 use App\Http\Controllers\BookContentController;
@@ -48,6 +50,8 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     Route::get('analytics', [AnalyticsController::class, 'overview'])->name('analytics.overview');
     Route::get('analytics/books', [AnalyticsController::class, 'books'])->name('analytics.books');
     Route::get('analytics/search', [AnalyticsController::class, 'search'])->name('analytics.search');
+    Route::get('reports/transactions', [TransactionReportController::class, 'index'])->name('reports.transactions');
+    Route::get('reports/transactions/export', [TransactionReportController::class, 'export'])->name('reports.transactions.export');
     Route::get('activity', [AdminActivityController::class, 'index'])->name('activity.index');
     Route::get('settings/{group}', [SiteSettingController::class, 'edit'])->name('settings.edit');
     Route::post('settings/{group}', [SiteSettingController::class, 'update'])->name('settings.update');
@@ -106,6 +110,8 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     });
 
     Route::get('summaries', [SummaryLibraryController::class, 'index'])->name('summaries.index');
+    Route::delete('summaries', [SummaryLibraryController::class, 'destroy'])->name('summaries.destroy');
+    Route::post('summaries/publish', [SummaryLibraryController::class, 'publish'])->name('summaries.publish');
     Route::get('books/lookup', [BookController::class, 'lookup'])->name('books.lookup');
     Route::get('books/{book}/setup', [BookSetupController::class, 'show'])->name('books.setup');
     Route::post('books/{book}/setup', [BookSetupController::class, 'store'])->middleware('throttle:10,1')->name('books.setup.store');
@@ -124,6 +130,7 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
         Route::get('{summary}/{locale}/audio', [SummaryAudioController::class, 'show'])->name('translations.audio.show');
         Route::post('{summary}/{locale}/draft', [SummaryDraftController::class, 'store'])->middleware('throttle:10,1')->name('translations.draft.store');
         Route::delete('{summary}/{locale}/draft', [SummaryDraftController::class, 'destroy'])->name('translations.draft.destroy');
+        Route::post('{summary}/{locale}/closing', [SummaryClosingController::class, 'store'])->middleware('throttle:10,1')->name('translations.closing.store');
     });
 });
 
