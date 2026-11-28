@@ -52,7 +52,6 @@ enum SettingGroup: string
                 'whatsapp' => null,
             ],
             self::Ai => [
-                'openai_api_key' => null,
                 'openai_organization' => null,
                 'openai_project' => null,
                 'voice_enabled' => false,
@@ -64,6 +63,8 @@ enum SettingGroup: string
                 'assistant_enabled' => false,
                 'text_model' => 'gpt-6-luna',
                 'assistant_daily_limit' => 20,
+                'writing_style' => 'casual',
+                'writing_guidelines' => null,
             ],
             self::Content => [
                 'languages' => ['id', 'en', 'ms'],
@@ -98,7 +99,7 @@ enum SettingGroup: string
         return match ($this) {
             self::Branding => ['remove_logo', 'remove_favicon'],
             self::Seo => ['allow_indexing', 'remove_og_image'],
-            self::Ai => ['voice_enabled', 'assistant_enabled', 'remove_openai_api_key'],
+            self::Ai => ['voice_enabled', 'assistant_enabled'],
             default => [],
         };
     }

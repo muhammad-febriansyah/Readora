@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, Banknote, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, LayoutGrid, LibraryBig, Megaphone, MessageSquare, Newspaper, ReceiptText, RotateCcw, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, FilePenLine, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
+import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
 import { index as bannersIndex } from '@/actions/App/Http/Controllers/Admin/BannerController';
@@ -9,11 +11,14 @@ import { index as categoriesIndex } from '@/actions/App/Http/Controllers/Admin/C
 import { index as commentsIndex } from '@/actions/App/Http/Controllers/Admin/CommentController';
 import { index as contentIndex } from '@/actions/App/Http/Controllers/Admin/ContentPageController';
 import { index as couponsIndex } from '@/actions/App/Http/Controllers/Admin/CouponController';
+import { index as faqsIndex } from '@/actions/App/Http/Controllers/Admin/FaqController';
 import { index as plansIndex } from '@/actions/App/Http/Controllers/Admin/MembershipPlanController';
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/Admin/OrderController';
 import { index as refundsIndex } from '@/actions/App/Http/Controllers/Admin/RefundRequestController';
 import { edit as editSiteSettings } from '@/actions/App/Http/Controllers/Admin/SiteSettingController';
+import { index as summariesIndex } from '@/actions/App/Http/Controllers/Admin/SummaryLibraryController';
 import { index as summaryReportsIndex } from '@/actions/App/Http/Controllers/Admin/SummaryReportController';
+import { index as testimonialsIndex } from '@/actions/App/Http/Controllers/Admin/TestimonialController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/Admin/UserController';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -54,8 +59,9 @@ export function AppSidebar() {
                               title: 'Buku',
                               href: booksIndex(),
                               icon: LibraryBig,
-                              isActive: url.startsWith('/admin/books'),
+                              isActive: url.startsWith('/admin/books') && !/^\/admin\/books\/\d+\/(summaries|setup)/.test(url),
                           },
+                          { title: 'Ringkasan', href: summariesIndex(), icon: FilePenLine, isActive: url.startsWith('/admin/summaries') || /^\/admin\/books\/\d+\/(summaries|setup)/.test(url) },
                           {
                               title: 'Kategori',
                               href: categoriesIndex(),
@@ -70,6 +76,8 @@ export function AppSidebar() {
                           },
                           { title: 'Blog', href: contentIndex('blog'), icon: Newspaper, isActive: url.startsWith('/admin/content/blog') },
                           { title: 'Halaman', href: contentIndex('page'), icon: FileText, isActive: url.startsWith('/admin/content/page') },
+                          { title: 'Testimoni', href: testimonialsIndex(), icon: MessageSquareQuote, isActive: url.startsWith('/admin/testimonials') },
+                          { title: 'FAQ', href: faqsIndex(), icon: CircleHelp, isActive: url.startsWith('/admin/faqs') },
                       ],
                   },
                   {
@@ -93,6 +101,14 @@ export function AppSidebar() {
                       ],
                   },
                   {
+                      label: 'Analitik',
+                      items: [
+                          { title: 'Ikhtisar', href: analyticsOverview(), icon: ChartColumn, isActive: url === '/admin/analytics' || url.startsWith('/admin/analytics?') },
+                          { title: 'Statistik Buku', href: bookStats(), icon: BookOpenCheck, isActive: url.startsWith('/admin/analytics/books') },
+                          { title: 'Pencarian', href: searchAnalytics(), icon: Search, isActive: url.startsWith('/admin/analytics/search') },
+                      ],
+                  },
+                  {
                       label: 'Sistem',
                       items: [
                           {
@@ -107,6 +123,7 @@ export function AppSidebar() {
                               icon: SlidersHorizontal,
                               isActive: url.startsWith('/admin/settings'),
                           },
+                          { title: 'Audit Log', href: activityIndex(), icon: History, isActive: url.startsWith('/admin/activity') },
                       ],
                   },
               ]

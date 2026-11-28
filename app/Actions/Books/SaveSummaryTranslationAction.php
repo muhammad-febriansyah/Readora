@@ -7,6 +7,7 @@ use App\Enums\ContentLocale;
 use App\Enums\SummaryStatus;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
+use App\Services\HtmlSanitizer;
 use Illuminate\Support\Facades\DB;
 
 class SaveSummaryTranslationAction
@@ -61,7 +62,7 @@ class SaveSummaryTranslationAction
      */
     private function countWords(array $chapters): int
     {
-        $text = trim(implode(' ', array_column($chapters, 'content')));
+        $text = trim(implode(' ', array_map(HtmlSanitizer::toPlainText(...), array_column($chapters, 'content'))));
 
         return $text === '' ? 0 : count(preg_split('/\s+/u', $text) ?: []);
     }

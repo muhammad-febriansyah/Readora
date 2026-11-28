@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Ai\GenerateSummaryDraftAction;
 use App\Actions\Books\SaveSummaryTranslationAction;
 use App\Enums\AudioStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
 use App\Enums\SummaryStatus;
+use App\Enums\SummaryWritingStyle;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateSummaryTranslationRequest;
 use App\Models\Book;
 use App\Models\Summary;
 use App\Models\SummaryChapter;
+use App\Models\SummaryDraft;
 use App\Models\SummaryTranslation;
 use App\Repositories\SettingRepository;
 use App\Services\Speech\SummaryAudioStorage;
@@ -36,6 +39,7 @@ class SummaryTranslationController extends Controller
             ->first(['id', 'summary_id', 'locale', 'status']);
         $audio = $translation?->audio;
         $ai = $settings->group(SettingGroup::Ai);
+        $wordsPerMinute = (int) $settings->group(SettingGroup::Content)['words_per_minute'];
 
         return Inertia::render('admin/summaries/edit', [
             'book' => ['id' => $book->id, 'title' => $bookTranslation->title],
@@ -56,10 +60,42 @@ class SummaryTranslationController extends Controller
                     ->values()
                     ->all() ?? [],
             ],
-            'wordsPerMinute' => (int) $settings->group(SettingGroup::Content)['words_per_minute'],
+            'draft' => $this->draftProps($summary, $locale),
+            'aiReady' => $settings->openAiApiKey() !== null,
+            'writingStyles' => SummaryWritingStyle::options(),
+            'defaultWritingStyle' => $ai['writing_style'],
+            'autoChapterCount' => GenerateSummaryDraftAction::autoChapterCount($summary->duration_minutes),
+            'chapterLimits' => ['min' => GenerateSummaryDraftAction::MIN_CHAPTERS, 'max' => GenerateSummaryDraftAction::maxChapterCount($summary->duration_minutes * $wordsPerMinute)],
+            'wordsPerMinute' => $wordsPerMinute,
             'voiceRequired' => (bool) $ai['voice_enabled'],
-            'voiceReady' => (bool) $ai['voice_enabled'] && $settings->openAiApiKey() !== null,
+            'voiceReady' => $settings->isVoiceConfigured(),
         ]);
+    }
+
+    /**
+     * @return array{status: string, is_running: bool, notes: string|null, chapter_count: int|null, style: string|null, chapters: list<array{title: string, content: string}>, knowledge: string|null, claims: list<string>, flagged_phrases: list<string>, profile: array<string, mixed>|null, error_message: string|null, updated_at: string|null}|null
+     */
+    private function draftProps(Summary $summary, ContentLocale $locale): ?array
+    {
+        $draft = SummaryDraft::query()
+            ->where('summary_id', $summary->id)
+            ->where('locale', $locale)
+            ->first(['id', 'summary_id', 'locale', 'status', 'notes', 'chapter_count', 'style', 'chapters', 'knowledge', 'claims', 'flagged_phrases', 'error_message', 'updated_at']);
+
+        return $draft === null ? null : [
+            'status' => $draft->status->value,
+            'is_running' => $draft->isRunning(),
+            'notes' => $draft->notes,
+            'chapter_count' => $draft->chapter_count,
+            'style' => $draft->style?->value,
+            'chapters' => $draft->chapters ?? [],
+            'knowledge' => $draft->knowledge,
+            'claims' => $draft->claims ?? [],
+            'flagged_phrases' => $draft->flagged_phrases ?? [],
+            'profile' => $draft->knowledge === null ? null : $summary->book()->first(['id', 'ai_profile'])?->ai_profile,
+            'error_message' => $draft->error_message,
+            'updated_at' => $draft->updated_at?->toIso8601String(),
+        ];
     }
 
     /**

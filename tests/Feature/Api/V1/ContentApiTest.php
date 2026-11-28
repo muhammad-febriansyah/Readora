@@ -5,10 +5,12 @@ use App\Enums\BookAccessLevel;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Models\Author;
+use App\Models\AuthorTranslation;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Category;
 use App\Models\Membership;
+use App\Models\SubCategory;
 use App\Models\Summary;
 use App\Models\SummaryAudio;
 use App\Models\SummaryChapter;
@@ -189,27 +191,35 @@ test('book details include target readers in the language', function () {
         ->assertJsonPath('data.target_readers', ['Ingin konsisten', 'Sering menunda']);
 });
 
-test('related books list editor picks first and fill up from the same category', function () {
+test('related books are chosen automatically by author, sub-category, category and popularity', function () {
+    $category = Category::factory()->create();
+    $subCategory = SubCategory::factory()->for($category)->create();
     [$book] = publishedBook();
-    [$picked] = publishedBook();
-    [$popular] = publishedBook();
-    [$other] = publishedBook();
-    [$elsewhere] = publishedBook();
-    [$english] = publishedBook(locale: ContentLocale::English);
-    $draft = Book::factory()->create(['status' => BookStatus::Draft, 'category_id' => $book->category_id]);
+    $book->update(['category_id' => $category->id, 'sub_category_id' => $subCategory->id]);
+    $author = $book->authors()->first();
 
+    [$sameAuthor] = publishedBook();
+    $sameAuthor->update(['category_id' => Category::factory()->create()->id]);
+    $sameAuthor->authors()->sync([$author->id => ['position' => 0]]);
+    [$sameSubCategory] = publishedBook();
+    $sameSubCategory->update(['category_id' => $category->id, 'sub_category_id' => $subCategory->id]);
+    [$popular] = publishedBook();
+    $popular->update(['category_id' => $category->id, 'is_popular' => true]);
+    [$plain] = publishedBook();
+    $plain->update(['category_id' => $category->id, 'rating_count' => 10]);
+    [$elsewhere] = publishedBook();
     $elsewhere->update(['category_id' => Category::factory()->create()->id]);
-    collect([$picked, $popular, $other, $english])->each->update(['category_id' => $book->category_id]);
-    $popular->update(['is_popular' => true]);
-    $picked->update(['category_id' => Category::factory()->create()->id]);
-    $book->relatedBooks()->attach([$draft->id => ['position' => 0], $picked->id => ['position' => 1]]);
+    [$english] = publishedBook(locale: ContentLocale::English);
+    $english->update(['category_id' => $category->id]);
+    Book::factory()->create(['status' => BookStatus::Draft, 'category_id' => $category->id]);
 
     $this->getJson(route('api.v1.books.show', $book->slug))
         ->assertOk()
-        ->assertJsonCount(3, 'data.related_books')
-        ->assertJsonPath('data.related_books.0.slug', $picked->slug)
-        ->assertJsonPath('data.related_books.1.slug', $popular->slug)
-        ->assertJsonPath('data.related_books.2.slug', $other->slug);
+        ->assertJsonCount(4, 'data.related_books')
+        ->assertJsonPath('data.related_books.0.slug', $sameAuthor->slug)
+        ->assertJsonPath('data.related_books.1.slug', $sameSubCategory->slug)
+        ->assertJsonPath('data.related_books.2.slug', $popular->slug)
+        ->assertJsonPath('data.related_books.3.slug', $plain->slug);
 });
 
 test('related books are capped at six', function () {
@@ -220,4 +230,16 @@ test('related books are capped at six', function () {
     }
 
     $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(6, 'data.related_books');
+});
+
+test('book details take the author bio from the author profile in the language', function () {
+    [$book] = publishedBook();
+    $author = $book->authors()->first();
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::English, 'bio' => 'English bio']);
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::Indonesian, 'bio' => 'Bio Indonesia']);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonPath('data.author_bio', 'Bio Indonesia')
+        ->assertJsonPath('data.author_profiles.0.bio', 'Bio Indonesia');
 });

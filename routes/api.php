@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\ContentPageController;
 use App\Http\Controllers\Api\V1\DeepDiveController;
 use App\Http\Controllers\Api\V1\EngagementController;
 use App\Http\Controllers\Api\V1\LearningController;
+use App\Http\Controllers\Api\V1\MarketingController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -43,6 +44,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('blog', [ContentPageController::class, 'blog'])->name('blog.index');
         Route::get('blog/{slug}', [ContentPageController::class, 'blogPost'])->name('blog.show');
         Route::get('banners', [EngagementController::class, 'banners'])->name('banners.index');
+        Route::get('testimonials', [MarketingController::class, 'testimonials'])->name('testimonials.index');
+        Route::get('faqs', [MarketingController::class, 'faqs'])->name('faqs.index');
         Route::get('books/{book:slug}/comments', [CommentController::class, 'index'])->name('books.comments.index');
         Route::get('books', [BookController::class, 'index'])->name('books.index');
         Route::get('books/{book:slug}', [BookController::class, 'show'])->name('books.show');

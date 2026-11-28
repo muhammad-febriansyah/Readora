@@ -18,13 +18,12 @@ use Illuminate\Support\Carbon;
  * @property string|null $overview
  * @property list<string>|null $learning_points
  * @property list<string>|null $target_readers
- * @property string|null $author_bio
  * @property list<string>|null $tags
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Book $book
  */
-#[Fillable(['book_id', 'locale', 'title', 'overview', 'learning_points', 'target_readers', 'author_bio', 'tags'])]
+#[Fillable(['book_id', 'locale', 'title', 'overview', 'learning_points', 'target_readers', 'tags'])]
 class BookTranslation extends Model
 {
     /** @use HasFactory<BookTranslationFactory> */

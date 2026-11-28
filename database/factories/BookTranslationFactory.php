@@ -25,7 +25,6 @@ class BookTranslationFactory extends Factory
             'title' => fake()->sentence(3),
             'overview' => fake()->paragraph(),
             'learning_points' => fake()->sentences(3),
-            'author_bio' => fake()->paragraph(),
             'tags' => fake()->words(2),
         ];
     }

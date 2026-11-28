@@ -43,6 +43,8 @@ return [
     ],
 
     'openai' => [
+        // OPEN_AI is accepted as a fallback for environments that already use that name.
+        'key' => env('OPENAI_API_KEY', env('OPEN_AI')),
         'realtime_url' => env('OPENAI_REALTIME_URL', 'wss://api.openai.com/v1/realtime'),
         'responses_url' => env('OPENAI_RESPONSES_URL', 'https://api.openai.com/v1/responses'),
     ],

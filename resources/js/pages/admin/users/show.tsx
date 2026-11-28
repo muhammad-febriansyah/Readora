@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { useInitials } from '@/hooks/use-initials';
-import { ROLE_TONES } from '@/lib/badge-tones';
+import { ACCOUNT_STATUS_TONES, ROLE_TONES } from '@/lib/badge-tones';
 import type { AdminUserDetailProps } from '@/types';
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -124,7 +124,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                         </DetailRow>
                         <Separator />
                         <DetailRow label="Status">
-                            <Badge variant={user.is_active ? 'success' : 'danger'} className="rounded-full">
+                            <Badge variant={ACCOUNT_STATUS_TONES[user.is_active ? 'active' : 'inactive']} className="rounded-full">
                                 {user.is_active ? 'Aktif' : 'Nonaktif'}
                             </Badge>
                         </DetailRow>

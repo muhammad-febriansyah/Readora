@@ -48,6 +48,8 @@ export type AiSettings = {
     assistant_enabled: boolean;
     text_model: string;
     assistant_daily_limit: number;
+    writing_style: 'casual' | 'semi_formal' | 'formal' | 'storytelling' | 'inspirational';
+    writing_guidelines: string | null;
 };
 
 export type ContentLocale = 'id' | 'en' | 'ms';

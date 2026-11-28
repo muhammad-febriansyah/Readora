@@ -51,7 +51,7 @@ class AssistantContextBuilder
         }
 
         return Str::limit(
-            $translation->chapters->map(fn (SummaryChapter $chapter): string => "## {$chapter->title}\n".strip_tags($chapter->content))->implode("\n\n"),
+            $translation->chapters->map(fn (SummaryChapter $chapter): string => "## {$chapter->title}\n".$chapter->plainText())->implode("\n\n"),
             $maxCharacters,
         );
     }

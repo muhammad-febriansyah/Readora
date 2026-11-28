@@ -18,7 +18,6 @@ use App\Services\Speech\RealtimeConnector;
 use App\Services\Speech\SpeechOptions;
 use App\Services\Speech\SpeechSynthesisException;
 use Illuminate\Process\PendingProcess;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -111,9 +110,10 @@ function useFakeRealtime(array $scriptedResponses = [], ?Closure $afterResponse 
 
 function enableVoice(bool $withKey = true): void
 {
+    config(['services.openai.key' => $withKey ? SPEECH_TEST_KEY : null]);
+
     app(SettingRepository::class)->save(SettingGroup::Ai, [
         'voice_enabled' => true,
-        'openai_api_key' => $withKey ? Crypt::encryptString(SPEECH_TEST_KEY) : null,
         'voice_id' => 'marin',
         'voice_instructions' => 'Hangat dan jelas',
     ]);

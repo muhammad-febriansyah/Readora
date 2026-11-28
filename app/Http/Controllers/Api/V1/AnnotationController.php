@@ -51,9 +51,10 @@ class AnnotationController extends Controller
         ]);
 
         $chapter = $this->usableChapter($request, (int) $validated['chapter_id'], $access);
-        $quote = mb_substr($chapter->content, $validated['start_offset'], $validated['end_offset'] - $validated['start_offset']);
+        $text = $chapter->plainText();
+        $quote = mb_substr($text, $validated['start_offset'], $validated['end_offset'] - $validated['start_offset']);
 
-        if ($validated['end_offset'] > mb_strlen($chapter->content) || trim($quote) === '' || mb_strlen($quote) > 2000) {
+        if ($validated['end_offset'] > mb_strlen($text) || trim($quote) === '' || mb_strlen($quote) > 2000) {
             throw ValidationException::withMessages(['end_offset' => 'Rentang teks tidak valid.']);
         }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SettingGroup;
+use App\Models\AuthorTranslation;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Repositories\SettingRepository;
@@ -65,7 +66,11 @@ class BookContentController extends Controller
         return [
             'overview' => $translation?->overview,
             'youll_learn' => $translation?->learning_points ?? [],
-            'author_bio' => $translation?->author_bio,
+            'author_bio' => AuthorTranslation::query()
+                ->whereIn('author_id', $book->authors()->select('authors.id'))
+                ->whereNotNull('bio')
+                ->orderByRaw('case when locale = ? then 0 else 1 end', [$defaultLocale])
+                ->value('bio'),
         ];
     }
 }

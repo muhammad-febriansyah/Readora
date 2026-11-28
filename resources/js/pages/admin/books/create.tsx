@@ -18,7 +18,7 @@ export default function CreateBook({ categories, locales, defaultLocale }: Creat
             <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6">
                 <PageHeader
                     title="Tambah buku"
-                    description="Setelah buku dibuat, kamu bisa menambahkan ringkasan per durasi dan bahasa"
+                    description="Isi data buku langkah demi langkah, lalu buat ringkasan manual atau dengan AI"
                     breadcrumbs={[
                         { title: 'Buku', href: index() },
                         { title: 'Tambah buku', href: create() },

@@ -61,7 +61,6 @@ class SaveBookAction
             }
 
             $this->syncAuthors->handle($book, $validated['author']);
-            $this->syncRelatedBooks($book, $validated['related_book_ids'] ?? []);
         });
 
         if ($previousCover !== null && $previousCover !== $coverPath) {
@@ -73,7 +72,7 @@ class SaveBookAction
 
     /**
      * @param  array<string, array<string, ?string>>  $translations
-     * @return array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, author_bio: ?string, tags: ?list<string>}>
+     * @return array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}>
      */
     private function filledTranslations(array $translations): array
     {
@@ -89,7 +88,6 @@ class SaveBookAction
                 'overview' => $translation['overview'] ?? null,
                 'learning_points' => $this->splitList($translation['learning_points'] ?? null, '/\R/u'),
                 'target_readers' => $this->splitList($translation['target_readers'] ?? null, '/\R/u'),
-                'author_bio' => $translation['author_bio'] ?? null,
                 'tags' => $this->splitList($translation['tags'] ?? null, '/,/'),
             ];
         }
@@ -98,8 +96,8 @@ class SaveBookAction
     }
 
     /**
-     * @param  array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, author_bio: ?string, tags: ?list<string>}>  $translations
-     * @return array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, author_bio: ?string, tags: ?list<string>}
+     * @param  array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}>  $translations
+     * @return array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}
      */
     private function primaryTranslation(array $translations): array
     {
@@ -120,16 +118,6 @@ class SaveBookAction
         $items = array_values(array_filter(array_map(trim(...), preg_split($separator, $value) ?: []), filled(...)));
 
         return $items === [] ? null : $items;
-    }
-
-    /**
-     * @param  list<int|string>  $relatedBookIds
-     */
-    private function syncRelatedBooks(Book $book, array $relatedBookIds): void
-    {
-        $book->relatedBooks()->sync(
-            collect($relatedBookIds)->values()->mapWithKeys(fn (int|string $id, int $position): array => [(int) $id => ['position' => $position]])->all(),
-        );
     }
 
     private function storeCover(UploadedFile $file): string

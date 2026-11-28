@@ -1,3 +1,4 @@
+export type * from './admin-analytics';
 export type * from './admin-books';
 export type * from './admin-engagement';
 export type * from './admin-growth';

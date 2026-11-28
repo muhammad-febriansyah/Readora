@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminActivityController;
 use App\Http\Controllers\Admin\AffiliateController;
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuthorController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BookController;
+use App\Http\Controllers\Admin\BookSetupController;
 use App\Http\Controllers\Admin\BookTranslationController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CommentController;
@@ -12,6 +15,7 @@ use App\Http\Controllers\Admin\ContentImageController;
 use App\Http\Controllers\Admin\ContentPageController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DeepDiveController;
+use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\MembershipPlanController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\RefundRequestController;
@@ -19,13 +23,17 @@ use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\SubCategoryController;
 use App\Http\Controllers\Admin\SummaryAudioController;
 use App\Http\Controllers\Admin\SummaryController;
+use App\Http\Controllers\Admin\SummaryDraftController;
+use App\Http\Controllers\Admin\SummaryLibraryController;
 use App\Http\Controllers\Admin\SummaryReportController;
 use App\Http\Controllers\Admin\SummaryTranslationController;
+use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserMembershipController;
 use App\Http\Controllers\BookContentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Middleware\LogAdminActivity;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -35,8 +43,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 });
 
-Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefix('admin')->name('admin.')->group(function () {
     Route::redirect('settings', '/admin/settings/general')->name('settings.index');
+    Route::get('analytics', [AnalyticsController::class, 'overview'])->name('analytics.overview');
+    Route::get('analytics/books', [AnalyticsController::class, 'books'])->name('analytics.books');
+    Route::get('analytics/search', [AnalyticsController::class, 'search'])->name('analytics.search');
+    Route::get('activity', [AdminActivityController::class, 'index'])->name('activity.index');
     Route::get('settings/{group}', [SiteSettingController::class, 'edit'])->name('settings.edit');
     Route::post('settings/{group}', [SiteSettingController::class, 'update'])->name('settings.update');
 
@@ -71,6 +83,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('withdrawals/{withdrawal}/resolve', [AffiliateController::class, 'resolveWithdrawal'])->name('withdrawals.resolve');
 
     Route::resource('banners', BannerController::class)->except('show');
+    Route::resource('testimonials', TestimonialController::class)->except('show');
+    Route::resource('faqs', FaqController::class)->except('show');
     Route::resource('announcements', AnnouncementController::class)->only(['index', 'store', 'destroy']);
     Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
@@ -91,7 +105,10 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::delete('{contentPage}', [ContentPageController::class, 'destroy'])->name('destroy');
     });
 
+    Route::get('summaries', [SummaryLibraryController::class, 'index'])->name('summaries.index');
     Route::get('books/lookup', [BookController::class, 'lookup'])->name('books.lookup');
+    Route::get('books/{book}/setup', [BookSetupController::class, 'show'])->name('books.setup');
+    Route::post('books/{book}/setup', [BookSetupController::class, 'store'])->middleware('throttle:10,1')->name('books.setup.store');
     Route::resource('books', BookController::class)->except('show');
     Route::delete('books/{book}/translations/{locale}', [BookTranslationController::class, 'destroy'])->name('books.translations.destroy');
     Route::post('books/{book}/deep-dives/{locale}', [DeepDiveController::class, 'store'])->middleware('throttle:10,1')->name('books.deep-dives.store');
@@ -105,6 +122,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::delete('{summary}/{locale}', [SummaryTranslationController::class, 'destroy'])->name('translations.destroy');
         Route::post('{summary}/{locale}/audio', [SummaryAudioController::class, 'store'])->middleware('throttle:10,1')->name('translations.audio.store');
         Route::get('{summary}/{locale}/audio', [SummaryAudioController::class, 'show'])->name('translations.audio.show');
+        Route::post('{summary}/{locale}/draft', [SummaryDraftController::class, 'store'])->middleware('throttle:10,1')->name('translations.draft.store');
+        Route::delete('{summary}/{locale}/draft', [SummaryDraftController::class, 'destroy'])->name('translations.draft.destroy');
     });
 });
 

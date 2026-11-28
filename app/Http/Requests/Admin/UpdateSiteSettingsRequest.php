@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\SettingGroup;
+use App\Enums\SummaryWritingStyle;
 use App\Repositories\SettingRepository;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -53,16 +54,12 @@ class UpdateSiteSettingsRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($this->settingGroup() !== SettingGroup::Ai
-                    || (! $this->boolean('voice_enabled') && ! $this->boolean('assistant_enabled'))
-                    || $validator->errors()->has('openai_api_key')
-                    || filled($this->input('openai_api_key'))) {
+                    || (! $this->boolean('voice_enabled') && ! $this->boolean('assistant_enabled'))) {
                     return;
                 }
 
-                $hasStoredKey = filled(app(SettingRepository::class)->group(SettingGroup::Ai)['openai_api_key']);
-
-                if (! $hasStoredKey || $this->boolean('remove_openai_api_key')) {
-                    $validator->errors()->add('openai_api_key', 'API key wajib diisi untuk mengaktifkan fitur AI.');
+                if (app(SettingRepository::class)->openAiApiKey() === null) {
+                    $validator->errors()->add('openai_api_key', 'Isi OPENAI_API_KEY di file .env untuk mengaktifkan fitur AI.');
                 }
             },
         ];
@@ -105,7 +102,6 @@ class UpdateSiteSettingsRequest extends FormRequest
             'google_analytics_id' => 'ID Google Analytics',
             'google_site_verification' => 'kode verifikasi Google',
             'whatsapp' => 'nomor WhatsApp',
-            'openai_api_key' => 'API key',
             'openai_organization' => 'ID organisasi',
             'openai_project' => 'ID project',
             'tts_model' => 'model voice',
@@ -215,8 +211,6 @@ class UpdateSiteSettingsRequest extends FormRequest
         $voiceRules = ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9_-]+$/'];
 
         return [
-            'openai_api_key' => ['nullable', 'string', 'max:255', 'regex:/^sk-[A-Za-z0-9_-]{20,}$/'],
-            'remove_openai_api_key' => ['boolean'],
             'openai_organization' => ['nullable', 'string', 'max:60', 'regex:/^org-[A-Za-z0-9]+$/'],
             'openai_project' => ['nullable', 'string', 'max:60', 'regex:/^proj_[A-Za-z0-9]+$/'],
             'voice_enabled' => ['boolean'],
@@ -228,6 +222,8 @@ class UpdateSiteSettingsRequest extends FormRequest
             'assistant_enabled' => ['boolean'],
             'text_model' => ['sometimes', 'required', 'string', 'max:60', 'regex:/^[a-z0-9][a-z0-9.-]*$/'],
             'assistant_daily_limit' => ['sometimes', 'required', 'integer', 'between:1,200'],
+            'writing_style' => ['sometimes', 'required', Rule::enum(SummaryWritingStyle::class)],
+            'writing_guidelines' => ['nullable', 'string', 'max:3000'],
         ];
     }
 

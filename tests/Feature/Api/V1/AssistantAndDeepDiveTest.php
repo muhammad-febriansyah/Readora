@@ -16,7 +16,6 @@ use App\Models\User;
 use App\Repositories\SettingRepository;
 use App\Services\Ai\TextGenerationException;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -25,10 +24,10 @@ beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
 
 function enableAssistant(int $dailyLimit = 20): void
 {
+    config(['services.openai.key' => 'sk-test-key-for-fake-http-only']);
     app(SettingRepository::class)->save(SettingGroup::Ai, [
         'assistant_enabled' => true,
         'assistant_daily_limit' => $dailyLimit,
-        'openai_api_key' => Crypt::encryptString('sk-test-key-for-fake-http-only'),
     ]);
 }
 

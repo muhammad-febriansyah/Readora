@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentLocale;
 use App\Enums\SummaryStatus;
+use App\Services\HtmlSanitizer;
 use Database\Factories\SummaryTranslationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -57,6 +58,7 @@ class SummaryTranslation extends Model
 
     /**
      * Fingerprint of the narrated text, used to detect voice that no longer matches it.
+     * It is taken from the plain text that is read aloud, so formatting-only edits keep the voice current.
      *
      * @param  iterable<SummaryChapter|array{title: string, content: string}>  $chapters
      */
@@ -65,7 +67,7 @@ class SummaryTranslation extends Model
         $text = [];
 
         foreach ($chapters as $chapter) {
-            $text[] = [trim((string) $chapter['title']), trim((string) $chapter['content'])];
+            $text[] = [trim((string) $chapter['title']), HtmlSanitizer::toPlainText((string) $chapter['content'])];
         }
 
         return hash('sha256', json_encode($text, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));

@@ -48,3 +48,16 @@ test('it returns null when no content is left', function (?string $html) {
 test('it keeps content that is only an image', function () {
     expect((new HtmlSanitizer)->clean('<p><img src="https://cdn.test/a.png"></p>'))->toBe('<p><img src="https://cdn.test/a.png"></p>');
 });
+
+test('legacy plain text becomes paragraphs and html is left alone', function () {
+    expect(HtmlSanitizer::fromPlainText("Satu & dua\nbaris\n\nDua < tiga"))->toBe('<p>Satu &amp; dua<br>baris</p><p>Dua &lt; tiga</p>')
+        ->and(HtmlSanitizer::fromPlainText('<p>Sudah HTML</p>'))->toBe('<p>Sudah HTML</p>')
+        ->and(HtmlSanitizer::fromPlainText('   '))->toBeNull();
+});
+
+test('html becomes readable plain text for speech and offsets', function () {
+    $html = '<h2>Judul</h2><p>Satu <strong>tebal</strong> &amp; dua<br>baris</p><ul><li><p>Poin</p></li></ul>';
+
+    expect(HtmlSanitizer::toPlainText($html))->toBe("Judul\n\nSatu tebal & dua\nbaris\n\n• Poin")
+        ->and(HtmlSanitizer::toPlainText("Teks lama\n\ntanpa tag"))->toBe("Teks lama\n\ntanpa tag");
+});

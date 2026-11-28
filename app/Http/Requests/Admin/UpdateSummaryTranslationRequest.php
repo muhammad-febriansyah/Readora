@@ -9,6 +9,7 @@ use App\Enums\SummaryStatus;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
 use App\Repositories\SettingRepository;
+use App\Services\HtmlSanitizer;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -68,6 +69,28 @@ class UpdateSummaryTranslationRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * Turn legacy plain text into paragraphs and reduce the editor HTML to the safe allowlist.
+     */
+    protected function prepareForValidation(): void
+    {
+        $chapters = $this->input('chapters');
+
+        if (! is_array($chapters)) {
+            return;
+        }
+
+        $sanitizer = app(HtmlSanitizer::class);
+
+        foreach ($chapters as $index => $chapter) {
+            if (is_array($chapter) && is_string($chapter['content'] ?? null)) {
+                $chapters[$index]['content'] = $sanitizer->clean(HtmlSanitizer::fromPlainText($chapter['content']));
+            }
+        }
+
+        $this->merge(['chapters' => $chapters]);
     }
 
     /**

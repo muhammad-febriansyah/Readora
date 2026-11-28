@@ -47,6 +47,10 @@ type RichTextFieldProps = {
     markRequired?: boolean;
     /** Endpoint that accepts an `image` upload and responds with `{ url }`. Hides the image button when omitted. */
     imageUpload?: RouteDefinition<'post'>;
+    /** Called with the current HTML ('' when empty) after every edit. */
+    onChange?: (html: string) => void;
+    /** Minimum height of the writing area, as a Tailwind class. */
+    minHeightClass?: string;
 };
 
 /**
@@ -79,6 +83,8 @@ export function RichTextField({
     placeholder = 'Tulis isi di sini',
     markRequired = false,
     imageUpload,
+    onChange,
+    minHeightClass = 'min-h-80',
 }: RichTextFieldProps) {
     const [html, setHtml] = useState(() => toEditorHtml(value));
 
@@ -101,11 +107,14 @@ export function RichTextField({
             attributes: {
                 id: name,
                 'aria-label': label,
-                class: 'rich-text min-h-80 px-4 py-3 outline-none',
+                class: `rich-text ${minHeightClass} px-4 py-3 outline-none`,
             },
         },
-        onUpdate: ({ editor: current }) =>
-            setHtml(current.isEmpty ? '' : current.getHTML()),
+        onUpdate: ({ editor: current }) => {
+            const nextHtml = current.isEmpty ? '' : current.getHTML();
+            setHtml(nextHtml);
+            onChange?.(nextHtml);
+        },
     });
 
     return (

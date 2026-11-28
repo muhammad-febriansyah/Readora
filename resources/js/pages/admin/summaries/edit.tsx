@@ -2,12 +2,13 @@ import { Form, Head, Link, router, usePoll } from '@inertiajs/react';
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { edit as editBook, index as booksIndex } from '@/actions/App/Http/Controllers/Admin/BookController';
-import { edit as editSettings } from '@/actions/App/Http/Controllers/Admin/SiteSettingController';
 import { store as storeAudio } from '@/actions/App/Http/Controllers/Admin/SummaryAudioController';
 import { destroy, edit, update } from '@/actions/App/Http/Controllers/Admin/SummaryTranslationController';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { RowActions } from '@/components/admin/row-actions';
 import { SelectField } from '@/components/admin/setting-fields';
+import { RichTextField } from '@/components/admin/rich-text-field';
+import { SummaryDraftPanel } from '@/components/admin/summary-draft-panel';
 import { FormLabel } from '@/components/form-label';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
@@ -15,7 +16,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { ADMIN_FIELD_STYLES, AUDIO_STATUS_LABELS, BOOK_STATUS_LABELS } from '@/lib/admin';
 import { AUDIO_STATUS_TONES } from '@/lib/badge-tones';
 import { cn } from '@/lib/utils';
@@ -30,12 +30,12 @@ type EditableChapter = {
 const AUDIO_POLL_MILLISECONDS = 4000;
 
 function countWords(text: string): number {
-    const trimmed = text.trim();
+    const trimmed = text.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim();
 
     return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
 }
 
-export default function EditSummary({ book, summary, locale, translation, wordsPerMinute, voiceRequired, voiceReady }: AdminSummaryEditorProps) {
+export default function EditSummary({ book, summary, locale, translation, draft, aiReady, writingStyles, defaultWritingStyle, autoChapterCount, chapterLimits, wordsPerMinute, voiceRequired }: AdminSummaryEditorProps) {
     const nextKey = useRef(translation.chapters.length + 1);
     const [status, setStatus] = useState<string>(translation.status);
     const [generateError, setGenerateError] = useState<string | undefined>();
@@ -71,6 +71,17 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
         const key = nextKey.current;
         nextKey.current += 1;
         setChapters((current) => [...current, { key, title: '', content: '' }]);
+    }
+
+    function applyDraft(draftChapters: { title: string; content: string }[]): void {
+        setChapters(
+            draftChapters.map((chapter) => {
+                const key = nextKey.current;
+                nextKey.current += 1;
+
+                return { key, title: chapter.title, content: chapter.content };
+            }),
+        );
     }
 
     function moveChapter(index: number, offset: number): void {
@@ -149,25 +160,17 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                             <InputError message={errors[`chapters.${index}.title`]} />
                                         </div>
 
-                                        <div className="grid gap-2">
-                                            <div className="flex items-center justify-between">
-                                                <FormLabel htmlFor={`chapter-content-${chapter.key}`} required>
-                                                    Isi bab
-                                                </FormLabel>
-                                                <span className="text-xs text-muted-foreground tabular-nums">{countWords(chapter.content).toLocaleString('id-ID')} kata</span>
-                                            </div>
-                                            <Textarea
-                                                id={`chapter-content-${chapter.key}`}
-                                                name={`chapters[${index}][content]`}
-                                                value={chapter.content}
-                                                rows={10}
-                                                required
-                                                placeholder="Tulis isi ringkasan untuk bab ini"
-                                                aria-invalid={Boolean(errors[`chapters.${index}.content`])}
-                                                onChange={(event) => updateChapter(chapter.key, 'content', event.target.value)}
-                                            />
-                                            <InputError message={errors[`chapters.${index}.content`]} />
-                                        </div>
+                                        <RichTextField
+                                            name={`chapters[${index}][content]`}
+                                            label="Isi bab"
+                                            value={chapter.content}
+                                            error={errors[`chapters.${index}.content`]}
+                                            markRequired
+                                            hint={`${countWords(chapter.content).toLocaleString('id-ID')} kata`}
+                                            placeholder="Tulis isi ringkasan untuk bab ini"
+                                            minHeightClass="min-h-56"
+                                            onChange={(html) => updateChapter(chapter.key, 'content', html)}
+                                        />
                                     </section>
                                 ))}
 
@@ -190,6 +193,20 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                     </div>
                                     <p className="mt-2 text-xs text-muted-foreground">Target {summary.duration_minutes} menit dengan {wordsPerMinute} kata per menit.</p>
                                 </div>
+
+                                <SummaryDraftPanel
+                                    routeArgs={routeArgs}
+                                    draft={draft}
+                                    aiReady={aiReady}
+                                    durationMinutes={summary.duration_minutes}
+                                    localeLabel={locale.label}
+                                    hasEditorText={chapters.some((chapter) => chapter.title.trim() !== '' || chapter.content.trim() !== '')}
+                                    writingStyles={writingStyles}
+                                    defaultWritingStyle={defaultWritingStyle}
+                                    autoChapterCount={autoChapterCount}
+                                    chapterLimits={chapterLimits}
+                                    onUse={applyDraft}
+                                />
 
                                 <div className="grid gap-3 rounded-xl bg-background p-3.5">
                                     <div className="flex items-center justify-between gap-2">
@@ -215,14 +232,8 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                         </>
                                     )}
 
-                                    {!voiceReady ? (
-                                        <p className="text-xs leading-relaxed text-muted-foreground">
-                                            Aktifkan voice dan isi API key di{' '}
-                                            <Link href={editSettings('ai')} className="font-medium text-foreground underline underline-offset-4">
-                                                Pengaturan Situs
-                                            </Link>
-                                            .
-                                        </p>
+                                    {!aiReady ? (
+                                        <p className="text-xs leading-relaxed text-muted-foreground">OPENAI_API_KEY belum terbaca. Isi di file .env lalu jalankan php artisan config:clear.</p>
                                     ) : !translation.exists || hasUnsavedText ? (
                                         <p className="text-xs leading-relaxed text-muted-foreground">Simpan ringkasan dulu sebelum membuat voice.</p>
                                     ) : (

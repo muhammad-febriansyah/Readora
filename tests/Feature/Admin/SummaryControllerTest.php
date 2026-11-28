@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AudioStatus;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
@@ -226,4 +227,43 @@ it('deletes one language of a duration', function () {
 
     $this->assertModelMissing($translation);
     $this->assertModelExists($summary);
+});
+
+it('stores chapter content as sanitized html and counts only the words', function () {
+    [$book, $summary] = bookWithSummary();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.books.summaries.translations.update', [$book, $summary, 'id']), validSummaryPayload(['chapters' => [
+            ['title' => 'Bab HTML', 'content' => '<p onclick="x()">Satu <strong>dua</strong></p><script>alert(1)</script>'],
+            ['title' => 'Bab lama', 'content' => "Tiga empat\n\nlima"],
+        ]]))
+        ->assertSessionHasNoErrors();
+
+    $translation = SummaryTranslation::query()->sole();
+
+    expect($translation->chapters()->orderBy('position')->pluck('content')->all())->toBe(['<p>Satu <strong>dua</strong></p>', '<p>Tiga empat</p><p>lima</p>'])
+        ->and($translation->word_count)->toBe(5);
+});
+
+it('rejects a chapter whose editor content is empty', function () {
+    [$book, $summary] = bookWithSummary();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.books.summaries.translations.update', [$book, $summary, 'id']), validSummaryPayload(['chapters' => [['title' => 'Kosong', 'content' => '<p></p>']]]))
+        ->assertSessionHasErrors(['chapters.0.content' => 'Kolom isi bab wajib diisi.']);
+});
+
+it('keeps the voice current when only the chapter formatting changes', function () {
+    [$book, $summary] = bookWithSummary();
+    $translation = SummaryTranslation::factory()->for($summary)->create();
+    SummaryChapter::factory()->for($translation, 'translation')->create(['position' => 1, 'title' => 'Bab', 'content' => '<p>Satu dua</p>']);
+    $audio = SummaryAudio::factory()->ready()->for($translation, 'translation')->create([
+        'content_hash' => SummaryTranslation::hashChapters([['title' => 'Bab', 'content' => '<p>Satu dua</p>']]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.books.summaries.translations.update', [$book, $summary, 'id']), validSummaryPayload(['chapters' => [['title' => 'Bab', 'content' => '<p>Satu <em>dua</em></p>']]]))
+        ->assertSessionHasNoErrors();
+
+    expect($audio->refresh()->status)->toBe(AudioStatus::Ready);
 });

@@ -58,6 +58,7 @@ class SummaryController extends Controller
                 'position' => $chapter->position,
                 'title' => $chapter->title,
                 'content' => $chapter->content,
+                'content_text' => $chapter->plainText(),
                 'audio_start_seconds' => $hasPlayableAudio ? $chapter->audio_start_seconds : null,
             ])->values(),
             'audio' => $hasPlayableAudio ? [

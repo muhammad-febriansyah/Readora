@@ -74,6 +74,44 @@ class HtmlSanitizer
         return $text === '' && ! str_contains($cleaned, '<img') ? null : $cleaned;
     }
 
+    /**
+     * Wrap legacy plain text (paragraphs separated by blank lines) in paragraph tags; HTML is returned as is.
+     */
+    public static function fromPlainText(?string $text): ?string
+    {
+        $text = trim((string) $text);
+
+        if ($text === '' || preg_match('/<\/?[a-z][^>]*>/i', $text) === 1) {
+            return $text === '' ? null : $text;
+        }
+
+        return collect(preg_split('/\R{2,}/u', $text) ?: [])
+            ->map(fn (string $paragraph): string => '<p>'.preg_replace('/\R/u', '<br>', e(trim($paragraph))).'</p>')
+            ->implode('');
+    }
+
+    /**
+     * Readable plain text for speech, word counts, AI prompts, and character offsets.
+     * Block elements become line breaks and paragraphs are separated by a blank line.
+     */
+    public static function toPlainText(?string $html): string
+    {
+        $html = (string) $html;
+
+        if (preg_match('/<\/?[a-z][^>]*>/i', $html) !== 1) {
+            return trim($html);
+        }
+
+        $text = preg_replace('/<br\s*\/?>/i', "\n", $html) ?? $html;
+        $text = preg_replace('/<li[^>]*>/i', '• ', $text) ?? $text;
+        $text = preg_replace('/<\/(p|h[1-6]|li|blockquote|pre|ul|ol)>|<hr\s*\/?>/i', "\n\n", $text) ?? $text;
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace("/[ \t]+\n/u", "\n", $text) ?? $text;
+        $text = preg_replace("/\n{3,}/u", "\n\n", $text) ?? $text;
+
+        return trim($text);
+    }
+
     private function cleanChildren(Node $parent): void
     {
         foreach (iterator_to_array($parent->childNodes) as $node) {

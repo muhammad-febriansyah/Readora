@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { SUMMARY_REPORT_CATEGORY_TONES, SUMMARY_REPORT_STATUS_TONES } from '@/lib/badge-tones';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Check, FilePenLine, Flag, ShieldX } from 'lucide-react';
 import { index } from '@/actions/App/Http/Controllers/Admin/SummaryReportController';
@@ -22,12 +23,6 @@ const STATUS_LABELS: Record<SummaryReportStatus, string> = {
     open: 'Terbuka',
     resolved: 'Selesai',
     dismissed: 'Diabaikan',
-};
-
-const STATUS_TONES: Record<SummaryReportStatus, 'warning' | 'success' | 'neutral'> = {
-    open: 'warning',
-    resolved: 'success',
-    dismissed: 'neutral',
 };
 
 function summaryEditHref(report: AdminSummaryReportRow) {
@@ -57,7 +52,7 @@ const columns: ColumnDef<AdminSummaryReportRow>[] = [
         meta: { cellClassName: 'max-w-96 min-w-56 whitespace-normal' },
         cell: ({ row: { original } }) => (
             <span className="flex flex-col items-start gap-1">
-                <Badge variant="danger" className="rounded-full">
+                <Badge variant={SUMMARY_REPORT_CATEGORY_TONES[original.category.value] ?? 'neutral'} className="rounded-full">
                     {original.category.label}
                 </Badge>
                 {original.message && <span className="line-clamp-3 text-sm">{original.message}</span>}
@@ -79,7 +74,7 @@ const columns: ColumnDef<AdminSummaryReportRow>[] = [
         id: 'status',
         header: 'Status',
         cell: ({ row: { original } }) => (
-            <Badge variant={STATUS_TONES[original.status]} className="rounded-full">
+            <Badge variant={SUMMARY_REPORT_STATUS_TONES[original.status]} className="rounded-full">
                 {STATUS_LABELS[original.status]}
             </Badge>
         ),

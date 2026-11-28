@@ -6,6 +6,7 @@ import { create, destroy, edit, index } from '@/actions/App/Http/Controllers/Adm
 import { LocaleBadge } from '@/components/admin/locale-badge';
 import { RowActions } from '@/components/admin/row-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
+import { ContentGuideDialog } from '@/components/admin/content-guide-dialog';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -217,12 +218,15 @@ export default function BooksIndex({ books, categories, filters, pageSizes }: Ad
                     description={`${books.total.toLocaleString('id-ID')} buku di sistem`}
                     breadcrumbs={[{ title: 'Buku', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
-                            <Link href={create()}>
-                                <Plus />
-                                Tambah buku
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <ContentGuideDialog />
+                            <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
+                                <Link href={create()}>
+                                    <Plus />
+                                    Tambah buku
+                                </Link>
+                            </Button>
+                        </div>
                     }
                 />
 

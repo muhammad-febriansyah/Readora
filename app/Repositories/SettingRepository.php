@@ -4,9 +4,7 @@ namespace App\Repositories;
 
 use App\Enums\SettingGroup;
 use App\Models\Setting;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -60,9 +58,8 @@ class SettingRepository
         if ($group === SettingGroup::Ai) {
             $apiKey = $this->openAiApiKey();
 
-            $values['has_openai_api_key'] = filled($values['openai_api_key']);
+            $values['has_openai_api_key'] = $apiKey !== null;
             $values['openai_api_key_hint'] = $apiKey === null ? null : substr($apiKey, -4);
-            unset($values['openai_api_key']);
         }
 
         if ($group === SettingGroup::Content) {
@@ -89,37 +86,29 @@ class SettingRepository
     }
 
     /**
-     * Whether AI voice generation is switched on and has a usable API key.
+     * Whether AI voice can be generated. The OpenAI key in .env is the only switch.
      */
     public function isVoiceConfigured(): bool
     {
-        return $this->group(SettingGroup::Ai)['voice_enabled'] && $this->openAiApiKey() !== null;
+        return $this->openAiApiKey() !== null;
     }
 
     /**
-     * Whether the Libbi assistant is switched on and has a usable API key.
+     * Whether the Libbi assistant is available. The OpenAI key in .env is the only switch.
      */
     public function isAssistantConfigured(): bool
     {
-        return $this->group(SettingGroup::Ai)['assistant_enabled'] && $this->openAiApiKey() !== null;
+        return $this->openAiApiKey() !== null;
     }
 
     /**
-     * The decrypted OpenAI key, or null when none is stored or it can no longer be decrypted.
+     * The OpenAI key from the environment (OPENAI_API_KEY), or null when it is not set.
      */
     public function openAiApiKey(): ?string
     {
-        $encryptedKey = $this->group(SettingGroup::Ai)['openai_api_key'];
+        $apiKey = config('services.openai.key');
 
-        if (blank($encryptedKey)) {
-            return null;
-        }
-
-        try {
-            return Crypt::decryptString($encryptedKey);
-        } catch (DecryptException) {
-            return null;
-        }
+        return is_string($apiKey) && trim($apiKey) !== '' ? trim($apiKey) : null;
     }
 
     /**

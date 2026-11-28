@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { store, update } from '@/actions/App/Http/Controllers/Admin/DeepDiveController';
 import { FormLabel } from '@/components/form-label';
 import InputError from '@/components/input-error';
+import { LocaleFlag } from '@/components/locale-flag';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -42,7 +43,7 @@ function GenerateDialog({ bookId, locale, hasContent }: { bookId: number; locale
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button type="button" variant="secondary" size="sm">
+                <Button type="button" size="sm" className="bg-violet-600 text-white shadow-none hover:bg-violet-700">
                     <Sparkles data-icon="inline-start" />
                     {hasContent ? 'Buat ulang' : 'Buat'}
                 </Button>
@@ -90,7 +91,7 @@ function ReviewDialog({ bookId, locale, report }: { bookId: number; locale: Admi
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button type="button" variant="ghost" size="sm">
+                <Button type="button" variant="ghost" size="sm" className="text-violet-700 hover:bg-violet-100 hover:text-violet-800">
                     <FileSearch data-icon="inline-start" />
                     Tinjau
                 </Button>
@@ -130,15 +131,32 @@ function ReviewDialog({ bookId, locale, report }: { bookId: number; locale: Admi
     );
 }
 
+/** Left border color per language, matching the language badge colors. */
+const LOCALE_ACCENTS: Record<string, string> = {
+    id: 'border-l-rose-400',
+    en: 'border-l-blue-400',
+    ms: 'border-l-amber-400',
+};
+
 export function DeepDivePanel({ bookId, locales, deepDives }: DeepDivePanelProps) {
     const hasRunningReport = locales.some((locale) => deepDives[locale.value]?.is_running);
 
     return (
-        <section className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5">
+        <section className="flex min-w-0 flex-col gap-4 rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200 sm:p-5">
             {hasRunningReport && <DeepDivePoller />}
-            <div className="flex flex-col gap-1">
-                <h2 className="text-base font-semibold">Deep Dive AI</h2>
-                <p className="text-sm text-muted-foreground">Analisis lanjutan khusus member, dibuat dari ringkasan yang sudah terbit.</p>
+            <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
+                    <Sparkles className="size-5" aria-hidden="true" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-1">
+                    <h2 className="flex items-center gap-2 text-base font-semibold">
+                        Deep Dive AI
+                        <Badge variant="violet" className="rounded-full">
+                            Khusus member
+                        </Badge>
+                    </h2>
+                    <p className="text-sm text-muted-foreground">Analisis lanjutan yang dibuat dari ringkasan yang sudah terbit.</p>
+                </div>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
                 {locales.map((locale) => {
@@ -146,9 +164,12 @@ export function DeepDivePanel({ bookId, locales, deepDives }: DeepDivePanelProps
                     const canReview = report?.status === 'draft' || report?.status === 'published';
 
                     return (
-                        <div key={locale.value} className="flex min-w-0 flex-col gap-3 rounded-xl bg-background p-3.5">
+                        <div key={locale.value} className={cn('flex min-w-0 flex-col gap-3 rounded-xl border-l-4 bg-card p-3.5 shadow-xs', LOCALE_ACCENTS[locale.value] ?? 'border-l-border')}>
                             <div className="flex items-center justify-between gap-2">
-                                <span className="truncate text-sm font-medium">{locale.label}</span>
+                                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                                    <LocaleFlag locale={locale.value} />
+                                    <span className="truncate">{locale.label}</span>
+                                </span>
                                 <Badge variant={report ? DEEP_DIVE_STATUS_TONES[report.status] : 'neutral'} className="rounded-full">
                                     {report ? STATUS_LABELS[report.status] : 'Belum ada'}
                                 </Badge>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\HtmlSanitizer;
 use Database\Factories\SummaryChapterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,14 @@ class SummaryChapter extends Model
 {
     /** @use HasFactory<SummaryChapterFactory> */
     use HasFactory;
+
+    /**
+     * The chapter text without HTML, as read aloud and as used for highlight offsets.
+     */
+    public function plainText(): string
+    {
+        return HtmlSanitizer::toPlainText($this->content);
+    }
 
     /**
      * @return BelongsTo<SummaryTranslation, $this>

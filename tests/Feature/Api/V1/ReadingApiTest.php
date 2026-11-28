@@ -272,3 +272,18 @@ test('summary reports need a signed in reader and a published version', function
 
     expect(SummaryReport::query()->count())->toBe(0);
 });
+
+test('rich chapters are served with a plain text version that highlight offsets refer to', function () {
+    $content = readableSummary(BookAccessLevel::Free);
+    $content['first']->update(['content' => '<p>Kebiasaan <strong>kecil</strong> &amp; konsisten.</p><p>Paragraf dua.</p>']);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertOk()
+        ->assertJsonPath('data.chapters.0.content', '<p>Kebiasaan <strong>kecil</strong> &amp; konsisten.</p><p>Paragraf dua.</p>')
+        ->assertJsonPath('data.chapters.0.content_text', "Kebiasaan kecil & konsisten.\n\nParagraf dua.");
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.highlights.store'), ['chapter_id' => $content['first']->id, 'start_offset' => 10, 'end_offset' => 27])
+        ->assertCreated()
+        ->assertJsonPath('data.quote', 'kecil & konsisten');
+});

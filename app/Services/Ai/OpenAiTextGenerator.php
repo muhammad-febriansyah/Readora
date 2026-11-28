@@ -15,16 +15,19 @@ class OpenAiTextGenerator
     /**
      * Generate text through the OpenAI Responses API without storing it at OpenAI.
      *
+     * Pass a JSON schema to force structured output; the returned text is then the JSON document.
+     *
      * @param  list<array{role: string, content: string}>  $messages
+     * @param  array{name: string, schema: array<string, mixed>}|null  $jsonSchema
      *
      * @throws TextGenerationException
      */
-    public function generate(string $instructions, array $messages, int $maxOutputTokens, int $timeoutSeconds = 60): GeneratedText
+    public function generate(string $instructions, array $messages, int $maxOutputTokens, int $timeoutSeconds = 60, ?array $jsonSchema = null): GeneratedText
     {
         $apiKey = $this->settings->openAiApiKey();
 
         if ($apiKey === null) {
-            throw new TextGenerationException('API key OpenAI belum diatur.');
+            throw new TextGenerationException('OPENAI_API_KEY belum diisi di file .env.');
         }
 
         $ai = $this->settings->group(SettingGroup::Ai);
@@ -39,14 +42,17 @@ class OpenAiTextGenerator
                 ->acceptJson()
                 ->connectTimeout(10)
                 ->timeout($timeoutSeconds)
-                ->post((string) config('services.openai.responses_url'), [
+                ->post((string) config('services.openai.responses_url'), array_filter([
                     'model' => $model,
                     'instructions' => $instructions,
                     'input' => $messages,
                     'max_output_tokens' => $maxOutputTokens,
                     'reasoning' => ['effort' => 'low'],
                     'store' => false,
-                ]);
+                    'text' => $jsonSchema === null ? null : [
+                        'format' => ['type' => 'json_schema', 'name' => $jsonSchema['name'], 'schema' => $jsonSchema['schema'], 'strict' => true],
+                    ],
+                ], fn (mixed $value): bool => $value !== null));
         } catch (ConnectionException) {
             throw new TextGenerationException('Tidak bisa terhubung ke OpenAI.');
         }

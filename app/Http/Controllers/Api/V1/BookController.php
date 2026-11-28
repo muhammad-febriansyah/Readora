@@ -10,9 +10,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\BookResource;
 use App\Models\Author;
 use App\Models\Book;
+use App\Models\SearchLog;
 use App\Models\Summary;
 use App\Services\ContentAccess;
 use App\Services\ContentLocaleResolver;
+use App\Services\RelatedBookFinder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -22,10 +24,7 @@ use Illuminate\Validation\Rule;
 
 class BookController extends Controller
 {
-    /**
-     * Number of related books returned with a book.
-     */
-    private const int RELATED_LIMIT = 6;
+    public function __construct(private RelatedBookFinder $relatedBookFinder) {}
 
     /**
      * List published books readable in the requested language.
@@ -47,7 +46,7 @@ class BookController extends Controller
 
         $books = $this->readableBooks($locale)
             ->when($filters['search'] ?? null, function ($query, string $search): void {
-                $pattern = '%'.addcslashes(trim($search), '%_\\').'%';
+                $pattern = '%'.addcslashes(trim((string) preg_replace('/\s+/u', ' ', $search)), '%_\\').'%';
 
                 $query->where(fn ($query) => $query
                     ->whereLike('title', $pattern)
@@ -68,8 +67,11 @@ class BookController extends Controller
             default => $books->latest()->latest('id'),
         };
 
-        return BookResource::collection($books->paginate((int) ($filters['per_page'] ?? 20))->withQueryString())
-            ->additional(['locale' => $locale->value]);
+        $paginator = $books->paginate((int) ($filters['per_page'] ?? 20))->withQueryString();
+
+        $this->logSearch($filters['search'] ?? null, $locale, $paginator->currentPage(), $paginator->total());
+
+        return BookResource::collection($paginator)->additional(['locale' => $locale->value]);
     }
 
     /**
@@ -84,7 +86,7 @@ class BookController extends Controller
         $book->load([
             ...$this->listRelations($locale),
             'authors.translations' => fn ($query) => $query->select(['id', 'author_id', 'locale', 'bio'])->where('locale', $locale),
-            'translations' => fn ($query) => $query->select(['id', 'book_id', 'locale', 'title', 'overview', 'learning_points', 'target_readers', 'author_bio', 'tags'])->where('locale', $locale),
+            'translations' => fn ($query) => $query->select(['id', 'book_id', 'locale', 'title', 'overview', 'learning_points', 'target_readers', 'tags'])->where('locale', $locale),
             'summaries' => fn ($query) => $query->select(['id', 'book_id', 'duration_minutes'])
                 ->whereHas('translations', fn ($query) => $query->where('locale', $locale)->where('status', SummaryStatus::Published))
                 ->orderBy('duration_minutes'),
@@ -106,7 +108,7 @@ class BookController extends Controller
             'learning_points' => $translation->learning_points ?? [],
             'target_readers' => $translation->target_readers ?? [],
             'tags' => $translation->tags ?? [],
-            'author_bio' => $translation?->author_bio,
+            'author_bio' => $book->authors->map(fn (Author $author): ?string => $author->translations->first()?->bio)->filter()->first(),
             'author_profiles' => $book->authors->map(fn (Author $author): array => [
                 'slug' => $author->slug,
                 'name' => $author->name,
@@ -130,36 +132,33 @@ class BookController extends Controller
     }
 
     /**
-     * Editor-picked related books first, topped up with popular books from the same category.
+     * Record the first page of each catalog search so admins can see what readers look for.
+     */
+    private function logSearch(?string $search, ContentLocale $locale, int $page, int $resultsCount): void
+    {
+        $term = SearchLog::normalize($search);
+
+        if ($term === null || $page !== 1) {
+            return;
+        }
+
+        SearchLog::query()->create(['term' => $term, 'locale' => $locale->value, 'results_count' => $resultsCount]);
+    }
+
+    /**
+     * Related books chosen automatically, in display order.
      *
      * @return Collection<int, Book>
      */
     private function relatedBooks(Book $book, ContentLocale $locale): Collection
     {
-        $pickedIds = $book->relatedBooks()->pluck('books.id')->all();
+        $ids = $this->relatedBookFinder->ids($book, $locale);
 
-        $picked = $this->readableBooks($locale)
-            ->whereIn('id', $pickedIds)
+        return $this->readableBooks($locale)
+            ->whereIn('id', $ids)
             ->get()
-            ->sortBy(fn (Book $related): int|false => array_search($related->id, $pickedIds, true))
+            ->sortBy(fn (Book $related): int|false => array_search($related->id, $ids, true))
             ->values();
-
-        $missing = self::RELATED_LIMIT - $picked->count();
-
-        if ($missing <= 0) {
-            return $picked->take(self::RELATED_LIMIT);
-        }
-
-        $fallback = $this->readableBooks($locale)
-            ->where('category_id', $book->category_id)
-            ->whereNotIn('id', [$book->id, ...$pickedIds])
-            ->orderByDesc('is_popular')
-            ->orderByDesc('rating_count')
-            ->orderBy('id')
-            ->limit($missing)
-            ->get();
-
-        return $picked->concat($fallback)->values();
     }
 
     /**

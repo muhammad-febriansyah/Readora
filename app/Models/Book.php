@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -37,6 +38,8 @@ use Illuminate\Support\Facades\Storage;
  * @property BookAccessLevel $access_level
  * @property Carbon|null $source_created_at
  * @property Carbon|null $managed_at
+ * @property array<string, mixed>|null $ai_profile What the AI knows about this book, reused by every summary draft.
+ * @property string|null $ai_profile_signature
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Category $category
@@ -91,13 +94,23 @@ class Book extends Model
     }
 
     /**
-     * Books the editor picked as related, in display order.
+     * Summary versions (duration × language) of this book.
      *
-     * @return BelongsToMany<Book, $this>
+     * @return HasManyThrough<SummaryTranslation, Summary, $this>
      */
-    public function relatedBooks(): BelongsToMany
+    public function summaryTranslations(): HasManyThrough
     {
-        return $this->belongsToMany(Book::class, 'book_related', 'book_id', 'related_book_id')->withPivot('position')->orderByPivot('position');
+        return $this->hasManyThrough(SummaryTranslation::class, Summary::class);
+    }
+
+    /**
+     * AI drafts for any duration of this book.
+     *
+     * @return HasManyThrough<SummaryDraft, Summary, $this>
+     */
+    public function summaryDrafts(): HasManyThrough
+    {
+        return $this->hasManyThrough(SummaryDraft::class, Summary::class);
     }
 
     /**
@@ -163,6 +176,7 @@ class Book extends Model
             'access_level' => BookAccessLevel::class,
             'source_created_at' => 'datetime',
             'managed_at' => 'datetime',
+            'ai_profile' => 'array',
         ];
     }
 }

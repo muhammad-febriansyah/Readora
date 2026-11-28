@@ -3,7 +3,6 @@
 namespace App\Repositories;
 
 use App\Enums\AudioStatus;
-use App\Enums\SettingGroup;
 use App\Models\SummaryAudio;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -32,9 +31,9 @@ class AdminNotificationRepository
             $notifications[] = [
                 'key' => 'voice-setup',
                 'type' => 'setup',
-                'title' => 'Voice AI belum siap',
-                'description' => 'Isi API key OpenAI dan aktifkan voice.',
-                'url' => route('admin.settings.edit', SettingGroup::Ai, false),
+                'title' => 'Fitur AI belum siap',
+                'description' => 'Isi OPENAI_API_KEY di file .env server.',
+                'url' => route('dashboard', [], false),
                 'occurred_at' => null,
             ];
         }

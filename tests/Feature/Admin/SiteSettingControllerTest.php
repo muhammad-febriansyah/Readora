@@ -124,18 +124,12 @@ it('rejects active or oversized branding uploads', function (string $field, Clos
     'large favicon' => ['favicon', fn () => UploadedFile::fake()->image('favicon.png')->size(513)],
 ]);
 
-it('encrypts the OpenAI key and never sends it to the browser', function () {
-    $admin = User::factory()->admin()->create();
+it('reads the OpenAI key from the environment and never sends it to the browser', function () {
+    config(['services.openai.key' => VALID_OPENAI_KEY]);
 
-    $this->actingAs($admin)->post(route('admin.settings.update', 'ai'), validAiSettings([
-        'openai_api_key' => VALID_OPENAI_KEY,
-    ]))->assertSessionHasNoErrors();
-
-    $stored = Setting::query()->where('key', 'openai_api_key')->value('value');
-    expect($stored)->not->toContain(VALID_OPENAI_KEY);
     expect(app(SettingRepository::class)->openAiApiKey())->toBe(VALID_OPENAI_KEY);
 
-    $response = $this->actingAs($admin)->get(route('admin.settings.edit', 'ai'));
+    $response = $this->actingAs(User::factory()->admin()->create())->get(route('admin.settings.edit', 'ai'));
     $response->assertDontSee(VALID_OPENAI_KEY, false);
     $response->assertInertia(fn (Assert $page) => $page
         ->missing('settings.openai_api_key')
@@ -143,23 +137,36 @@ it('encrypts the OpenAI key and never sends it to the browser', function () {
         ->where('settings.openai_api_key_hint', '1234'));
 });
 
-it('keeps the OpenAI key on a blank submit and removes it on request', function () {
-    $admin = User::factory()->admin()->create();
-    $this->actingAs($admin)->post(route('admin.settings.update', 'ai'), validAiSettings(['openai_api_key' => VALID_OPENAI_KEY]));
+it('treats a blank environment key as missing', function (?string $key) {
+    config(['services.openai.key' => $key]);
 
-    $this->actingAs($admin)->post(route('admin.settings.update', 'ai'), validAiSettings(['openai_api_key' => '']));
-    expect(app(SettingRepository::class)->openAiApiKey())->toBe(VALID_OPENAI_KEY);
-
-    $this->actingAs($admin)->post(route('admin.settings.update', 'ai'), validAiSettings(['remove_openai_api_key' => '1']));
     expect(app(SettingRepository::class)->openAiApiKey())->toBeNull();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.settings.edit', 'ai'))
+        ->assertInertia(fn (Assert $page) => $page->where('settings.has_openai_api_key', false)->where('settings.openai_api_key_hint', null));
+})->with(['null' => [null], 'empty' => [''], 'spaces' => ['   ']]);
+
+it('ignores an OpenAI key submitted through the settings form', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.settings.update', 'ai'), validAiSettings(['openai_api_key' => VALID_OPENAI_KEY]))
+        ->assertSessionHasNoErrors();
+
+    expect(Setting::query()->where('key', 'openai_api_key')->exists())->toBeFalse()
+        ->and(app(SettingRepository::class)->openAiApiKey())->toBeNull();
 });
 
-it('requires an API key before voice generation can be enabled', function () {
-    $response = $this->actingAs(User::factory()->admin()->create())
-        ->post(route('admin.settings.update', 'ai'), validAiSettings(['voice_enabled' => '1']));
+it('requires the environment key before AI features can be enabled', function (string $feature) {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.settings.update', 'ai'), validAiSettings([$feature => '1']))
+        ->assertSessionHasErrors(['openai_api_key' => 'Isi OPENAI_API_KEY di file .env untuk mengaktifkan fitur AI.']);
 
-    $response->assertSessionHasErrors('openai_api_key');
-});
+    config(['services.openai.key' => VALID_OPENAI_KEY]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.settings.update', 'ai'), validAiSettings([$feature => '1']))
+        ->assertSessionHasNoErrors();
+})->with(['voice_enabled', 'assistant_enabled']);
 
 it('rejects OpenAI speech models that are being shut down', function (string $model) {
     $response = $this->actingAs(User::factory()->admin()->create())
@@ -231,3 +238,28 @@ it('promotes a registered user to a verified admin from the console', function (
 it('fails to promote an unknown email', function () {
     $this->artisan('readora:make-admin', ['email' => 'tidak-ada@readora.test'])->assertFailed();
 });
+
+it('saves the default writing style and house rules for ai summaries', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.settings.update', 'ai'), validAiSettings(['writing_style' => 'semi_formal', 'writing_guidelines' => 'Pakai contoh sehari-hari.']))
+        ->assertSessionHasNoErrors();
+
+    expect(app(SettingRepository::class)->group(SettingGroup::Ai))
+        ->writing_style->toBe('semi_formal')
+        ->writing_guidelines->toBe('Pakai contoh sehari-hari.');
+
+    $this->post(route('admin.settings.update', 'ai'), validAiSettings(['writing_style' => 'puitis']))->assertSessionHasErrors('writing_style');
+});
+
+it('turns on every ai feature with the environment key alone', function (?string $key, bool $available) {
+    config(['services.openai.key' => $key]);
+    app(SettingRepository::class)->save(SettingGroup::Ai, ['voice_enabled' => false, 'assistant_enabled' => false]);
+
+    $settings = app(SettingRepository::class);
+
+    expect($settings->isVoiceConfigured())->toBe($available)
+        ->and($settings->isAssistantConfigured())->toBe($available);
+})->with([
+    'with a key' => ['sk-test-key-for-fake-http-only', true],
+    'without a key' => [null, false],
+]);

@@ -135,7 +135,7 @@ class GenerateSummaryAudioAction
         $apiKey = $this->settings->openAiApiKey();
 
         if ($apiKey === null) {
-            throw new SpeechSynthesisException('API key OpenAI belum diatur atau tidak bisa dibaca.');
+            throw new SpeechSynthesisException('OPENAI_API_KEY belum diisi di file .env.');
         }
 
         return new SpeechOptions(
@@ -163,7 +163,7 @@ class GenerateSummaryAudioAction
 
         /** @var SummaryChapter $chapter */
         foreach ($translation->chapters as $chapter) {
-            foreach ($this->splitText("{$chapter->title}.\n\n{$chapter->content}") as $segment) {
+            foreach ($this->splitText("{$chapter->title}.\n\n{$chapter->plainText()}") as $segment) {
                 $segments[] = $segment;
                 $chapters[] = $chapter->position;
             }

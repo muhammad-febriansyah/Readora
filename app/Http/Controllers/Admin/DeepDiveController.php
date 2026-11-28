@@ -25,7 +25,7 @@ class DeepDiveController extends Controller
     public function store(Request $request, Book $book, ContentLocale $locale, SettingRepository $settings): RedirectResponse
     {
         if ($settings->openAiApiKey() === null) {
-            throw ValidationException::withMessages(['deep_dive' => 'Atur API key OpenAI dulu di Pengaturan Situs.']);
+            throw ValidationException::withMessages(['deep_dive' => 'Isi OPENAI_API_KEY di file .env dulu.']);
         }
 
         $hasPublishedSummary = SummaryTranslation::query()

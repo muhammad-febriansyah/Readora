@@ -4,7 +4,7 @@ import { BookForm } from '@/components/admin/book-form';
 import { DeepDivePanel } from '@/components/admin/deep-dive-panel';
 import { SummaryMatrix } from '@/components/admin/summary-matrix';
 import { PageHeader } from '@/components/page-header';
-import type { AdminBook, AdminCategoryOption, AdminDeepDive, AdminLocaleOption, AdminSummaryRow } from '@/types';
+import type { AdminBook, AdminCategoryOption, AdminDeepDive, AdminLocaleOption, AdminRelatedPreview, AdminSummaryRow } from '@/types';
 
 type EditBookProps = {
     book: AdminBook;
@@ -13,9 +13,10 @@ type EditBookProps = {
     locales: AdminLocaleOption[];
     durationOptions: number[];
     deepDives: Partial<Record<AdminLocaleOption['value'], AdminDeepDive>>;
+    relatedPreview: AdminRelatedPreview;
 };
 
-export default function EditBook({ book, summaries, categories, locales, durationOptions, deepDives }: EditBookProps) {
+export default function EditBook({ book, summaries, categories, locales, durationOptions, deepDives, relatedPreview }: EditBookProps) {
     return (
         <>
             <Head title={`Edit ${book.title}`} />
@@ -31,7 +32,7 @@ export default function EditBook({ book, summaries, categories, locales, duratio
                 />
                 <SummaryMatrix book={book} summaries={summaries} locales={locales} durationOptions={durationOptions} />
                 <DeepDivePanel bookId={book.id} locales={locales} deepDives={deepDives} />
-                <BookForm key={book.id} book={book} categories={categories} locales={locales} />
+                <BookForm key={book.id} book={book} relatedPreview={relatedPreview} categories={categories} locales={locales} />
             </div>
         </>
     );

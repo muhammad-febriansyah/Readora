@@ -94,3 +94,52 @@ export type AdminSummaryReportsPageProps = {
     pageSizes: number[];
     categories: { value: string; label: string }[];
 };
+
+export type AdminTestimonial = {
+    id: number;
+    name: string;
+    role: LocalizedValues;
+    quote: LocalizedValues;
+    display_role: string | null;
+    display_quote: string | null;
+    avatar_url: string | null;
+    rating: number | null;
+    is_active: boolean;
+    sort_order: number;
+};
+
+export type AdminTestimonialsPageProps = {
+    testimonials: Paginated<AdminTestimonial>;
+    filters: AdminListFilters;
+    pageSizes: number[];
+};
+
+export type AdminTestimonialFormProps = {
+    testimonial: AdminTestimonial | null;
+    locales: AdminLocaleOption[];
+};
+
+export type AdminOption = { value: string; label: string };
+
+export type AdminFaq = {
+    id: number;
+    category: AdminOption;
+    question: LocalizedValues;
+    answer: LocalizedValues;
+    display_question: string | null;
+    is_active: boolean;
+    sort_order: number;
+};
+
+export type AdminFaqsPageProps = {
+    faqs: Paginated<AdminFaq>;
+    filters: AdminListFilters & { category: string | null };
+    pageSizes: number[];
+    categories: AdminOption[];
+};
+
+export type AdminFaqFormProps = {
+    faq: AdminFaq | null;
+    locales: AdminLocaleOption[];
+    categories: AdminOption[];
+};

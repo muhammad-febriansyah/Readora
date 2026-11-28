@@ -4,6 +4,8 @@ use App\Actions\Books\DownloadBookCoversAction;
 use App\Actions\Books\SyncRingkasPahamBooksAction;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Models\Author;
+use App\Models\AuthorTranslation;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Category;
@@ -13,6 +15,7 @@ use App\Models\SummaryTranslation;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -86,7 +89,7 @@ it('creates a book in several languages with a generated unique slug', function 
     ]));
 
     $book = Book::query()->latest('id')->first();
-    $response->assertRedirect(route('admin.books.edit', $book));
+    $response->assertRedirect(route('admin.books.setup', $book));
     expect($book)
         ->slug->toBe('kebiasaan-atomik-2')
         ->title->toBe('Kebiasaan Atomik')
@@ -234,70 +237,115 @@ it('does not let the cover sync replace a cover managed by an admin', function (
     expect($book->refresh()->cover_image_path)->toBe('book-covers/admin.png');
 });
 
-it('saves target readers per language and related books in order', function () {
+it('saves target readers per language', function () {
     $book = Book::factory()->create();
-    $first = Book::factory()->create(['title' => 'Deep Work']);
-    $second = Book::factory()->create(['title' => 'Sapiens']);
 
     $this->actingAs(User::factory()->admin()->create())->put(route('admin.books.update', $book), validBookPayload([
         'translations' => [
             'id' => ['title' => 'Kebiasaan Atomik', 'target_readers' => "Ingin konsisten\n\n  Sering menunda  "],
         ],
-        'related_book_ids' => [$second->id, $first->id],
     ]))->assertSessionHasNoErrors();
 
-    expect($book->translations()->where('locale', 'id')->first()->target_readers)->toBe(['Ingin konsisten', 'Sering menunda'])
-        ->and($book->relatedBooks()->pluck('books.id')->all())->toBe([$second->id, $first->id]);
+    expect($book->translations()->where('locale', 'id')->first()->target_readers)->toBe(['Ingin konsisten', 'Sering menunda']);
 
-    $this->get(route('admin.books.edit', $book))->assertInertia(fn (Assert $page) => $page
-        ->where('book.translations.id.target_readers', "Ingin konsisten\nSering menunda")
-        ->where('book.related_books', [
-            ['id' => $second->id, 'title' => 'Sapiens', 'author' => $second->author],
-            ['id' => $first->id, 'title' => 'Deep Work', 'author' => $first->author],
-        ]));
+    $this->get(route('admin.books.edit', $book))->assertInertia(fn (Assert $page) => $page->where('book.translations.id.target_readers', "Ingin konsisten\nSering menunda"));
 });
 
-it('clears related books when none are submitted', function () {
+it('ignores related book picks sent with the form', function () {
     $book = Book::factory()->create();
-    $book->relatedBooks()->attach(Book::factory()->create(), ['position' => 0]);
 
     $this->actingAs(User::factory()->admin()->create())
-        ->put(route('admin.books.update', $book), validBookPayload())
+        ->put(route('admin.books.update', $book), validBookPayload(['related_book_ids' => [Book::factory()->create()->id]]))
         ->assertSessionHasNoErrors();
 
-    expect($book->relatedBooks()->count())->toBe(0);
+    expect(Schema::hasTable('book_related'))->toBeFalse();
 });
 
-it('rejects invalid related books', function (Closure $relatedIds, string $field, string $message) {
-    $book = Book::factory()->create();
+it('previews the automatic related books on the book form', function () {
+    $category = Category::factory()->create();
+    $book = Book::factory()->for($category)->create();
+    BookTranslation::factory()->for($book)->create(['locale' => ContentLocale::Indonesian]);
+    $related = Book::factory()->for($category)->create(['title' => 'Sesama Kategori', 'status' => BookStatus::Published]);
+    SummaryTranslation::factory()->published()->for(Summary::factory()->for($related))->create(['locale' => ContentLocale::Indonesian]);
+    Book::factory()->for($category)->create(['title' => 'Masih Draft', 'status' => BookStatus::Draft]);
 
     $this->actingAs(User::factory()->admin()->create())
-        ->put(route('admin.books.update', $book), validBookPayload(['related_book_ids' => $relatedIds($book)]))
-        ->assertSessionHasErrors([$field => $message]);
-
-    expect($book->relatedBooks()->count())->toBe(0);
-})->with([
-    'the book itself' => [fn (Book $book) => [$book->id], 'related_book_ids.0', 'Buku tidak bisa terkait dengan dirinya sendiri.'],
-    'a missing book' => [fn () => [999999], 'related_book_ids.0', 'Buku terkait tidak ditemukan.'],
-    'duplicates' => [fn () => array_fill(0, 2, Book::factory()->create()->id), 'related_book_ids.0', 'Buku terkait tidak boleh dipilih dua kali.'],
-    'too many' => [fn () => Book::factory()->count(7)->create()->modelKeys(), 'related_book_ids', 'Pilih maksimal 6 buku terkait.'],
-]);
+        ->get(route('admin.books.edit', $book))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('relatedPreview.locale', 'id')
+            ->has('relatedPreview.books', 1)
+            ->where('relatedPreview.books.0.title', 'Sesama Kategori'));
+});
 
 it('looks up books by title or author for pickers', function () {
     $admin = User::factory()->admin()->create();
-    $match = Book::factory()->create(['title' => 'Atomic Habits', 'author' => 'James Clear']);
-    $excluded = Book::factory()->create(['title' => 'Atomic Design', 'author' => 'Brad Frost']);
+    $match = Book::factory()->for(Category::factory()->create(['name' => 'Produktivitas']))->create(['title' => 'Atomic Habits', 'author' => 'James Clear', 'cover_image_path' => 'book-covers/atomic.jpg']);
+    $summary = Summary::factory()->for($match)->create();
+    SummaryTranslation::factory()->for($summary)->create(['locale' => ContentLocale::Indonesian]);
+    SummaryTranslation::factory()->for($summary)->create(['locale' => ContentLocale::English]);
+    Book::factory()->create(['title' => 'Atomic Design', 'author' => 'Brad Frost']);
     Book::factory()->create(['title' => 'Deep Work', 'author' => 'Cal Newport']);
 
     $this->actingAs($admin)
-        ->getJson(route('admin.books.lookup', ['search' => 'atomic', 'exclude' => [$excluded->id]]))
+        ->getJson(route('admin.books.lookup', ['search' => 'atomic habits']))
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0', ['id' => $match->id, 'title' => 'Atomic Habits', 'author' => 'James Clear', 'status' => 'draft']);
+        ->assertJsonPath('meta', ['total' => 1, 'current_page' => 1, 'last_page' => 1, 'from' => 1, 'to' => 1])
+        ->assertJsonPath('data.0', [
+            'id' => $match->id,
+            'title' => 'Atomic Habits',
+            'author' => 'James Clear',
+            'status' => 'draft',
+            'cover_url' => Storage::disk('public')->url('book-covers/atomic.jpg'),
+            'category' => 'Produktivitas',
+            'summaries_count' => 2,
+        ]);
 
     $this->actingAs($admin)->getJson(route('admin.books.lookup', ['search' => 'newport']))->assertJsonPath('data.0.title', 'Deep Work');
 });
 
+it('pages through all books in the picker and filters them', function () {
+    $admin = User::factory()->admin()->create();
+    $business = Category::factory()->create();
+    Book::factory()->count(30)->create(['category_id' => Category::factory()->create()->id]);
+    $published = Book::factory()->for($business)->create(['title' => 'Zero to One', 'status' => BookStatus::Published]);
+    $withSummary = Book::factory()->for($business)->create(['title' => 'Zig Ziglar']);
+    SummaryTranslation::factory()->for(Summary::factory()->for($withSummary))->create();
+
+    $this->actingAs($admin)->getJson(route('admin.books.lookup'))
+        ->assertJsonCount(25, 'data')
+        ->assertJsonPath('meta', ['total' => 32, 'current_page' => 1, 'last_page' => 2, 'from' => 1, 'to' => 25]);
+    $this->getJson(route('admin.books.lookup', ['page' => 2]))->assertJsonCount(7, 'data')->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.from', 26);
+
+    $this->getJson(route('admin.books.lookup', ['category' => $business->id]))->assertJsonPath('meta.total', 2);
+    $this->getJson(route('admin.books.lookup', ['status' => 'published']))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $published->id);
+    $this->getJson(route('admin.books.lookup', ['summaries' => 'some']))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $withSummary->id);
+    $this->getJson(route('admin.books.lookup', ['summaries' => 'none']))->assertJsonPath('meta.total', 31);
+    $this->getJson(route('admin.books.lookup', ['status' => 'archived']))->assertUnprocessable();
+});
+
 it('forbids regular users from looking up books', function () {
     $this->actingAs(User::factory()->create())->getJson(route('admin.books.lookup'))->assertForbidden();
+});
+
+it('shows the author profile bios on the book form instead of a per-book bio', function () {
+    $book = Book::factory()->create();
+    BookTranslation::factory()->for($book)->create(['locale' => ContentLocale::Indonesian]);
+    $author = Author::factory()->create(['name' => 'James Clear']);
+    $book->authors()->attach($author, ['position' => 0]);
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::Indonesian, 'bio' => 'Penulis Atomic Habits.']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.books.edit', $book))
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('book.translations.id.author_bio')
+            ->where('book.author_profiles', [['id' => $author->id, 'name' => 'James Clear', 'bios' => ['id' => 'Penulis Atomic Habits.']]]));
+});
+
+it('ignores a per-book author bio submitted with the form', function () {
+    $book = Book::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.books.update', $book), validBookPayload(['translations' => ['id' => ['title' => 'Judul', 'author_bio' => 'Tidak disimpan']]]))
+        ->assertSessionHasErrors('translations.id');
 });

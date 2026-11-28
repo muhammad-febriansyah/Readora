@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { COMMENT_REPORTS_TONES, COMMENT_VISIBILITY_TONES } from '@/lib/badge-tones';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Eye, EyeOff, Flag, MessageSquare, ShieldCheck, Trash2 } from 'lucide-react';
 import { edit as editBook } from '@/actions/App/Http/Controllers/Admin/BookController';
@@ -49,7 +50,7 @@ const columns: ColumnDef<AdminCommentRow>[] = [
         header: 'Laporan',
         enableSorting: true,
         cell: ({ row: { original } }) => (
-            <Badge variant={original.reports_count > 0 ? 'danger' : 'neutral'} className="rounded-full">
+            <Badge variant={COMMENT_REPORTS_TONES[original.reports_count > 0 ? 'reported' : 'clean']} className="rounded-full">
                 {original.reports_count}
             </Badge>
         ),
@@ -59,7 +60,7 @@ const columns: ColumnDef<AdminCommentRow>[] = [
         header: 'Status',
         meta: { headerClassName: 'hidden sm:table-cell', cellClassName: 'hidden sm:table-cell' },
         cell: ({ row: { original } }) => (
-            <Badge variant={original.is_hidden ? 'orange' : 'success'} className="rounded-full">
+            <Badge variant={COMMENT_VISIBILITY_TONES[original.is_hidden ? 'hidden' : 'visible']} className="rounded-full">
                 {original.is_hidden ? 'Disembunyikan' : 'Tampil'}
             </Badge>
         ),
