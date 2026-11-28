@@ -9,7 +9,9 @@ use App\Models\ContentPageTranslation;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
@@ -111,4 +113,57 @@ test('maintenance commands are scheduled', function () {
 
 test('the production check fails in a development setup', function () {
     $this->artisan('readora:check-production')->assertFailed();
+});
+
+test('blog body html is sanitized before it is stored and served', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.content.store', 'blog'), contentPayload(['translations' => [
+            'id' => ['title' => 'Aman', 'excerpt' => '', 'body' => '<h2>Bab 1</h2><p onclick="alert(1)">Isi <strong>tebal</strong></p><script>alert(1)</script>'],
+        ]]))
+        ->assertRedirect();
+
+    $this->getJson(route('api.v1.blog.show', 'aman'))->assertOk()->assertJsonPath('data.body', '<h2>Bab 1</h2><p>Isi <strong>tebal</strong></p>');
+});
+
+test('an empty editor body counts as missing content', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.content.store', 'blog'), contentPayload(['translations' => [
+            'id' => ['title' => 'Tanpa Isi', 'excerpt' => '', 'body' => '<p></p>'],
+        ]]))
+        ->assertSessionHasErrors(['translations.id.body' => 'Kolom isi wajib diisi jika judul ada.']);
+
+    expect(ContentPage::query()->where('slug', 'tanpa-isi')->exists())->toBeFalse();
+});
+
+test('admins can upload images for rich text content', function () {
+    Storage::fake('public');
+
+    $response = $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.content.images.store'), ['image' => UploadedFile::fake()->image('ilustrasi.png')], ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    $path = str($response->json('url'))->after('/storage/')->toString();
+
+    expect($response->json('url'))->toBe(Storage::disk('public')->url($path));
+    Storage::disk('public')->assertExists($path);
+    expect($path)->toStartWith('content-images/');
+});
+
+test('rich text image uploads reject non images', function () {
+    Storage::fake('public');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->postJson(route('admin.content.images.store'), ['image' => UploadedFile::fake()->create('skrip.php', 1, 'text/x-php')])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['image' => 'Kolom gambar harus berupa file bertipe: png, jpg, jpeg, webp, gif.']);
+});
+
+test('non admins cannot upload rich text images', function () {
+    Storage::fake('public');
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('admin.content.images.store'), ['image' => UploadedFile::fake()->image('ilustrasi.png')])
+        ->assertForbidden();
+
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });

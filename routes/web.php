@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\BookTranslationController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CommentController;
+use App\Http\Controllers\Admin\ContentImageController;
 use App\Http\Controllers\Admin\ContentPageController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DeepDiveController;
@@ -73,6 +74,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
     Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+
+    Route::post('content/images', ContentImageController::class)->middleware('throttle:30,1')->name('content.images.store');
 
     Route::prefix('content/{type}')->name('content.')->group(function () {
         Route::get('/', [ContentPageController::class, 'index'])->name('index');

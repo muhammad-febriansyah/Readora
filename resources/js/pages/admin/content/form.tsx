@@ -1,8 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 import { useState } from 'react';
+import ContentImageController from '@/actions/App/Http/Controllers/Admin/ContentImageController';
 import { create, edit, index, store, update } from '@/actions/App/Http/Controllers/Admin/ContentPageController';
 import { LocaleTabs } from '@/components/admin/locale-tabs';
+import { RichTextField } from '@/components/admin/rich-text-field';
 import { CheckboxField, ImageField, TextareaField, TextField } from '@/components/admin/setting-fields';
 import { SlugField } from '@/components/admin/slug-field';
 import InputError from '@/components/input-error';
@@ -61,7 +63,7 @@ export default function ContentForm({ type, page, locales }: AdminContentPageFor
                                     <SlugField key={page?.slug ?? 'new'} source={slugSource} value={page?.slug} error={errors.slug} isLocked={page?.is_required} lockedHint="Slug halaman legal tetap." maxLength={160} placeholder="judul-konten" />
                                     <ImageField key={`cover-${page?.cover_url}`} name="cover" label="Gambar" currentUrl={page?.cover_url ?? null} accept=".png,.jpg,.jpeg,.webp" error={errors.cover} hint="PNG, JPG, atau WebP. Maksimal 2 MB." previewClassName="h-24 w-36" />
                                     <CheckboxField name="is_published" label="Terbitkan" description="Konten tampil di aplikasi." checked={page?.is_published ?? false} />
-                                    <Button type="submit" disabled={processing} className="h-11 w-full rounded-xl font-semibold shadow-none">
+                                    <Button type="submit" disabled={processing} className="h-11 w-full rounded-full font-semibold shadow-none">
                                         {processing ? <Spinner /> : <Save />}
                                         Simpan
                                     </Button>
@@ -76,5 +78,5 @@ export default function ContentForm({ type, page, locales }: AdminContentPageFor
 }
 
 function FieldBody({ name, value, error }: { name: string; value?: string; error?: string }) {
-    return <TextareaField name={name} label="Isi" value={value} error={error} markRequired rows={16} maxLength={200000} placeholder="Tulis isi konten di sini" hint="Mendukung Markdown." />;
+    return <RichTextField name={name} label="Isi" value={value} error={error} markRequired placeholder="Tulis isi konten di sini" imageUpload={ContentImageController()} hint="Gambar di dalam isi: PNG, JPG, WebP, atau GIF, maksimal 4 MB." />;
 }
