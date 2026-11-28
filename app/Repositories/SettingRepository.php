@@ -38,7 +38,7 @@ class SettingRepository
             }
         });
 
-        Cache::forget(self::CACHE_KEY);
+        Cache::memo()->forget(self::CACHE_KEY);
     }
 
     /**
@@ -112,11 +112,13 @@ class SettingRepository
     }
 
     /**
+     * Stored values by group. Memoized for the rest of the request so repeated reads skip the cache store.
+     *
      * @return array<string, array<string, mixed>>
      */
     private function stored(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
+        return Cache::memo()->rememberForever(self::CACHE_KEY, function (): array {
             $stored = [];
 
             foreach (Setting::query()->get(['group', 'key', 'value']) as $setting) {

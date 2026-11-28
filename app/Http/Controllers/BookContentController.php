@@ -20,7 +20,7 @@ class BookContentController extends Controller
     {
         abort_unless(config('services.ringkaspaham.enabled'), 404);
 
-        $book = Book::query()->where('slug', $slug)->firstOrFail();
+        $book = Book::query()->where('slug', $slug)->firstOrFail(['id', 'slug', 'managed_at']);
 
         if ($book->managed_at !== null) {
             return response()->json($this->localContent($book, $settings));

@@ -35,13 +35,13 @@ function countWords(text: string): number {
     return trimmed === '' ? 0 : trimmed.split(/\s+/u).length;
 }
 
-export default function EditSummary({ book, summary, locale, translation, draft, aiReady, writingStyles, defaultWritingStyle, autoChapterCount, chapterLimits, wordsPerMinute, voiceRequired }: AdminSummaryEditorProps) {
-    const nextKey = useRef(translation.chapters.length + 1);
+export default function EditSummary({ book, summary, locale, translation, savedChapters, draft, aiReady, writingStyles, defaultWritingStyle, autoChapterCount, chapterLimits, wordsPerMinute, voiceRequired }: AdminSummaryEditorProps) {
+    const nextKey = useRef(savedChapters.length + 1);
     const [status, setStatus] = useState<string>(translation.status);
     const [generateError, setGenerateError] = useState<string | undefined>();
     const [chapters, setChapters] = useState<EditableChapter[]>(() =>
-        translation.chapters.length > 0
-            ? translation.chapters.map((chapter, index) => ({ key: index, ...chapter }))
+        savedChapters.length > 0
+            ? savedChapters.map((chapter, index) => ({ key: index, ...chapter }))
             : [{ key: 0, title: '', content: '' }],
     );
 
@@ -58,7 +58,7 @@ export default function EditSummary({ book, summary, locale, translation, draft,
     }, [translation.audio_in_progress, startPolling, stopPolling]);
 
     const routeArgs = { book: book.id, summary: summary.id, locale: locale.value };
-    const hasUnsavedText = JSON.stringify(chapters.map(({ title, content }) => [title.trim(), content.trim()])) !== JSON.stringify(translation.chapters.map(({ title, content }) => [title.trim(), content.trim()]));
+    const hasUnsavedText = JSON.stringify(chapters.map(({ title, content }) => [title.trim(), content.trim()])) !== JSON.stringify(savedChapters.map(({ title, content }) => [title.trim(), content.trim()]));
     const totalWords = chapters.reduce((total, chapter) => total + countWords(chapter.content), 0);
     const targetWords = summary.duration_minutes * wordsPerMinute;
     const progress = Math.min(100, Math.round((totalWords / targetWords) * 100));

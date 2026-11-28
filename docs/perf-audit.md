@@ -205,3 +205,83 @@ Item berikut mengubah perilaku, kontrak API, atau infrastruktur, sehingga di lua
 - Jumlah query rate limiter per request API hanya terlihat sebagian (cache ×4 + 1 lock + 1 update di `api/v1/settings`).
 - Klaim agent audit yang tidak saya cek baris per baris: C5–C10, B9–B10, E2–E6.
 - Yang sudah saya cocokkan langsung ke kode: B1, B2, C1, C3, C4, A1–A3, dan `only` di `use-list-table`.
+
+---
+
+# Hasil
+
+## Pengukuran ulang dengan data realistis
+
+Baseline awal di atas memakai data lokal yang hampir kosong. Sebelum Fase 1, skrip pengukuran diperluas dengan fixture di dalam transaksi yang di-rollback, jadi data lokal tetap tidak berubah:
+
+- 400 buku terbit, masing-masing dengan summary Indonesia terbit.
+- 1 summary dengan 8 bab panjang.
+- 18.150 baris `reading_progress`.
+
+Request memakai `Accept-Language: id`, dan polling diukur sebagai partial reload Inertia sungguhan. Data ini mengungkap satu temuan yang tidak terlihat sebelumnya: `admin/analytics/books` butuh **8,2 detik** saat cache dingin dan 1,2 detik saat cache hangat.
+
+## Fase 1 — Query backend
+
+Perubahan:
+
+- **Edit buku (B2):**
+  - Semua props menjadi closure, dan relasi dimuat di dalam closure (`BookController::edit`).
+  - Poll `deepDives` dan `summaries` tidak lagi memuat buku, terjemahan, penulis, kategori, atau opsi bahasa.
+- **Editor ringkasan (B3):**
+  - Isi bab dipindah ke prop baru `savedChapters`, yang tidak ikut di-poll.
+  - `translation` dan `draft` menjadi closure.
+  - `profile` draf memakai `$book->ai_profile` yang sudah termuat.
+  - Satu-satunya perubahan di frontend: `translation.chapters` menjadi `savedChapters`.
+- **Settings (A2):** `SettingRepository::stored()` memakai `Cache::memo()`, sehingga settings dibaca dari cache store paling banyak sekali per request. `save()` membuang memo lewat `Cache::memo()->forget()`.
+- **Statistik buku (B1):** 5 subquery berkorelasi per buku diganti 3 agregat `GROUP BY` sekali jalan (left join derived table). Hasil dan urutan sort sama, dan test lama tetap lolos tanpa diubah.
+- **Index baru** (`2026_11_28_222324_add_performance_indexes`):
+  - `books(status, created_at, id)`
+  - `books(status, rating, rating_count)`
+  - `books(status, rating_count)`
+  - `books(category_id, status)`
+  - `reading_progress(completed_at, user_id)`
+  - `users(role, created_at)`
+  - `orders(status, paid_at)`
+  - `orders(status, expires_at)`
+  - `orders(created_at)`
+  - `summary_translations(updated_at)`
+
+  `down()` membuat ulang index FK `books.category_id`, karena MySQL membuangnya begitu composite `(category_id, status)` ada. Sudah diuji up → down → up.
+- **Query redundan:**
+  - `BookSetupController` tidak lagi query ulang locale terjemahan.
+  - `BookContentController` hanya memilih `id, slug, managed_at`, bukan `SELECT *` dengan `ai_profile`.
+- **Test baru:**
+  - Poll `deepDives` tidak menyentuh tabel buku, summary, atau kategori.
+  - Poll audio editor ringkasan tidak memuat `summary_chapters`.
+  - `savedChapters` urut sesuai posisi bab.
+  - Settings yang disimpan langsung terbaca di request yang sama.
+
+### Sebelum / sesudah (cache hangat, fixture yang sama)
+
+| Halaman / endpoint | Query | Waktu query | Payload |
+|---|---|---|---|
+| `admin/analytics/books` | 7 → 5 | **1.222 ms → 48 ms** (dingin: 8.205 ms) | 8,5 KB → 8,5 KB |
+| `admin/books/{id}/edit` poll `deepDives` | 17 → **4** | 2,7 → 0,7 ms | sama |
+| `admin/books/{id}/edit` poll `summaries` | 17 → **7** | 2,5 → 0,9 ms | sama |
+| editor ringkasan poll `translation` (tiap 4 s) | 13 → **7** | 1,7 → 1,1 ms | **61,1 KB → 0,4 KB** |
+| editor ringkasan poll `draft` (tiap 5 s) | 13 → 6 | 1,8 → 1,0 ms | sama |
+| `admin/books/{id}/edit` (full) | 21 → 17 | ±sama | sama |
+| `admin/books/{id}/setup` | 13 → 6 | 1,7 → 0,9 ms | sama |
+| `admin/books/create` | 9 → 5 | 1,7 → 1,0 ms | sama |
+| editor ringkasan (full) | 14 → 10 | sama | sama |
+| `admin/summaries` | 16 → 13 | ±sama | sama |
+| `admin/settings/general` | 6 → 3 | 1,1 → 0,3 ms | sama |
+| `GET /` (guest) | 11 → 8 | 3,3 → 2,9 ms | sama |
+| `books/{slug}/content` | 8 → 5 | 1,3 → 0,7 ms | sama |
+| `api/v1/settings` | 9 → 6 | ±sama | sama |
+| Halaman admin lain (users, orders, activity, authors, analytics) | −2 per halaman | sedikit turun | sama |
+
+Endpoint API lain belum berubah jumlah query-nya. Sisa query cache di API berasal dari rate limiter `throttle:api` (A1, keputusan infrastruktur). Cache endpoint API dikerjakan di Fase 2.
+
+Gate: 627 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. `npm run check` melaporkan masalah format di 119 file yang sudah ada sejak sebelum fase ini, termasuk `summaries/edit.tsx` dan `types/admin-books.ts`. Tidak ada masalah format baru.
+
+### Belum dikerjakan di Fase 1
+
+- **B9 sebagian:** `isLastActiveAdmin` 2× dan `passkeys()->count()` di `admin/users/{id}`. Hanya terjadi saat membuka admin aktif lain, dampaknya kecil.
+- **C1 (EXISTS di katalog API):** butuh keputusan, lihat "Butuh keputusan".
+- **C10 (`SELECT *` di binding `{book:slug}`):** mengubah route binding untuk semua endpoint buku, jadi digabung dengan pekerjaan cache API di Fase 2.

@@ -9,6 +9,7 @@ use App\Enums\SettingGroup;
 use App\Enums\SummaryWritingStyle;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\BookTranslation;
 use App\Models\Summary;
 use App\Repositories\SettingRepository;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,7 @@ class BookSetupController extends Controller
     private function availableLocales(Book $book, SettingRepository $settings): array
     {
         $active = $settings->group(SettingGroup::Content)['languages'];
-        $saved = $book->translations()->pluck('locale')->map(fn (ContentLocale $locale): string => $locale->value)->all();
+        $saved = $book->loadMissing('translations:id,book_id,locale,title')->translations->map(fn (BookTranslation $translation): string => $translation->locale->value)->all();
 
         return array_values(array_filter(ContentLocale::cases(), fn (ContentLocale $locale): bool => in_array($locale->value, [...$active, ...$saved], true)));
     }

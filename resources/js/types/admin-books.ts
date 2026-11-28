@@ -135,8 +135,9 @@ export type AdminSummaryEditorProps = {
         audio_duration: number | null;
         audio_in_progress: boolean;
         audio_url: string | null;
-        chapters: { title: string; content: string }[];
     };
+    /** The saved chapters, kept out of `translation` so the audio poll does not reload them. */
+    savedChapters: { title: string; content: string }[];
     draft: AdminSummaryDraft | null;
     aiReady: boolean;
     writingStyles: { value: string; label: string }[];

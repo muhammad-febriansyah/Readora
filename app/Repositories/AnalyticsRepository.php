@@ -131,18 +131,27 @@ class AnalyticsRepository
      */
     public function bookStats(array $filters): LengthAwarePaginator
     {
-        $progress = fn (): Builder => ReadingProgress::query()
+        $progress = ReadingProgress::query()
             ->join('summary_translations', 'summary_translations.id', '=', 'reading_progress.summary_translation_id')
             ->join('summaries', 'summaries.id', '=', 'summary_translations.summary_id')
-            ->whereColumn('summaries.book_id', 'books.id');
+            ->groupBy('summaries.book_id')
+            ->select('summaries.book_id')
+            ->selectRaw('COUNT(DISTINCT reading_progress.user_id) as readers_count')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN reading_progress.completed_at IS NOT NULL THEN reading_progress.user_id END) as completed_count')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN reading_progress.last_audio_second > 0 THEN reading_progress.user_id END) as listeners_count');
+        $saves = SavedBook::query()->groupBy('book_id')->select('book_id')->selectRaw('COUNT(*) as saves_count');
+        $comments = BookComment::query()->where('is_hidden', false)->groupBy('book_id')->select('book_id')->selectRaw('COUNT(*) as comments_count');
 
         return Book::query()
+            ->leftJoinSub($progress, 'progress', 'progress.book_id', '=', 'books.id')
+            ->leftJoinSub($saves, 'saves', 'saves.book_id', '=', 'books.id')
+            ->leftJoinSub($comments, 'comments', 'comments.book_id', '=', 'books.id')
             ->select(['books.id', 'books.title', 'books.author', 'books.status', 'books.cover_image_path'])
-            ->selectSub($progress()->selectRaw('COUNT(DISTINCT reading_progress.user_id)'), 'readers_count')
-            ->selectSub($progress()->whereNotNull('reading_progress.completed_at')->selectRaw('COUNT(DISTINCT reading_progress.user_id)'), 'completed_count')
-            ->selectSub($progress()->where('reading_progress.last_audio_second', '>', 0)->selectRaw('COUNT(DISTINCT reading_progress.user_id)'), 'listeners_count')
-            ->selectSub(SavedBook::query()->whereColumn('saved_books.book_id', 'books.id')->selectRaw('COUNT(*)'), 'saves_count')
-            ->selectSub(BookComment::query()->whereColumn('book_comments.book_id', 'books.id')->where('is_hidden', false)->selectRaw('COUNT(*)'), 'comments_count')
+            ->selectRaw('COALESCE(progress.readers_count, 0) as readers_count')
+            ->selectRaw('COALESCE(progress.completed_count, 0) as completed_count')
+            ->selectRaw('COALESCE(progress.listeners_count, 0) as listeners_count')
+            ->selectRaw('COALESCE(saves.saves_count, 0) as saves_count')
+            ->selectRaw('COALESCE(comments.comments_count, 0) as comments_count')
             ->when($filters['search'], fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
                 ->whereLike('books.title', '%'.addcslashes($search, '%_\\').'%')
                 ->orWhereLike('books.author', '%'.addcslashes($search, '%_\\').'%')))

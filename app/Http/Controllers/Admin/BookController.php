@@ -23,6 +23,7 @@ use App\Services\Speech\SummaryAudioStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -154,86 +155,13 @@ class BookController extends Controller
      */
     public function edit(Book $book, BookRepository $books, SettingRepository $settings, RelatedBookFinder $relatedBookFinder): Response
     {
-        $book->load([
-            'translations:id,book_id,locale,title,overview,learning_points,target_readers,tags',
-            'authors:id,name,slug',
-            'authors.translations:id,author_id,locale,bio',
-            'summaries:id,book_id,duration_minutes',
-            'summaries.translations:id,summary_id,locale,status,word_count',
-            'summaries.translations.audio:id,summary_translation_id,status',
-            'summaries.drafts:id,summary_id,locale,status,error_message,updated_at',
-        ]);
-
-        $translations = $book->translations->mapWithKeys(fn (BookTranslation $translation): array => [
-            $translation->locale->value => [
-                'title' => $translation->title,
-                'overview' => $translation->overview,
-                'learning_points' => implode("\n", $translation->learning_points ?? []),
-                'target_readers' => implode("\n", $translation->target_readers ?? []),
-                'tags' => implode(', ', $translation->tags ?? []),
-            ],
-        ]);
-        $savedLocales = $translations->keys()->all();
-        $content = $settings->group(SettingGroup::Content);
-
-        if ($translations->isEmpty()) {
-            $translations = collect([$content['default_locale'] => [
-                'title' => $book->title,
-                'overview' => null,
-                'learning_points' => '',
-                'target_readers' => '',
-                'tags' => implode(', ', $book->tags ?? []),
-            ]]);
-        }
-
         return Inertia::render('admin/books/edit', [
-            'book' => [
-                'id' => $book->id,
-                'slug' => $book->slug,
-                'title' => $book->title,
-                'author' => $book->author,
-                'category_id' => $book->category_id,
-                'sub_category_id' => $book->sub_category_id,
-                'tier' => $book->tier,
-                'status' => $book->status->value,
-                'access_level' => $book->access_level->value,
-                'is_featured' => $book->is_featured,
-                'is_popular' => $book->is_popular,
-                'rating' => $book->rating,
-                'rating_count' => $book->rating_count,
-                'cover_url' => $book->cover_url,
-                'translations' => $translations->toArray(),
-                'saved_locales' => $savedLocales,
-                'author_profiles' => $book->authors->map(fn (Author $author): array => [
-                    'id' => $author->id,
-                    'name' => $author->name,
-                    'bios' => (object) $author->translations->filter(fn (AuthorTranslation $translation): bool => filled($translation->bio))
-                        ->mapWithKeys(fn (AuthorTranslation $translation): array => [$translation->locale->value => $translation->bio])
-                        ->all(),
-                ])->values(),
-            ],
-            'summaries' => $book->summaries->sortBy('duration_minutes')->values()->map(fn (Summary $summary): array => [
-                'id' => $summary->id,
-                'duration_minutes' => $summary->duration_minutes,
-                'translations' => (object) $summary->translations->mapWithKeys(fn (SummaryTranslation $translation): array => [
-                    $translation->locale->value => [
-                        'status' => $translation->status->value,
-                        'word_count' => $translation->word_count,
-                        'audio_status' => $translation->audio?->status->value,
-                    ],
-                ])->all(),
-                'drafts' => (object) $summary->drafts->mapWithKeys(fn (SummaryDraft $draft): array => [
-                    $draft->locale->value => [
-                        'status' => $draft->status->value,
-                        'is_running' => $draft->isRunning(),
-                        'error_message' => $draft->error_message,
-                    ],
-                ])->all(),
-            ]),
-            'categories' => $books->categoryOptions(),
-            'locales' => $this->localeOptions($settings, $savedLocales),
-            'relatedPreview' => fn (): array => $this->relatedPreview($book, $relatedBookFinder, $content['default_locale'], $savedLocales),
-            'durationOptions' => $content['summary_durations'],
+            'book' => fn (): array => $this->bookProps($book, $settings),
+            'summaries' => fn (): Collection => $this->summaryProps($book),
+            'categories' => fn (): array => $books->categoryOptions(),
+            'locales' => fn (): array => $this->localeOptions($settings, $this->savedLocales($book)),
+            'relatedPreview' => fn (): array => $this->relatedPreview($book, $relatedBookFinder, $settings->group(SettingGroup::Content)['default_locale'], $this->savedLocales($book)),
+            'durationOptions' => fn (): array => $settings->group(SettingGroup::Content)['summary_durations'],
             'deepDives' => fn (): object => (object) DeepDiveReport::query()
                 ->where('book_id', $book->id)
                 ->get(['id', 'book_id', 'locale', 'status', 'content', 'error_message', 'updated_at'])
@@ -247,6 +175,112 @@ class BookController extends Controller
                     ],
                 ])
                 ->all(),
+        ]);
+    }
+
+    /**
+     * The editable book fields with one entry per saved language.
+     *
+     * @return array<string, mixed>
+     */
+    private function bookProps(Book $book, SettingRepository $settings): array
+    {
+        $book->loadMissing([
+            'translations:id,book_id,locale,title,overview,learning_points,target_readers,tags',
+            'authors:id,name,slug',
+            'authors.translations:id,author_id,locale,bio',
+        ]);
+
+        $translations = $book->translations->mapWithKeys(fn (BookTranslation $translation): array => [
+            $translation->locale->value => [
+                'title' => $translation->title,
+                'overview' => $translation->overview,
+                'learning_points' => implode("\n", $translation->learning_points ?? []),
+                'target_readers' => implode("\n", $translation->target_readers ?? []),
+                'tags' => implode(', ', $translation->tags ?? []),
+            ],
+        ]);
+
+        if ($translations->isEmpty()) {
+            $translations = collect([$settings->group(SettingGroup::Content)['default_locale'] => [
+                'title' => $book->title,
+                'overview' => null,
+                'learning_points' => '',
+                'target_readers' => '',
+                'tags' => implode(', ', $book->tags ?? []),
+            ]]);
+        }
+
+        return [
+            'id' => $book->id,
+            'slug' => $book->slug,
+            'title' => $book->title,
+            'author' => $book->author,
+            'category_id' => $book->category_id,
+            'sub_category_id' => $book->sub_category_id,
+            'tier' => $book->tier,
+            'status' => $book->status->value,
+            'access_level' => $book->access_level->value,
+            'is_featured' => $book->is_featured,
+            'is_popular' => $book->is_popular,
+            'rating' => $book->rating,
+            'rating_count' => $book->rating_count,
+            'cover_url' => $book->cover_url,
+            'translations' => $translations->toArray(),
+            'saved_locales' => $this->savedLocales($book),
+            'author_profiles' => $book->authors->map(fn (Author $author): array => [
+                'id' => $author->id,
+                'name' => $author->name,
+                'bios' => (object) $author->translations->filter(fn (AuthorTranslation $translation): bool => filled($translation->bio))
+                    ->mapWithKeys(fn (AuthorTranslation $translation): array => [$translation->locale->value => $translation->bio])
+                    ->all(),
+            ])->values(),
+        ];
+    }
+
+    /**
+     * The languages the book already has content in.
+     *
+     * @return list<string>
+     */
+    private function savedLocales(Book $book): array
+    {
+        $book->loadMissing('translations:id,book_id,locale,title,overview,learning_points,target_readers,tags');
+
+        return $book->translations->map(fn (BookTranslation $translation): string => $translation->locale->value)->values()->all();
+    }
+
+    /**
+     * Every duration with the status of each language, its audio, and its AI draft.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function summaryProps(Book $book): Collection
+    {
+        $book->load([
+            'summaries:id,book_id,duration_minutes',
+            'summaries.translations:id,summary_id,locale,status,word_count',
+            'summaries.translations.audio:id,summary_translation_id,status',
+            'summaries.drafts:id,summary_id,locale,status,error_message,updated_at',
+        ]);
+
+        return $book->summaries->sortBy('duration_minutes')->values()->map(fn (Summary $summary): array => [
+            'id' => $summary->id,
+            'duration_minutes' => $summary->duration_minutes,
+            'translations' => (object) $summary->translations->mapWithKeys(fn (SummaryTranslation $translation): array => [
+                $translation->locale->value => [
+                    'status' => $translation->status->value,
+                    'word_count' => $translation->word_count,
+                    'audio_status' => $translation->audio?->status->value,
+                ],
+            ])->all(),
+            'drafts' => (object) $summary->drafts->mapWithKeys(fn (SummaryDraft $draft): array => [
+                $draft->locale->value => [
+                    'status' => $draft->status->value,
+                    'is_running' => $draft->isRunning(),
+                    'error_message' => $draft->error_message,
+                ],
+            ])->all(),
         ]);
     }
 

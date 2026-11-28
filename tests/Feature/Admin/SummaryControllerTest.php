@@ -100,7 +100,7 @@ it('opens an empty editor for a language without a summary yet', function () {
     $response->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('admin/summaries/edit')
         ->where('translation.exists', false)
-        ->where('translation.chapters', [])
+        ->where('savedChapters', [])
         ->where('wordsPerMinute', 150));
     expect(SummaryTranslation::count())->toBe(0);
 });
