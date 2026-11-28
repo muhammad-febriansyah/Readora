@@ -16,7 +16,9 @@ class SaveBookRequest extends FormRequest
 {
     private const array TIERS = ['iconic', 'mainstream', 'hidden_gem', 'underrated'];
 
-    private const array TRANSLATABLE_CONTENT_FIELDS = ['overview', 'learning_points', 'author_bio', 'tags'];
+    private const array TRANSLATABLE_CONTENT_FIELDS = ['overview', 'learning_points', 'target_readers', 'author_bio', 'tags'];
+
+    public const int MAX_RELATED_BOOKS = 6;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -48,12 +50,15 @@ class SaveBookRequest extends FormRequest
             'cover' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'remove_cover' => ['boolean'],
             'translations' => ['required', 'array:'.implode(',', ContentLocale::values())],
-            'translations.*' => ['array:title,overview,learning_points,author_bio,tags'],
+            'translations.*' => ['array:title,overview,learning_points,target_readers,author_bio,tags'],
             'translations.*.title' => ['nullable', 'string', 'max:255'],
             'translations.*.overview' => ['nullable', 'string', 'max:2000'],
             'translations.*.learning_points' => ['nullable', 'string', 'max:5000'],
+            'translations.*.target_readers' => ['nullable', 'string', 'max:5000'],
             'translations.*.author_bio' => ['nullable', 'string', 'max:2000'],
             'translations.*.tags' => ['nullable', 'string', 'max:500'],
+            'related_book_ids' => ['nullable', 'array', 'max:'.self::MAX_RELATED_BOOKS],
+            'related_book_ids.*' => ['integer', 'distinct', Rule::exists('books', 'id'), Rule::notIn(array_filter([$this->book()?->id]))],
         ];
     }
 
@@ -85,6 +90,10 @@ class SaveBookRequest extends FormRequest
     {
         return [
             'slug.regex' => 'Slug hanya boleh huruf kecil, angka, dan tanda hubung.',
+            'related_book_ids.max' => 'Pilih maksimal '.self::MAX_RELATED_BOOKS.' buku terkait.',
+            'related_book_ids.*.not_in' => 'Buku tidak bisa terkait dengan dirinya sendiri.',
+            'related_book_ids.*.exists' => 'Buku terkait tidak ditemukan.',
+            'related_book_ids.*.distinct' => 'Buku terkait tidak boleh dipilih dua kali.',
         ];
     }
 
@@ -109,6 +118,7 @@ class SaveBookRequest extends FormRequest
             'translations.*.title' => 'judul',
             'translations.*.overview' => 'ringkasan singkat',
             'translations.*.learning_points' => 'poin belajar',
+            'translations.*.target_readers' => 'target pembaca',
             'translations.*.author_bio' => 'bio penulis',
             'translations.*.tags' => 'tag',
         ];
@@ -123,6 +133,7 @@ class SaveBookRequest extends FormRequest
             'is_featured' => $this->boolean('is_featured'),
             'is_popular' => $this->boolean('is_popular'),
             'remove_cover' => $this->boolean('remove_cover'),
+            'related_book_ids' => $this->input('related_book_ids', []),
         ]);
     }
 

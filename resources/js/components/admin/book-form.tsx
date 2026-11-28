@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { store, update } from '@/actions/App/Http/Controllers/Admin/BookController';
 import { destroy as destroyTranslation } from '@/actions/App/Http/Controllers/Admin/BookTranslationController';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { RelatedBooksField } from '@/components/admin/related-books-field';
 import { CheckboxField, ImageField, SelectField, TextareaField, TextField } from '@/components/admin/setting-fields';
 import { SlugField } from '@/components/admin/slug-field';
 import InputError from '@/components/input-error';
@@ -13,6 +14,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ACCESS_LEVEL_LABELS, ADMIN_FIELD_STYLES, BOOK_STATUS_LABELS, TIER_OPTIONS } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 import type { AdminBook, AdminCategoryOption, AdminLocaleOption, ContentLocale } from '@/types';
+
+/** Mirrors SaveBookRequest::MAX_RELATED_BOOKS. */
+const MAX_RELATED_BOOKS = 6;
 
 type BookFormProps = {
     book?: AdminBook;
@@ -57,6 +61,16 @@ function LanguagePanel({
                 maxLength={2000}
                 rows={4}
                 placeholder="Gambaran isi buku dalam beberapa kalimat"
+            />
+            <TextareaField
+                name={fieldName('target_readers')}
+                label="Buku ini untuk kamu yang…"
+                value={translation?.target_readers}
+                error={fieldError('target_readers')}
+                maxLength={5000}
+                rows={4}
+                placeholder={'Ingin mengubah kebiasaan tapi sering gagal\nSering merasa jalan di tempat'}
+                hint="Satu poin per baris. Tampil di halaman detail buku."
             />
             <TextareaField
                 name={fieldName('learning_points')}
@@ -193,6 +207,18 @@ export function BookForm({ book, categories, locales, defaultLocale }: BookFormP
                                     onTitleChange={(title) => setTitles((current) => ({ ...current, [locale.value]: title }))}
                                 />
                             ))}
+                        </section>
+
+                        <section className="rounded-2xl bg-card p-5 sm:p-6">
+                            <h2 className="text-base font-semibold">Buku terkait</h2>
+                            <p className="mt-0.5 mb-4 text-sm text-muted-foreground">Rekomendasi yang tampil di bawah ringkasan.</p>
+                            <RelatedBooksField
+                                key={book?.id ?? 'new'}
+                                bookId={book?.id}
+                                value={book?.related_books ?? []}
+                                max={MAX_RELATED_BOOKS}
+                                error={errors.related_book_ids ?? Object.entries(errors).find(([key]) => key.startsWith('related_book_ids.'))?.[1]}
+                            />
                         </section>
                     </div>
 

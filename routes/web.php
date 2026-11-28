@@ -91,6 +91,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::delete('{contentPage}', [ContentPageController::class, 'destroy'])->name('destroy');
     });
 
+    Route::get('books/lookup', [BookController::class, 'lookup'])->name('books.lookup');
     Route::resource('books', BookController::class)->except('show');
     Route::delete('books/{book}/translations/{locale}', [BookTranslationController::class, 'destroy'])->name('books.translations.destroy');
     Route::post('books/{book}/deep-dives/{locale}', [DeepDiveController::class, 'store'])->middleware('throttle:10,1')->name('books.deep-dives.store');

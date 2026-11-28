@@ -179,3 +179,45 @@ test('audio links require a signature and current access', function () {
 
     $this->get($signedUrl)->assertNotFound();
 });
+
+test('book details include target readers in the language', function () {
+    [$book] = publishedBook();
+    $book->translations()->where('locale', 'id')->update(['target_readers' => json_encode(['Ingin konsisten', 'Sering menunda'])]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonPath('data.target_readers', ['Ingin konsisten', 'Sering menunda']);
+});
+
+test('related books list editor picks first and fill up from the same category', function () {
+    [$book] = publishedBook();
+    [$picked] = publishedBook();
+    [$popular] = publishedBook();
+    [$other] = publishedBook();
+    [$elsewhere] = publishedBook();
+    [$english] = publishedBook(locale: ContentLocale::English);
+    $draft = Book::factory()->create(['status' => BookStatus::Draft, 'category_id' => $book->category_id]);
+
+    $elsewhere->update(['category_id' => Category::factory()->create()->id]);
+    collect([$picked, $popular, $other, $english])->each->update(['category_id' => $book->category_id]);
+    $popular->update(['is_popular' => true]);
+    $picked->update(['category_id' => Category::factory()->create()->id]);
+    $book->relatedBooks()->attach([$draft->id => ['position' => 0], $picked->id => ['position' => 1]]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonCount(3, 'data.related_books')
+        ->assertJsonPath('data.related_books.0.slug', $picked->slug)
+        ->assertJsonPath('data.related_books.1.slug', $popular->slug)
+        ->assertJsonPath('data.related_books.2.slug', $other->slug);
+});
+
+test('related books are capped at six', function () {
+    [$book] = publishedBook();
+
+    foreach (range(1, 7) as $ignored) {
+        publishedBook()[0]->update(['category_id' => $book->category_id]);
+    }
+
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(6, 'data.related_books');
+});

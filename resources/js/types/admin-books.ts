@@ -74,8 +74,15 @@ export type AdminBookTranslation = {
     title: string;
     overview: string | null;
     learning_points: string;
+    target_readers: string;
     author_bio: string | null;
     tags: string;
+};
+
+export type AdminRelatedBook = {
+    id: number;
+    title: string;
+    author: string | null;
 };
 
 export type AdminBook = {
@@ -95,6 +102,7 @@ export type AdminBook = {
     cover_url: string | null;
     translations: Partial<Record<ContentLocale, AdminBookTranslation>>;
     saved_locales: ContentLocale[];
+    related_books: AdminRelatedBook[];
 };
 
 export type AdminSummaryCell = {

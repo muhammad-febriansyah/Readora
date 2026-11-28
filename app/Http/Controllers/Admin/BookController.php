@@ -16,6 +16,7 @@ use App\Models\SummaryTranslation;
 use App\Repositories\BookRepository;
 use App\Repositories\SettingRepository;
 use App\Services\Speech\SummaryAudioStorage;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +26,11 @@ use Inertia\Response;
 
 class BookController extends Controller
 {
+    /**
+     * Maximum number of books returned by the lookup endpoint.
+     */
+    private const int LOOKUP_LIMIT = 10;
+
     /**
      * List books for admins.
      */
@@ -97,12 +103,39 @@ class BookController extends Controller
     }
 
     /**
+     * Search books by title or author for pickers such as related books.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'exclude' => ['nullable', 'array', 'max:20'],
+            'exclude.*' => ['integer'],
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+        $pattern = '%'.addcslashes($search, '%_\\').'%';
+
+        $books = Book::query()
+            ->select(['id', 'title', 'author', 'status'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->whereLike('title', $pattern)->orWhereLike('author', $pattern)))
+            ->whereNotIn('id', $validated['exclude'] ?? [])
+            ->orderBy('title')
+            ->limit(self::LOOKUP_LIMIT)
+            ->get()
+            ->map(fn (Book $book): array => ['id' => $book->id, 'title' => $book->title, 'author' => $book->author, 'status' => $book->status->value]);
+
+        return response()->json(['data' => $books]);
+    }
+
+    /**
      * Show the form for editing a book and its summaries.
      */
     public function edit(Book $book, BookRepository $books, SettingRepository $settings): Response
     {
         $book->load([
-            'translations:id,book_id,locale,title,overview,learning_points,author_bio,tags',
+            'translations:id,book_id,locale,title,overview,learning_points,target_readers,author_bio,tags',
+            'relatedBooks:id,title,author',
             'summaries:id,book_id,duration_minutes',
             'summaries.translations:id,summary_id,locale,status,word_count',
             'summaries.translations.audio:id,summary_translation_id,status',
@@ -113,6 +146,7 @@ class BookController extends Controller
                 'title' => $translation->title,
                 'overview' => $translation->overview,
                 'learning_points' => implode("\n", $translation->learning_points ?? []),
+                'target_readers' => implode("\n", $translation->target_readers ?? []),
                 'author_bio' => $translation->author_bio,
                 'tags' => implode(', ', $translation->tags ?? []),
             ],
@@ -125,6 +159,7 @@ class BookController extends Controller
                 'title' => $book->title,
                 'overview' => null,
                 'learning_points' => '',
+                'target_readers' => '',
                 'author_bio' => null,
                 'tags' => implode(', ', $book->tags ?? []),
             ]]);
@@ -148,6 +183,7 @@ class BookController extends Controller
                 'cover_url' => $book->cover_url,
                 'translations' => $translations->toArray(),
                 'saved_locales' => $savedLocales,
+                'related_books' => $book->relatedBooks->map(fn (Book $related): array => ['id' => $related->id, 'title' => $related->title, 'author' => $related->author])->values(),
             ],
             'summaries' => $book->summaries->sortBy('duration_minutes')->values()->map(fn (Summary $summary): array => [
                 'id' => $summary->id,

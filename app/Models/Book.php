@@ -91,6 +91,16 @@ class Book extends Model
     }
 
     /**
+     * Books the editor picked as related, in display order.
+     *
+     * @return BelongsToMany<Book, $this>
+     */
+    public function relatedBooks(): BelongsToMany
+    {
+        return $this->belongsToMany(Book::class, 'book_related', 'book_id', 'related_book_id')->withPivot('position')->orderByPivot('position');
+    }
+
+    /**
      * @return HasMany<BookTranslation, $this>
      */
     public function translations(): HasMany

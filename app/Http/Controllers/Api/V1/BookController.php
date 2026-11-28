@@ -13,6 +13,8 @@ use App\Models\Book;
 use App\Models\Summary;
 use App\Services\ContentAccess;
 use App\Services\ContentLocaleResolver;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -20,6 +22,11 @@ use Illuminate\Validation\Rule;
 
 class BookController extends Controller
 {
+    /**
+     * Number of related books returned with a book.
+     */
+    private const int RELATED_LIMIT = 6;
+
     /**
      * List published books readable in the requested language.
      */
@@ -38,11 +45,7 @@ class BookController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
-        $books = Book::query()
-            ->select(['id', 'slug', 'title', 'category_id', 'sub_category_id', 'cover_image_path', 'rating', 'rating_count', 'is_featured', 'is_popular', 'tier', 'access_level', 'created_at'])
-            ->where('status', BookStatus::Published)
-            ->whereHas('summaries.translations', fn ($query) => $query->where('locale', $locale)->where('status', SummaryStatus::Published))
-            ->with($this->listRelations($locale))
+        $books = $this->readableBooks($locale)
             ->when($filters['search'] ?? null, function ($query, string $search): void {
                 $pattern = '%'.addcslashes(trim($search), '%_\\').'%';
 
@@ -81,7 +84,7 @@ class BookController extends Controller
         $book->load([
             ...$this->listRelations($locale),
             'authors.translations' => fn ($query) => $query->select(['id', 'author_id', 'locale', 'bio'])->where('locale', $locale),
-            'translations' => fn ($query) => $query->select(['id', 'book_id', 'locale', 'title', 'overview', 'learning_points', 'author_bio', 'tags'])->where('locale', $locale),
+            'translations' => fn ($query) => $query->select(['id', 'book_id', 'locale', 'title', 'overview', 'learning_points', 'target_readers', 'author_bio', 'tags'])->where('locale', $locale),
             'summaries' => fn ($query) => $query->select(['id', 'book_id', 'duration_minutes'])
                 ->whereHas('translations', fn ($query) => $query->where('locale', $locale)->where('status', SummaryStatus::Published))
                 ->orderBy('duration_minutes'),
@@ -101,6 +104,7 @@ class BookController extends Controller
             'locale' => $locale->value,
             'overview' => $translation?->overview,
             'learning_points' => $translation->learning_points ?? [],
+            'target_readers' => $translation->target_readers ?? [],
             'tags' => $translation->tags ?? [],
             'author_bio' => $translation?->author_bio,
             'author_profiles' => $book->authors->map(fn (Author $author): array => [
@@ -121,7 +125,55 @@ class BookController extends Controller
                     'audio_duration_seconds' => $summaryTranslation?->audio?->duration_seconds,
                 ];
             })->values(),
+            'related_books' => BookResource::collection($this->relatedBooks($book, $locale))->resolve($request),
         ]]);
+    }
+
+    /**
+     * Editor-picked related books first, topped up with popular books from the same category.
+     *
+     * @return Collection<int, Book>
+     */
+    private function relatedBooks(Book $book, ContentLocale $locale): Collection
+    {
+        $pickedIds = $book->relatedBooks()->pluck('books.id')->all();
+
+        $picked = $this->readableBooks($locale)
+            ->whereIn('id', $pickedIds)
+            ->get()
+            ->sortBy(fn (Book $related): int|false => array_search($related->id, $pickedIds, true))
+            ->values();
+
+        $missing = self::RELATED_LIMIT - $picked->count();
+
+        if ($missing <= 0) {
+            return $picked->take(self::RELATED_LIMIT);
+        }
+
+        $fallback = $this->readableBooks($locale)
+            ->where('category_id', $book->category_id)
+            ->whereNotIn('id', [$book->id, ...$pickedIds])
+            ->orderByDesc('is_popular')
+            ->orderByDesc('rating_count')
+            ->orderBy('id')
+            ->limit($missing)
+            ->get();
+
+        return $picked->concat($fallback)->values();
+    }
+
+    /**
+     * Published books that have at least one published summary in the language.
+     *
+     * @return Builder<Book>
+     */
+    private function readableBooks(ContentLocale $locale): Builder
+    {
+        return Book::query()
+            ->select(['id', 'slug', 'title', 'category_id', 'sub_category_id', 'cover_image_path', 'rating', 'rating_count', 'is_featured', 'is_popular', 'tier', 'access_level', 'created_at'])
+            ->where('status', BookStatus::Published)
+            ->whereHas('summaries.translations', fn ($query) => $query->where('locale', $locale)->where('status', SummaryStatus::Published))
+            ->with($this->listRelations($locale));
     }
 
     /**
