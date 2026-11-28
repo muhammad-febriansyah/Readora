@@ -52,7 +52,7 @@ export function UserForm({ user, isSelf = false }: { user?: AdminEditableUser; i
                         </>
                     )}
                     <div className="flex justify-end md:col-span-2">
-                        <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none" data-test="save-user-button">
+                        <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none" data-test="save-user-button">
                             {processing ? <Spinner /> : <Save />}
                             {user ? 'Simpan pengguna' : 'Buat pengguna'}
                         </Button>

@@ -108,7 +108,7 @@ export function DateTimeField({ name, label, value, error, hint, required = fals
                         type="button"
                         variant="ghost"
                         aria-invalid={Boolean(error)}
-                        className={cn('h-11 w-full justify-start rounded-xl bg-background px-3 font-normal shadow-none hover:bg-background', !selectedDate && 'text-muted-foreground')}
+                        className={cn('h-11 w-full justify-start rounded-full bg-background px-3 font-normal shadow-none hover:bg-background', !selectedDate && 'text-muted-foreground')}
                     >
                         <CalendarDays />
                         <span className="truncate">{selectedDate ? format(selectedDate, 'd MMMM yyyy, HH:mm', { locale: indonesianLocale }) : placeholder}</span>

@@ -30,7 +30,7 @@ export function TopbarSearch() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari buku atau penulis…"
                 aria-label="Cari buku atau penulis"
-                className="h-10 rounded-xl border-0 bg-background pl-10 shadow-none"
+                className="h-10 rounded-full border-0 bg-background pl-10 shadow-none"
             />
         </form>
     );

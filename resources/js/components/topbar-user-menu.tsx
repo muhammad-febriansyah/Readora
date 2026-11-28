@@ -22,7 +22,7 @@ export function TopbarUserMenu() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" aria-label="Menu akun" className="h-11 shrink-0 gap-2.5 rounded-xl px-1 hover:bg-accent md:px-2">
+                <Button type="button" variant="ghost" aria-label="Menu akun" className="h-11 shrink-0 gap-2.5 rounded-full px-1 hover:bg-accent md:px-2">
                     <Avatar className="size-9 overflow-hidden rounded-full">
                         <AvatarImage src={auth.user.avatar_url ?? undefined} alt={auth.user.name} />
                         <AvatarFallback className="bg-accent text-sm font-semibold text-accent-foreground">{getInitials(auth.user.name)}</AvatarFallback>

@@ -71,7 +71,7 @@ function AnnouncementDialog({ locales }: { locales: AdminLocaleOption[] }) {
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                <Button className="h-11 rounded-full px-5 font-semibold shadow-none">
                     <Plus />
                     Buat pengumuman
                 </Button>

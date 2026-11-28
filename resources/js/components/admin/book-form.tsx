@@ -217,7 +217,7 @@ export function BookForm({ book, categories, locales, defaultLocale }: BookFormP
                             <SelectField name="tier" label="Tier" value={tier} onValueChange={setTier} options={TIER_OPTIONS} emptyLabel="Tanpa tier" error={errors.tier} />
                             <CheckboxField name="is_featured" label="Buku pilihan" checked={book?.is_featured} />
                             <CheckboxField name="is_popular" label="Buku populer" checked={book?.is_popular} />
-                            <Button type="submit" disabled={processing} className="h-11 w-full rounded-xl font-semibold shadow-none" data-test="save-book-button">
+                            <Button type="submit" disabled={processing} className="h-11 w-full rounded-full font-semibold shadow-none" data-test="save-book-button">
                                 {processing ? <Spinner /> : <Save />}
                                 {book ? 'Simpan buku' : 'Buat buku'}
                             </Button>

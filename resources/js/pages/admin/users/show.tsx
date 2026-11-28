@@ -47,7 +47,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                     ]}
                     actions={
                         <>
-                            <Button asChild variant="secondary" className="h-11 rounded-xl px-5 shadow-none">
+                            <Button asChild variant="secondary" className="h-11 rounded-full px-5 shadow-none">
                                 <Link href={edit(user.id)}>
                                     <Pencil />
                                     Edit
@@ -57,7 +57,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                                 canChangeStatus && (
                                     <ConfirmDialog
                                         trigger={
-                                            <Button type="button" variant="secondary" className="h-11 rounded-xl px-5 shadow-none">
+                                            <Button type="button" variant="secondary" className="h-11 rounded-full px-5 shadow-none">
                                                 <Ban />
                                                 Nonaktifkan
                                             </Button>
@@ -70,7 +70,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                                     />
                                 )
                             ) : (
-                                <Button type="button" className="h-11 rounded-xl px-5 shadow-none" onClick={() => router.post(activate.url(user.id), {}, { preserveScroll: true })}>
+                                <Button type="button" className="h-11 rounded-full px-5 shadow-none" onClick={() => router.post(activate.url(user.id), {}, { preserveScroll: true })}>
                                     <RotateCcw />
                                     Aktifkan kembali
                                 </Button>
@@ -78,7 +78,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                             {canDelete && (
                                 <ConfirmDialog
                                     trigger={
-                                        <Button type="button" variant="destructive" className="h-11 rounded-xl px-5 shadow-none">
+                                        <Button type="button" variant="destructive" className="h-11 rounded-full px-5 shadow-none">
                                             <Trash2 />
                                             Hapus
                                         </Button>

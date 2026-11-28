@@ -78,7 +78,7 @@ function GrantMembershipDialog({ userId, plans }: { userId: number; plans: Admin
 
     if (plans.length === 0) {
         return (
-            <Button asChild variant="secondary" className="h-10 rounded-xl shadow-none">
+            <Button asChild variant="secondary" className="h-10 rounded-full shadow-none">
                 <Link href={createPlan()}>
                     <Plus />
                     Buat paket dulu
@@ -90,7 +90,7 @@ function GrantMembershipDialog({ userId, plans }: { userId: number; plans: Admin
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button type="button" className="h-10 rounded-xl shadow-none">
+                <Button type="button" className="h-10 rounded-full shadow-none">
                     <Plus />
                     Beri membership
                 </Button>

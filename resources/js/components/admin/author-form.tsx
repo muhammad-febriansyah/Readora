@@ -40,7 +40,7 @@ export function AuthorForm({ author, locales }: { author?: AdminAuthor; locales:
                             ))}
                         </div>
                         <div className="flex justify-end">
-                            <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none">
+                            <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none">
                                 {processing ? <Spinner /> : <Save />}
                                 {author ? 'Simpan penulis' : 'Buat penulis'}
                             </Button>

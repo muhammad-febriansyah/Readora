@@ -96,7 +96,7 @@ export default function ContentIndex({ type, pages, filters, pageSizes }: AdminC
                     description={type.value === 'blog' ? 'Artikel untuk aplikasi' : 'Kebijakan privasi, syarat, refund, dan halaman lain'}
                     breadcrumbs={[{ title: type.label, href: index(type.value) }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create(type.value)}>
                                 <Plus />
                                 Tambah

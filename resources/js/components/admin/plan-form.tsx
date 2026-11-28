@@ -31,7 +31,7 @@ export function PlanForm({ plan }: { plan?: AdminPlan }) {
                     <TextField name="sort_order" type="number" min={0} label="Urutan" value={plan?.sort_order ?? 0} error={errors.sort_order} placeholder="0" />
                     <CheckboxField name="is_active" label="Paket aktif" description="Paket aktif tampil di aplikasi." checked={plan?.is_active ?? true} />
                     <div className="flex justify-end md:col-span-2">
-                        <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none">
+                        <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none">
                             {processing ? <Spinner /> : <Save />}
                             {plan ? 'Simpan paket' : 'Buat paket'}
                         </Button>

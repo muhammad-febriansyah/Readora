@@ -83,7 +83,7 @@ export default function BannersIndex({ banners, filters, pageSizes }: AdminBanne
                     description="Promo di beranda dan popup aplikasi"
                     breadcrumbs={[{ title: 'Banner', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create()}>
                                 <Plus />
                                 Tambah banner

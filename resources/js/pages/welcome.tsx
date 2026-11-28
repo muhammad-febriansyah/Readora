@@ -99,7 +99,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                             {auth.user ? (
                                 <Link
                                     href={dashboard()}
-                                    className="rounded-md border border-border px-4 py-1.5 font-medium transition-colors hover:bg-accent"
+                                    className="rounded-full border border-border px-4 py-1.5 font-medium transition-colors hover:bg-accent"
                                 >
                                     Dasbor
                                 </Link>
@@ -107,13 +107,13 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                                 <>
                                     <Link
                                         href={login()}
-                                        className="rounded-md px-4 py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                        className="rounded-full px-4 py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
                                     >
                                         Masuk
                                     </Link>
                                     <Link
                                         href={register()}
-                                        className="rounded-md bg-primary px-4 py-1.5 font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                                        className="rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground transition-opacity hover:opacity-90"
                                     >
                                         Daftar
                                     </Link>
@@ -139,7 +139,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                                 onChange={(event) => handleSearchChange(event.target.value)}
                                 placeholder="Cari judul atau penulis…"
                                 aria-label="Cari judul atau penulis"
-                                className="h-11 rounded-xl border-0 bg-card pl-9 text-base shadow-none"
+                                className="h-11 rounded-full border-0 bg-card pl-9 text-base shadow-none"
                             />
                         </div>
                     </section>

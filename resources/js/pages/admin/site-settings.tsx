@@ -341,7 +341,7 @@ export default function SiteSettings(page: SiteSettingsPageProps) {
                                     <GroupFields page={page} errors={errors} />
 
                                     <div className="flex justify-end">
-                                        <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none" data-test="save-settings-button">
+                                        <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none" data-test="save-settings-button">
                                             {processing ? <Spinner /> : <Save />}
                                             Simpan
                                         </Button>

@@ -97,7 +97,7 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                         { title: `Ringkasan ${summary.duration_minutes} menit (${locale.label})`, href: edit(routeArgs) },
                     ]}
                     actions={
-                        <Button asChild variant="outline" className="h-11 rounded-xl bg-card shadow-none">
+                        <Button asChild variant="outline" className="h-11 rounded-full bg-card shadow-none">
                             <Link href={editBook(book.id)}>
                                 <ArrowLeft />
                                 Kembali ke buku
@@ -171,7 +171,7 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                     </section>
                                 ))}
 
-                                <Button type="button" variant="outline" className="h-11 rounded-xl border-dashed bg-card shadow-none" onClick={addChapter}>
+                                <Button type="button" variant="outline" className="h-11 rounded-full border-dashed bg-card shadow-none" onClick={addChapter}>
                                     <Plus />
                                     Tambah bab
                                 </Button>
@@ -229,7 +229,7 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                         !translation.audio_in_progress && (
                                             <ConfirmDialog
                                                 trigger={
-                                                    <Button type="button" variant="outline" className="h-10 w-full rounded-xl bg-card font-semibold shadow-none" data-test="generate-voice-button">
+                                                    <Button type="button" variant="outline" className="h-10 w-full rounded-full bg-card font-semibold shadow-none" data-test="generate-voice-button">
                                                         <Sparkles />
                                                         {translation.audio_url ? 'Buat ulang voice' : 'Buat voice'}
                                                     </Button>
@@ -261,7 +261,7 @@ export default function EditSummary({ book, summary, locale, translation, wordsP
                                     error={errors.status}
                                 />
 
-                                <Button type="submit" disabled={processing} className="h-11 w-full rounded-xl font-semibold shadow-none" data-test="save-summary-button">
+                                <Button type="submit" disabled={processing} className="h-11 w-full rounded-full font-semibold shadow-none" data-test="save-summary-button">
                                     {processing ? <Spinner /> : <Save />}
                                     Simpan ringkasan
                                 </Button>

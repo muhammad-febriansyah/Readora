@@ -108,7 +108,7 @@ export function SummaryMatrix({ book, summaries, locales, durationOptions }: Sum
                 <>
                     <div className="mb-5 flex flex-wrap items-start gap-2">
                         {availableDurations.map((minutes) => (
-                            <Button key={minutes} type="button" variant="outline" className="h-11 rounded-xl bg-card shadow-none" onClick={() => addDuration(minutes)}>
+                            <Button key={minutes} type="button" variant="outline" className="h-11 rounded-full bg-card shadow-none" onClick={() => addDuration(minutes)}>
                                 <Plus />
                                 {minutes} menit
                             </Button>
@@ -119,7 +119,7 @@ export function SummaryMatrix({ book, summaries, locales, durationOptions }: Sum
                                 <>
                                     <div className="flex gap-2">
                                         <Input name="duration_minutes" type="number" min={1} max={120} required placeholder="Menit lain" aria-label="Durasi lain dalam menit" className="w-32" />
-                                        <Button type="submit" variant="secondary" disabled={processing} className="h-11 rounded-xl shadow-none">
+                                        <Button type="submit" variant="secondary" disabled={processing} className="h-11 rounded-full shadow-none">
                                             <Plus />
                                             Tambah
                                         </Button>

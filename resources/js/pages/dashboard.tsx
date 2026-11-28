@@ -155,7 +155,7 @@ function AdminDashboard({ overview }: { overview: DashboardOverview }) {
                         <AlertTitle className="text-accent-foreground">Voice AI belum siap</AlertTitle>
                         <AlertDescription>Isi API key OpenAI dan aktifkan voice untuk membuat audio ringkasan.</AlertDescription>
                     </div>
-                    <Button asChild size="sm" className="rounded-lg shadow-none">
+                    <Button asChild size="sm" className="rounded-full shadow-none">
                         <Link href={editSiteSettings('ai')}>
                             <Sparkles />
                             Atur AI
@@ -243,7 +243,7 @@ export default function Dashboard({ overview }: { overview?: DashboardOverview |
                     description={isAdmin ? 'Kondisi konten Readora saat ini.' : 'Selamat datang di Readora.'}
                     actions={
                         isAdmin ? (
-                            <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                            <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                                 <Link href={create()}>
                                     <Plus />
                                     Tambah buku

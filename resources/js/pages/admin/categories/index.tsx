@@ -96,7 +96,7 @@ export default function CategoriesIndex({ categories, filters, pageSizes }: Admi
                     description={`${categories.total.toLocaleString('id-ID')} kategori di sistem`}
                     breadcrumbs={[{ title: 'Kategori', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create()}>
                                 <Plus />
                                 Tambah kategori

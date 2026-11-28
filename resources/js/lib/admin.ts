@@ -1,5 +1,5 @@
 export const ADMIN_FIELD_STYLES =
-    '**:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-0 **:data-[slot=input]:bg-background **:data-[slot=input]:shadow-none **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-0 **:data-[slot=select-trigger]:bg-background **:data-[slot=select-trigger]:shadow-none **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-0 **:data-[slot=textarea]:bg-background **:data-[slot=textarea]:shadow-none';
+    '**:data-[slot=input]:h-11 **:data-[slot=input]:rounded-full **:data-[slot=input]:border-0 **:data-[slot=input]:bg-background **:data-[slot=input]:shadow-none **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-full **:data-[slot=select-trigger]:border-0 **:data-[slot=select-trigger]:bg-background **:data-[slot=select-trigger]:shadow-none **:data-[slot=textarea]:rounded-2xl **:data-[slot=textarea]:border-0 **:data-[slot=textarea]:bg-background **:data-[slot=textarea]:shadow-none';
 
 export const BOOK_STATUS_LABELS: Record<string, string> = {
     draft: 'Draft',

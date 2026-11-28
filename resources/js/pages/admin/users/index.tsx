@@ -137,7 +137,7 @@ export default function UsersIndex({ users, filters, pageSizes }: AdminUsersPage
                     description={`${users.total.toLocaleString('id-ID')} akun di sistem`}
                     breadcrumbs={[{ title: 'Pengguna', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create()}>
                                 <Plus />
                                 Tambah pengguna

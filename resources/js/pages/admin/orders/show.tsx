@@ -67,7 +67,7 @@ export default function ShowOrder({ order }: { order: AdminOrderDetail }) {
                     ]}
                     actions={
                         order.refunds.some((refund) => refund.status === 'pending') ? (
-                            <Button asChild variant="outline" className="h-11 rounded-xl bg-card shadow-none">
+                            <Button asChild variant="outline" className="h-11 rounded-full bg-card shadow-none">
                                 <Link href={refundsIndex({ query: { status: 'pending' } })}>
                                     <RotateCcw />
                                     Proses refund
