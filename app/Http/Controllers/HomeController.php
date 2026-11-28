@@ -29,8 +29,8 @@ class HomeController extends Controller
 
         return Inertia::render('welcome', [
             'books' => $books->paginateCatalog($search, $category),
-            'categories' => $books->mainCategoryCounts(),
-            'totalBooks' => $books->count(),
+            'categories' => fn (): array => $books->mainCategoryCounts(),
+            'totalBooks' => fn (): int => $books->count(),
             'filters' => [
                 'search' => $search,
                 'category' => $category,

@@ -3,19 +3,25 @@ import type { Paginated } from './book';
 
 export type AnalyticsPeriodOption = { value: string; label: string };
 
+export type AnalyticsRevenue = {
+    series: { date: string; revenue: number; orders: number }[];
+    total: number;
+    orders: number;
+    average_order: number;
+    previous_total: number;
+    change_percent: number | null;
+};
+
+export type AnalyticsFunnel = { registered: number; ordered: number; paid: number };
+
 export type AdminAnalyticsOverviewProps = {
     period: string;
     granularity: 'day' | 'month';
     periods: AnalyticsPeriodOption[];
-    revenue: {
-        series: { date: string; revenue: number; orders: number }[];
-        total: number;
-        orders: number;
-        average_order: number;
-        previous_total: number;
-        change_percent: number | null;
-    };
-    funnel: { registered: number; ordered: number; paid: number };
+    /** Deferred: loaded right after the page renders. */
+    revenue?: AnalyticsRevenue;
+    /** Deferred: loaded right after the page renders. */
+    funnel?: AnalyticsFunnel;
 };
 
 export type AdminBookStatRow = {
@@ -38,15 +44,18 @@ export type AdminBookStatsProps = {
     pageSizes: number[];
 };
 
+export type AnalyticsSearches = {
+    total: number;
+    zero_results: number;
+    top: { term: string; searches: number; results: number }[];
+    missing: { term: string; searches: number; last_searched_at: string | null }[];
+};
+
 export type AdminSearchAnalyticsProps = {
     period: string;
     periods: AnalyticsPeriodOption[];
-    searches: {
-        total: number;
-        zero_results: number;
-        top: { term: string; searches: number; results: number }[];
-        missing: { term: string; searches: number; last_searched_at: string | null }[];
-    };
+    /** Deferred: loaded right after the page renders. */
+    searches?: AnalyticsSearches;
 };
 
 export type AdminActivityRow = {

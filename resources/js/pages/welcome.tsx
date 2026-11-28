@@ -8,6 +8,9 @@ import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
 import type { Book, BookCategory, Paginated } from '@/types';
 
+/** Props that change with the search, category, and page. The category list and total stay as loaded. */
+const CATALOG_PROPS = ['books', 'filters'];
+
 type CatalogFilters = {
     search: string | null;
     category: string | null;
@@ -72,7 +75,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
             router.get(
                 catalogUrl({ search: value.trim() || null, category: filters.category }),
                 {},
-                { preserveState: true, preserveScroll: true, replace: true },
+                { only: CATALOG_PROPS, preserveState: true, preserveScroll: true, replace: true },
             );
         }, 300);
     }
@@ -224,6 +227,7 @@ function CategoryChip({ label, count, href, active }: { label: string; count?: n
     return (
         <Link
             href={href}
+            only={CATALOG_PROPS}
             preserveScroll
             className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors',
@@ -250,7 +254,7 @@ function PageLink({ href, label, children }: { href: string | null; label: strin
     }
 
     return (
-        <Link href={href} aria-label={label} className={cn(className, 'transition-colors hover:bg-accent hover:text-accent-foreground')}>
+        <Link href={href} only={CATALOG_PROPS} aria-label={label} className={cn(className, 'transition-colors hover:bg-accent hover:text-accent-foreground')}>
             {children}
         </Link>
     );

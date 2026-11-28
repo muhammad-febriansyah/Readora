@@ -74,7 +74,7 @@ const columns: ColumnDef<AdminRefundRow>[] = [
 ];
 
 export default function RefundsIndex({ refunds, filters, pageSizes }: AdminRefundsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['refunds', 'filters'] });
 
     return (
         <>

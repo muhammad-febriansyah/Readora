@@ -338,3 +338,44 @@ Gate: 636 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. Masalah 
 - **`api/v1/faqs`, `testimonials`, `banners`:** tabel kecil dan dampaknya rendah. Banner punya jendela waktu tayang, jadi cache bisa menunda banner terjadwal. Tidak di-cache.
 - **`notificationCount`:** tetap dihitung di setiap full visit admin (1 `COUNT` ber-index). Dampaknya berkurang di Fase 3 lewat `only` pada visit list.
 - **Kategori di `SummaryLibraryController`:** file ini sedang diubah oleh pekerjaan lain di working tree (hapus massal ringkasan), jadi tidak disentuh supaya tidak tercampur.
+
+## Fase 3 — Fitur Inertia
+
+Perubahan:
+
+- **Partial reload di list:**
+  - `useListTable` punya opsi `only`.
+  - 18 halaman list admin (activity, affiliates, analytics/books, announcements, authors, banners, categories, comments, content, coupons, faqs, orders, plans, refunds, summary-reports, testimonials, users, withdrawals) sekarang hanya memuat ulang `[rows, 'filters']` saat search, sort, filter, dan ganti halaman.
+  - Opsi statis (dropdown admin dan tindakan di activity log) serta shared props seperti `notificationCount` dan branding tidak lagi dihitung atau dikirim ulang di setiap ketikan.
+  - `AdminActivityController` membungkus opsi `admins` dan `actions` dalam closure.
+- **Katalog publik (`welcome`):** search, chip kategori, dan link halaman memakai `only: ['books', 'filters']`. `categories` dan `totalBooks` menjadi closure di `HomeController`.
+- **Analytics:**
+  - `revenue`, `funnel` (overview), dan `searches` menjadi `Inertia::defer`. Halaman, header, dan tab periode tampil langsung, sedangkan laporan muncul setelahnya dengan `AnalyticsSkeleton` (Skeleton shadcn).
+  - Prefetch saat hover di sidebar sekarang hanya memuat kerangka halaman, bukan laporannya.
+- **`app.blade.php`:** `name` dan `site` dibaca dengan fallback (`?? config('app.name')`). Helper test `loadDeferredProps` merender HTML dengan props yang sudah difilter, dan sebelumnya ini error 500. Browser sungguhan tidak terdampak.
+- **Test:**
+  - Test analytics sekarang memastikan laporan tidak ada di render awal, lalu memeriksa isinya lewat `loadDeferredProps`.
+  - Test baru: search di activity log hanya memuat `activities` dan `filters`, tanpa query daftar admin. Test ini gagal di kode lama.
+
+### Hasil (cache hangat, fixture yang sama)
+
+| Visit | Query | Waktu query | Payload |
+|---|---|---|---|
+| `admin/analytics` render awal | 8 → **3** | 1,4 → 0,4 ms | 2,5 KB → **1,0 KB** |
+| `admin/analytics` laporan (deferred, setelah render) | – → 4 | 0,7 ms | 1,7 KB |
+| `admin/analytics/search` render awal | 7 → 3 | 1,1 → 0,4 ms | 1,8 KB → 0,9 KB |
+| Search `admin/activity` (penuh → only) | 7 → **5** | 0,9 → 0,6 ms | 8,1 KB → **3,4 KB** |
+| Search `admin/users` (penuh → only) | 5 → 4 | 0,8 → 0,7 ms | 6,7 KB → 6,2 KB |
+| Search katalog publik (penuh → only) | 8 → 6 | 4,9 → 4,3 ms | 14,1 KB → 13,2 KB |
+
+Gate: 637 test lolos, `tsc` bersih, `npm run build` lolos, Pint bersih. Masalah format `vp check` di file yang disentuh sama dengan di HEAD (21 file lama), tidak ada yang baru.
+
+### Belum dikerjakan di Fase 3
+
+- **`admin/summaries` dan `admin/books`:** halaman list terberat untuk `only` (B4, termasuk `counts()` di `SummaryLibraryController`). Ketiga file itu sedang diubah oleh pekerjaan lain di working tree (hapus massal ringkasan dan `cover-card`), jadi tidak disentuh. Polanya sama: tambahkan `{ only: ['summaries', 'booksWithoutSummaries', 'counts', 'filters'] }` (sesuaikan nama props), lalu bungkus `counts`/`categories` dalam closure.
+- **Prefetch pagination di `DataTable`:** `data-table.tsx` juga sedang diubah oleh pekerjaan lain.
+- **Optimistic update (hanya usulan, belum diterapkan):**
+  - sembunyikan/tampilkan komentar (`admin.comments.toggle`)
+  - dismiss laporan ringkasan (`admin.summary-reports.dismiss`)
+
+  Keduanya aksi cepat dengan hasil yang bisa ditebak.

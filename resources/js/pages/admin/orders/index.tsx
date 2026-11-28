@@ -85,7 +85,7 @@ const columns: ColumnDef<AdminOrderRow>[] = [
 ];
 
 export default function OrdersIndex({ orders, filters, pageSizes }: AdminOrdersPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['orders', 'filters'] });
 
     return (
         <>

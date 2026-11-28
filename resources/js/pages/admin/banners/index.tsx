@@ -72,7 +72,7 @@ const columns: ColumnDef<AdminBanner>[] = [
 ];
 
 export default function BannersIndex({ banners, filters, pageSizes }: AdminBannersPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['banners', 'filters'] });
 
     return (
         <>

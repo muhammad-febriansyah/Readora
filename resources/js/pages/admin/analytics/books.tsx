@@ -56,7 +56,7 @@ const columns: ColumnDef<AdminBookStatRow>[] = [
 ];
 
 export default function BookStats({ books, filters, pageSizes }: AdminBookStatsProps) {
-    const table = useListTable(bookStats.url(), filters);
+    const table = useListTable(bookStats.url(), filters, { only: ['books', 'filters'] });
 
     return (
         <>

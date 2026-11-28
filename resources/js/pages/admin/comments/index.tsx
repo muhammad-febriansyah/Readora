@@ -139,7 +139,7 @@ function ReportReasons({ comment }: { comment: AdminCommentRow }) {
 }
 
 export default function CommentsIndex({ comments, filters, pageSizes }: AdminCommentsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['comments', 'filters'] });
 
     return (
         <>

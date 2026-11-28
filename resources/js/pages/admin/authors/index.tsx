@@ -98,7 +98,7 @@ const columns: ColumnDef<AdminAuthorRow>[] = [
 ];
 
 export default function AuthorsIndex({ authors, filters, pageSizes }: AdminAuthorsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['authors', 'filters'] });
 
     return (
         <>

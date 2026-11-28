@@ -91,7 +91,7 @@ export default function ActivityIndex({
     actions,
     admins,
 }: AdminActivityPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['activities', 'filters'] });
 
     return (
         <>

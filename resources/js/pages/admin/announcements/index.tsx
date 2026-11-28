@@ -111,7 +111,7 @@ function AnnouncementDialog({ locales }: { locales: AdminLocaleOption[] }) {
 }
 
 export default function AnnouncementsIndex({ announcements, filters, pageSizes, locales }: AdminAnnouncementsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['announcements', 'filters'] });
 
     return (
         <>

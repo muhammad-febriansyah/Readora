@@ -101,7 +101,7 @@ const columns: ColumnDef<AdminAffiliateRow>[] = [
 ];
 
 export default function AffiliatesIndex({ affiliates, filters, pageSizes }: AdminAffiliatesPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['affiliates', 'filters'] });
 
     return (
         <>

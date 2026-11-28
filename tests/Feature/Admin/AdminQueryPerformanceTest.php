@@ -165,3 +165,12 @@ test('the summary editor sends the saved chapters in chapter order', function ()
                 ['title' => 'Bab dua', 'content' => '<p>Dua</p>'],
             ]));
 });
+
+test('searching the activity log reloads only the rows and filters, not the admin and action options', function () {
+    $this->actingAs(User::factory()->admin()->create(['name' => 'Admin Satu']));
+
+    ['props' => $props, 'queries' => $queries] = partialReload(route('admin.activity.index', ['search' => 'buku']), 'admin/activity/index', 'activities,filters');
+
+    expect($props)->toHaveKeys(['activities', 'filters'])->not->toHaveKeys(['admins', 'actions', 'notificationCount']);
+    expect(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'from "users" where "role"')))->toBeEmpty();
+});

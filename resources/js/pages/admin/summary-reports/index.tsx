@@ -105,7 +105,7 @@ const columns: ColumnDef<AdminSummaryReportRow>[] = [
 ];
 
 export default function SummaryReportsIndex({ reports, filters, pageSizes, categories }: AdminSummaryReportsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['reports', 'filters'] });
 
     return (
         <>

@@ -28,8 +28,8 @@ class AnalyticsController extends Controller
             'period' => $period['key'],
             'granularity' => $period['granularity'],
             'periods' => $this->analytics->periodOptions(),
-            'revenue' => $this->analytics->revenue($period),
-            'funnel' => $this->analytics->funnel($period),
+            'revenue' => Inertia::defer(fn (): array => $this->analytics->revenue($period)),
+            'funnel' => Inertia::defer(fn (): array => $this->analytics->funnel($period)),
         ]);
     }
 
@@ -72,7 +72,7 @@ class AnalyticsController extends Controller
         return Inertia::render('admin/analytics/search', [
             'period' => $period['key'],
             'periods' => $this->analytics->periodOptions(),
-            'searches' => $this->analytics->searches($period),
+            'searches' => Inertia::defer(fn (): array => $this->analytics->searches($period)),
         ]);
     }
 

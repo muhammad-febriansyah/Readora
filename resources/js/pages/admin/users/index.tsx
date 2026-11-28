@@ -125,7 +125,7 @@ const columns: ColumnDef<AdminUserRow>[] = [
 ];
 
 export default function UsersIndex({ users, filters, pageSizes }: AdminUsersPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['users', 'filters'] });
 
     return (
         <>

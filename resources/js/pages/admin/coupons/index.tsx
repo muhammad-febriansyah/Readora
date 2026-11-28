@@ -82,7 +82,7 @@ const columns: ColumnDef<AdminCoupon>[] = [
 ];
 
 export default function CouponsIndex({ coupons, filters, pageSizes }: AdminCouponsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['coupons', 'filters'] });
 
     return (
         <>

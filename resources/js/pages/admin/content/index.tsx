@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import type { AdminContentPageRow, AdminContentPagesProps } from '@/types';
 
 export default function ContentIndex({ type, pages, filters, pageSizes }: AdminContentPagesProps) {
-    const table = useListTable(index.url(type.value), filters);
+    const table = useListTable(index.url(type.value), filters, { only: ['pages', 'filters'] });
 
     const columns: ColumnDef<AdminContentPageRow>[] = [
         {

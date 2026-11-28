@@ -68,7 +68,7 @@ const columns: ColumnDef<AdminFaq>[] = [
 ];
 
 export default function FaqsIndex({ faqs, filters, pageSizes, categories }: AdminFaqsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['faqs', 'filters'] });
 
     return (
         <>

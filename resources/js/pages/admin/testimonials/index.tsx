@@ -82,7 +82,7 @@ const columns: ColumnDef<AdminTestimonial>[] = [
 ];
 
 export default function TestimonialsIndex({ testimonials, filters, pageSizes }: AdminTestimonialsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['testimonials', 'filters'] });
 
     return (
         <>

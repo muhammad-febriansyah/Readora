@@ -55,8 +55,8 @@ class AdminActivityController extends Controller
             'activities' => $activities,
             'filters' => $filters,
             'pageSizes' => $this->pageSizes(),
-            'actions' => $labels->options(),
-            'admins' => User::query()->where('role', UserRole::Admin)->orderBy('name')->get(['id', 'name'])->map(fn (User $admin): array => ['value' => (string) $admin->id, 'label' => $admin->name])->all(),
+            'actions' => fn (): array => $labels->options(),
+            'admins' => fn (): array => User::query()->where('role', UserRole::Admin)->orderBy('name')->get(['id', 'name'])->map(fn (User $admin): array => ['value' => (string) $admin->id, 'label' => $admin->name])->all(),
         ]);
     }
 }

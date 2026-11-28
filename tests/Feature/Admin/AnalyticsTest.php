@@ -49,14 +49,16 @@ test('revenue is grouped per day with totals and the change from the previous pe
             ->component('admin/analytics/overview')
             ->where('period', '7d')
             ->where('granularity', 'day')
-            ->has('revenue.series', 7)
-            ->where('revenue.series.0', ['date' => '2026-11-22', 'revenue' => 70000, 'orders' => 1])
-            ->where('revenue.series.6', ['date' => '2026-11-28', 'revenue' => 150000, 'orders' => 2])
-            ->where('revenue.total', 220000)
-            ->where('revenue.orders', 3)
-            ->where('revenue.average_order', 73333)
-            ->where('revenue.previous_total', 1109000)
-            ->where('revenue.change_percent', -80.2));
+            ->missing('revenue')
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->has('revenue.series', 7)
+                ->where('revenue.series.0', ['date' => '2026-11-22', 'revenue' => 70000, 'orders' => 1])
+                ->where('revenue.series.6', ['date' => '2026-11-28', 'revenue' => 150000, 'orders' => 2])
+                ->where('revenue.total', 220000)
+                ->where('revenue.orders', 3)
+                ->where('revenue.average_order', 73333)
+                ->where('revenue.previous_total', 1109000)
+                ->where('revenue.change_percent', -80.2)));
 });
 
 test('a twelve month period is grouped per month', function () {
@@ -69,10 +71,11 @@ test('a twelve month period is grouped per month', function () {
         ->get(route('admin.analytics.overview', ['period' => '12m']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('granularity', 'month')
-            ->has('revenue.series', 12)
-            ->where('revenue.series.0', ['date' => '2025-12', 'revenue' => 25000, 'orders' => 1])
-            ->where('revenue.series.11', ['date' => '2026-11', 'revenue' => 140000, 'orders' => 2])
-            ->where('revenue.total', 165000));
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->has('revenue.series', 12)
+                ->where('revenue.series.0', ['date' => '2025-12', 'revenue' => 25000, 'orders' => 1])
+                ->where('revenue.series.11', ['date' => '2026-11', 'revenue' => 140000, 'orders' => 2])
+                ->where('revenue.total', 165000)));
 });
 
 test('the funnel follows readers who signed up in the period', function () {
@@ -89,7 +92,9 @@ test('the funnel follows readers who signed up in the period', function () {
 
     $this->actingAs(User::factory()->admin()->create(['created_at' => now()->subYear()]))
         ->get(route('admin.analytics.overview', ['period' => '7d']))
-        ->assertInertia(fn (Assert $page) => $page->where('funnel', ['registered' => 3, 'ordered' => 2, 'paid' => 1]));
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('funnel')
+            ->loadDeferredProps(fn (Assert $reload) => $reload->where('funnel', ['registered' => 3, 'ordered' => 2, 'paid' => 1])));
 });
 
 test('an unknown period is rejected', function () {
@@ -162,11 +167,13 @@ test('search analytics show popular terms and terms without results in the perio
         ->get(route('admin.analytics.search'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/analytics/search')
-            ->where('searches.total', 5)
-            ->where('searches.zero_results', 2)
-            ->where('searches.top.0', ['term' => 'atomic habits', 'searches' => 2, 'results' => 3])
-            ->where('searches.top.1.term', 'psikologi uang')
-            ->has('searches.missing', 1)
-            ->where('searches.missing.0.term', 'psikologi uang')
-            ->where('searches.missing.0.searches', 2));
+            ->missing('searches')
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->where('searches.total', 5)
+                ->where('searches.zero_results', 2)
+                ->where('searches.top.0', ['term' => 'atomic habits', 'searches' => 2, 'results' => 3])
+                ->where('searches.top.1.term', 'psikologi uang')
+                ->has('searches.missing', 1)
+                ->where('searches.missing.0.term', 'psikologi uang')
+                ->where('searches.missing.0.searches', 2)));
 });

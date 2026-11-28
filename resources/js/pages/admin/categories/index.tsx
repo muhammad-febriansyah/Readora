@@ -84,7 +84,7 @@ const columns: ColumnDef<AdminCategoryRow>[] = [
 ];
 
 export default function CategoriesIndex({ categories, filters, pageSizes }: AdminCategoriesPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['categories', 'filters'] });
 
     return (
         <>

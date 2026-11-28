@@ -12,9 +12,9 @@
             }
         </style>
 
-        <meta name="application-name" content="{{ $page['props']['name'] }}">
+        <meta name="application-name" content="{{ $page['props']['name'] ?? config('app.name') }}">
 
-        @if ($page['props']['site']['favicon_url'])
+        @if ($page['props']['site']['favicon_url'] ?? null)
             <link rel="icon" href="{{ $page['props']['site']['favicon_url'] }}">
             <link rel="apple-touch-icon" href="{{ $page['props']['site']['favicon_url'] }}">
         @else
@@ -28,7 +28,7 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ $page['props']['name'] }}</title>
+            <title>{{ $page['props']['name'] ?? config('app.name') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

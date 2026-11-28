@@ -80,7 +80,7 @@ const columns: ColumnDef<AdminPlanRow>[] = [
 ];
 
 export default function PlansIndex({ plans, filters, pageSizes }: AdminPlansPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['plans', 'filters'] });
 
     return (
         <>
