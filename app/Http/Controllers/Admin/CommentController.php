@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
 use App\Models\BookComment;
+use App\Models\CommentReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,11 @@ class CommentController extends Controller
     use ValidatesListFilters;
 
     /**
+     * Number of most recent reports shown per comment in the list.
+     */
+    private const REPORT_PREVIEW_LIMIT = 3;
+
+    /**
      * List comments for moderation.
      */
     public function index(Request $request): Response
@@ -25,7 +31,11 @@ class CommentController extends Controller
         ]);
 
         $comments = BookComment::query()
-            ->with(['user:id,name,email', 'book:id,title'])
+            ->with([
+                'user:id,name,email',
+                'book:id,title',
+                'reports' => fn ($query) => $query->with('user:id,name')->latest()->latest('id')->limit(self::REPORT_PREVIEW_LIMIT),
+            ])
             ->withCount('reports')
             ->when($filters['search'], fn ($query, string $search) => $query->whereLike('body', $this->likePattern($search)))
             ->when($filters['state'] === 'reported', fn ($query) => $query->where('is_hidden', false)->has('reports'))
@@ -45,6 +55,12 @@ class CommentController extends Controller
                 'author' => ['id' => $comment->user->id, 'name' => $comment->user->name, 'email' => $comment->user->email],
                 'is_hidden' => $comment->is_hidden,
                 'reports_count' => (int) $comment->getAttribute('reports_count'),
+                'reports' => $comment->reports->map(fn (CommentReport $report): array => [
+                    'id' => $report->id,
+                    'reason' => $report->reason,
+                    'reporter' => $report->user?->name,
+                    'created_at' => $report->created_at?->toIso8601String(),
+                ])->all(),
                 'created_at' => $comment->created_at?->toIso8601String(),
             ]);
 
@@ -63,6 +79,18 @@ class CommentController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $comment->is_hidden ? 'Komentar disembunyikan.' : 'Komentar ditampilkan.']);
+
+        return back();
+    }
+
+    /**
+     * Dismiss every report on a comment and keep it visible.
+     */
+    public function dismissReports(BookComment $comment): RedirectResponse
+    {
+        $dismissed = $comment->reports()->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $dismissed > 0 ? 'Laporan diabaikan.' : 'Tidak ada laporan untuk diabaikan.']);
 
         return back();
     }

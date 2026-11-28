@@ -160,3 +160,46 @@ test('admins can moderate reported comments', function () {
     $this->post(route('admin.comments.toggle', $comment))->assertRedirect();
     expect($comment->refresh()->is_hidden)->toBeFalse()->and(CommentReport::query()->count())->toBe(0);
 });
+
+test('admins see the latest report reasons for each comment', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar buruk']);
+
+    foreach (['spam', 'kasar', 'menipu', 'promosi'] as $minutesAgo => $reason) {
+        $report = CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create(['name' => "Pelapor {$reason}"])->id, 'reason' => $reason]);
+        $report->forceFill(['created_at' => now()->subMinutes(10 - $minutesAgo)])->save();
+    }
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.comments.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('comments.data.0.reports_count', 4)
+            ->has('comments.data.0.reports', 3)
+            ->where('comments.data.0.reports.0.reason', 'promosi')
+            ->where('comments.data.0.reports.0.reporter', 'Pelapor promosi')
+            ->where('comments.data.0.reports.2.reason', 'kasar'));
+});
+
+test('admins can dismiss reports and keep the comment visible', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar wajar']);
+    CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'salah paham']);
+    $otherComment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Lain']);
+    CommentReport::query()->create(['book_comment_id' => $otherComment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'spam']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->delete(route('admin.comments.reports.destroy', $comment))
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.message', 'Laporan diabaikan.');
+
+    expect($comment->refresh()->is_hidden)->toBeFalse()
+        ->and($comment->reports()->count())->toBe(0)
+        ->and($otherComment->reports()->count())->toBe(1);
+});
+
+test('non admins cannot dismiss comment reports', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar']);
+    CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'spam']);
+
+    $this->actingAs(User::factory()->create())->delete(route('admin.comments.reports.destroy', $comment))->assertForbidden();
+
+    expect($comment->reports()->count())->toBe(1);
+});

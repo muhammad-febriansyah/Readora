@@ -1,8 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, EyeOff, MessageSquare, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Flag, MessageSquare, ShieldCheck, Trash2 } from 'lucide-react';
 import { edit as editBook } from '@/actions/App/Http/Controllers/Admin/BookController';
-import { destroy, index, toggle } from '@/actions/App/Http/Controllers/Admin/CommentController';
+import { destroy, dismissReports, index, toggle } from '@/actions/App/Http/Controllers/Admin/CommentController';
 import { show as showUser } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ListSearch } from '@/components/admin/list-search';
 import { RowActions } from '@/components/admin/row-actions';
@@ -29,6 +29,7 @@ const columns: ColumnDef<AdminCommentRow>[] = [
                 <Link href={editBook(original.book.id)} className="line-clamp-1 text-xs text-muted-foreground hover:text-primary">
                     {original.book.title}
                 </Link>
+                {original.reports.length > 0 && <ReportReasons comment={original} />}
             </span>
         ),
     },
@@ -79,6 +80,20 @@ const columns: ColumnDef<AdminCommentRow>[] = [
             <RowActions
                 label={`Aksi komentar ${original.author.name}`}
                 actions={[
+                    ...(original.reports_count > 0 && !original.is_hidden
+                        ? [
+                              {
+                                  label: 'Abaikan laporan',
+                                  icon: ShieldCheck,
+                                  confirm: {
+                                      title: 'Abaikan semua laporan?',
+                                      description: `${original.reports_count} laporan untuk komentar ini akan dihapus dan komentar tetap tampil.`,
+                                      confirmLabel: 'Abaikan',
+                                      onConfirm: () => router.delete(dismissReports.url(original.id), { preserveScroll: true }),
+                                  },
+                              },
+                          ]
+                        : []),
                     {
                         label: original.is_hidden ? 'Tampilkan' : 'Sembunyikan',
                         icon: original.is_hidden ? Eye : EyeOff,
@@ -100,6 +115,27 @@ const columns: ColumnDef<AdminCommentRow>[] = [
         ),
     },
 ];
+
+function ReportReasons({ comment }: { comment: AdminCommentRow }) {
+    const remaining = comment.reports_count - comment.reports.length;
+
+    return (
+        <ul aria-label="Alasan laporan" className="mt-1 flex flex-col gap-1 rounded-xl bg-destructive/5 px-2.5 py-2 text-xs">
+            {comment.reports.map((report) => (
+                <li key={report.id} className="flex gap-1.5">
+                    <Flag className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden />
+                    <span className="min-w-0">
+                        <span className="line-clamp-2">{report.reason}</span>
+                        <span className="text-muted-foreground">
+                            {report.reporter ?? 'Pengguna terhapus'} · {formatDateTime(report.created_at)}
+                        </span>
+                    </span>
+                </li>
+            ))}
+            {remaining > 0 && <li className="pl-4.5 text-muted-foreground">+{remaining} laporan lainnya</li>}
+        </ul>
+    );
+}
 
 export default function CommentsIndex({ comments, filters, pageSizes }: AdminCommentsPageProps) {
     const table = useListTable(index.url(), filters);

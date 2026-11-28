@@ -74,6 +74,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
     Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::delete('comments/{comment}/reports', [CommentController::class, 'dismissReports'])->name('comments.reports.destroy');
 
     Route::post('content/images', ContentImageController::class)->middleware('throttle:30,1')->name('content.images.store');
 

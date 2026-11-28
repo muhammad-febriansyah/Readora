@@ -53,6 +53,14 @@ export type AdminCommentRow = {
     author: { id: number; name: string; email: string };
     is_hidden: boolean;
     reports_count: number;
+    reports: AdminCommentReport[];
+    created_at: string | null;
+};
+
+export type AdminCommentReport = {
+    id: number;
+    reason: string;
+    reporter: string | null;
     created_at: string | null;
 };
 
