@@ -415,3 +415,32 @@ Perubahan:
 Gate: 639 test lolos, `tsc` bersih, `npm run build` lolos.
 - Smoke test di browser: form blog baru memuat editor lazy beserta hidden input untuk tiap bahasa.
 - Dialog membership tidak diuji di browser, karena data lokal belum punya paket aktif.
+
+## Fase 5 — Checklist deploy
+
+Lihat [`perf-deploy-checklist.md`](perf-deploy-checklist.md): build/deploy command Laravel Cloud, pindah cache dan session ke Laravel Valkey, queue worker, scheduler, file storage, serta kompresi dan aset. Catatan Octane tidak dibuat, atas permintaan.
+
+Checklist itu juga mencatat tiga hal yang ditemukan saat menulisnya. Ketiganya perlu dibereskan sebelum production berjalan dengan lebih dari satu replika:
+
+- **Audio ringkasan disimpan di disk `local`:** hilang setiap deploy di Cloud dan tidak terlihat dari replika lain.
+- **`retry_after` Redis default 90 detik:** jauh di bawah timeout job audio (1.800 s). Kalau queue pindah ke Redis, job audio akan berjalan dua kali.
+- **Tugas scheduler belum memakai `onOneServer()`.**
+
+## Sisa temuan
+
+| Temuan | Status | Alasan / langkah berikutnya |
+|---|---|---|
+| A1: cache, session, dan rate limiter di database | Belum | Perubahan infrastruktur. Lihat checklist poin 2. |
+| B4 sebagian: `only` di `admin/summaries` dan `admin/books`, termasuk `counts()` di `SummaryLibraryController` | Belum | File-file itu sedang diubah oleh pekerjaan lain di working tree. Pola dan nama props ada di bagian Fase 3. |
+| E2: kerja per ketikan di editor ringkasan (`summaries/edit.tsx`) | Belum | File sedang diubah oleh pekerjaan lain. Usulan: komponen `ChapterEditor` yang di-memo, jumlah kata per bab disimpan, dan debounce `onChange`. |
+| Prefetch pagination di `DataTable` | Belum | `data-table.tsx` sedang diubah oleh pekerjaan lain. |
+| C1: EXISTS bersarang + COUNT di katalog API | Butuh keputusan | Denormalisasi locale atau `simplePaginate`, keduanya mengubah skema atau kontrak API. |
+| C4: `content` + `content_text` di `summaries.show` | Butuh keputusan | Mengubah kontrak API Flutter. Alternatif aman: simpan plain text saat bab disimpan. |
+| C9: search `LIKE '%…%'` | Butuh keputusan | FULLTEXT mengubah hasil pencarian. |
+| C6: playlists dan reading plans tanpa batas | Butuh keputusan | Paginasi mengubah bentuk response API. |
+| B1 lanjutan: tabel ringkasan statistik buku | Opsional | Agregat sekali jalan sudah 48 ms untuk 18 ribu baris. Tabel terjadwal baru perlu kalau `reading_progress` mencapai jutaan baris. |
+| C5 sebagian: cache `faqs`, `testimonials`, `banners` | Tidak dikerjakan | Tabel kecil. Banner punya jadwal tayang yang bisa tertunda oleh cache. |
+| C7, C8: akses audio per Range request, membership dan streak di setiap ping progres | Belum | Dampak sedang. Kandidat berikutnya: memo `hasActiveMembership()` per request, dan early-return streak jika `last_activity_on` sudah hari ini. |
+| A5: Sanctum menulis `last_used_at` di setiap request | Belum | Butuh model token kustom. Dampaknya kecil setelah Valkey aktif. |
+| B9 sisa, C10, E3, E5, E6 | Tidak dikerjakan | Dampak kecil. Alasan per item ada di bagian fase masing-masing. |
+| Optimistic update (toggle komentar, dismiss laporan) | Usulan | Menunggu persetujuan, sesuai plan. |
