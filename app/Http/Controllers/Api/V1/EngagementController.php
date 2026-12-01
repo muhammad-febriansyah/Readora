@@ -102,7 +102,7 @@ class EngagementController extends Controller
             'last_seen_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Perangkat terdaftar.']);
+        return response()->json(['message' => __('Perangkat terdaftar.')]);
     }
 
     /**
@@ -114,7 +114,7 @@ class EngagementController extends Controller
 
         DeviceToken::query()->where('user_id', $request->user()->id)->where('token', $validated['token'])->delete();
 
-        return response()->json(['message' => 'Perangkat dihapus.']);
+        return response()->json(['message' => __('Perangkat dihapus.')]);
     }
 
     /**

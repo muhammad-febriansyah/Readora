@@ -167,3 +167,77 @@ test('non admins cannot upload rich text images', function () {
 
     expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
+
+test('the blog list can be filtered by status', function () {
+    foreach (['artikel-terbit' => true, 'artikel-draf' => false] as $slug => $isPublished) {
+        ContentPage::query()->create(['type' => ContentPageType::Blog, 'slug' => $slug, 'is_published' => $isPublished]);
+    }
+
+    $admin = User::factory()->admin()->create();
+
+    foreach (['published' => 'artikel-terbit', 'draft' => 'artikel-draf'] as $status => $slug) {
+        $this->actingAs($admin)
+            ->get(route('admin.content.index', ['blog', 'status' => $status]))
+            ->assertInertia(fn (Assert $page) => $page->has('pages.data', 1)->where('pages.data.0.slug', $slug)->where('filters.status', $status));
+    }
+});
+
+test('the detail of a draft returns every language with a sanitized body', function () {
+    $post = ContentPage::query()->create(['type' => ContentPageType::Blog, 'slug' => 'detail', 'cover_image_path' => 'content-covers/detail.webp', 'is_published' => false]);
+    $post->translations()->create(['locale' => ContentLocale::Indonesian, 'title' => 'Detail', 'excerpt' => 'Ringkas', 'body' => '<p>Tiga kata saja</p><script>alert(1)</script>']);
+    $post->translations()->create(['locale' => ContentLocale::English, 'title' => 'Details', 'body' => 'Plain text']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->getJson(route('admin.content.show', ['blog', $post]))
+        ->assertOk()
+        ->assertJsonPath('data.slug', 'detail')
+        ->assertJsonPath('data.cover_url', Storage::disk('public')->url('content-covers/detail.webp'))
+        ->assertJsonPath('data.is_published', false)
+        ->assertJsonCount(2, 'data.translations')
+        ->assertJsonPath('data.translations.0.excerpt', 'Ringkas')
+        ->assertJsonPath('data.translations.0.body', '<p>Tiga kata saja</p>')
+        ->assertJsonPath('data.translations.0.word_count', 3)
+        ->assertJsonPath('data.translations.1.locale', 'en')
+        ->assertJsonPath('data.translations.1.body', '<p>Plain text</p>');
+});
+
+test('the detail is hidden from non admins and from the wrong type', function () {
+    $privacy = ContentPage::query()->where('slug', 'privacy')->firstOrFail();
+
+    $this->actingAs(User::factory()->create())->getJson(route('admin.content.show', ['page', $privacy]))->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->getJson(route('admin.content.show', ['blog', $privacy]))->assertNotFound();
+});
+
+test('a blog cover can be uploaded, replaced, and removed', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->post(route('admin.content.store', 'blog'), contentPayload(['cover' => UploadedFile::fake()->image('pertama.png', 1280, 720)]))->assertSessionHasNoErrors();
+
+    $post = ContentPage::query()->where('slug', 'cara-membaca-cepat')->firstOrFail();
+    $firstCover = (string) $post->cover_image_path;
+    Storage::disk('public')->assertExists($firstCover);
+
+    $this->put(route('admin.content.update', ['blog', $post]), contentPayload(['cover' => UploadedFile::fake()->image('kedua.webp', 1280, 720)]))->assertSessionHasNoErrors();
+
+    $secondCover = (string) $post->refresh()->cover_image_path;
+    Storage::disk('public')->assertExists($secondCover)->assertMissing($firstCover);
+
+    $this->put(route('admin.content.update', ['blog', $post]), contentPayload(['remove_cover' => '1']))->assertSessionHasNoErrors();
+
+    expect($post->refresh()->cover_image_path)->toBeNull();
+    Storage::disk('public')->assertMissing($secondCover);
+});
+
+test('blog covers must be images of at most 2 MB', function (UploadedFile $cover) {
+    Storage::fake('public');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.content.store', 'blog'), contentPayload(['cover' => $cover]))
+        ->assertSessionHasErrors('cover');
+
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
+})->with([
+    'too large' => fn () => UploadedFile::fake()->image('besar.png')->size(2049),
+    'not an image' => fn () => UploadedFile::fake()->create('dokumen.pdf', 10, 'application/pdf'),
+]);

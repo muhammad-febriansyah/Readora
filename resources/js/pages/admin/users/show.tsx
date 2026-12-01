@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { activate, deactivate, destroy, edit, index, show } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { UserMemberships, UserOrders } from '@/components/admin/user-history';
+import { UserTokens } from '@/components/admin/user-tokens';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -30,7 +31,7 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
     );
 }
 
-export default function ShowUser({ managedUser: user, memberships, orders, plans, canChangeStatus, statusBlockedReason, canDelete, deleteBlockedReason }: AdminUserDetailProps) {
+export default function ShowUser({ managedUser: user, memberships, orders, aiTokens, plans, canChangeStatus, statusBlockedReason, canDelete, deleteBlockedReason }: AdminUserDetailProps) {
     const getInitials = useInitials();
 
     return (
@@ -142,6 +143,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                 </Card>
 
                 <UserMemberships userId={user.id} memberships={memberships} plans={plans} hasActiveMembership={user.has_active_membership} />
+                <UserTokens tokens={aiTokens} />
                 <UserOrders orders={orders} />
             </div>
         </>

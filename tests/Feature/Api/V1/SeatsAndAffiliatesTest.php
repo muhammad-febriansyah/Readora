@@ -333,3 +333,16 @@ test('an open order earns no commission after the partner deletes their account'
     expect($order->refresh()->status->value)->toBe('paid')
         ->and(ReferralConversion::query()->count())->toBe(0);
 });
+
+test('the minimum withdrawal is written in rupiah in the language of the app', function (string $language, string $message) {
+    $affiliate = activeAffiliate();
+
+    $this->actingAs($affiliate->user, 'sanctum')
+        ->withHeader('Accept-Language', $language)
+        ->postJson(route('api.v1.affiliate.withdraw'), withdrawalPayload(49999))
+        ->assertJsonValidationErrors(['amount' => $message]);
+})->with([
+    ['id', 'Penarikan minimal Rp 50.000.'],
+    ['en', 'The minimum withdrawal is Rp 50.000.'],
+    ['ms', 'Pengeluaran minimum ialah Rp 50.000.'],
+]);

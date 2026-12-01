@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\OrderStatus;
+use App\Models\AiTopUpPackage;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\User;
@@ -42,6 +43,18 @@ class OrderFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'status' => OrderStatus::Paid,
             'paid_at' => now(),
+        ]);
+    }
+
+    /**
+     * Indicate that the order buys AI tokens instead of a membership.
+     */
+    public function topUp(int $tokens = 100): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'membership_plan_id' => null,
+            'ai_top_up_package_id' => AiTopUpPackage::factory()->state(['tokens' => $tokens]),
+            'ai_tokens' => $tokens,
         ]);
     }
 }

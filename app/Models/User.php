@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -33,6 +34,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property UserRole $role
  * @property Carbon|null $deactivated_at
  * @property bool $show_on_leaderboard
+ * @property Carbon|null $community_rules_accepted_at
+ * @property Carbon|null $photos_trusted_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -65,6 +68,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected static function booted(): void
     {
         static::deleting(function (User $user): void {
+            CommentPhoto::deleteFilesOf(CommentPhoto::query()->whereHas('comment', fn ($query) => $query->where('user_id', $user->id)));
             Affiliate::query()->where('user_id', $user->id)->update(['status' => AffiliateStatus::Suspended]);
         });
 
@@ -111,6 +115,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(Order::class);
     }
 
+    /**
+     * Categories the reader picked, used to recommend books.
+     *
+     * @return BelongsToMany<Category, $this>
+     */
+    public function interests(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'user_interests')->withTimestamps();
+    }
+
     public function hasActiveMembership(): bool
     {
         return $this->memberships()->currentlyActive()->exists();
@@ -140,6 +154,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'role' => UserRole::class,
             'deactivated_at' => 'datetime',
+            'community_rules_accepted_at' => 'datetime',
+            'photos_trusted_at' => 'datetime',
             'show_on_leaderboard' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',

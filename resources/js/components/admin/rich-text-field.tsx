@@ -20,6 +20,8 @@ export type RichTextFieldProps = {
     onChange?: (html: string) => void;
     /** Minimum height of the writing area, as a Tailwind class. */
     minHeightClass?: string;
+    /** Long-form mode: the toolbar follows page scroll and a word count shows below the text. */
+    isArticle?: boolean;
 };
 
 const RichTextEditor = lazy(() =>

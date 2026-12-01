@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -75,4 +76,21 @@ test('password cannot be reset with invalid token', function () {
     ]);
 
     $response->assertSessionHasErrors('email');
+});
+
+test('resetting a password on the web signs the user out of the app', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $user->createToken('Readora iOS');
+    $otherUser->createToken('Readora Android');
+
+    $this->post(route('password.update'), [
+        'token' => Password::createToken($user),
+        'email' => $user->email,
+        'password' => 'password-baru',
+        'password_confirmation' => 'password-baru',
+    ])->assertSessionHasNoErrors();
+
+    expect($user->tokens()->count())->toBe(0)
+        ->and($otherUser->tokens()->count())->toBe(1);
 });

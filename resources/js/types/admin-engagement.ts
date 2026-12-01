@@ -52,6 +52,7 @@ export type AdminCommentRow = {
     book: { id: number; title: string };
     author: { id: number; name: string; email: string };
     is_hidden: boolean;
+    photos: { id: number; url: string; is_pending: boolean }[];
     reports_count: number;
     reports: AdminCommentReport[];
     created_at: string | null;
@@ -66,7 +67,26 @@ export type AdminCommentReport = {
 
 export type AdminCommentsPageProps = {
     comments: Paginated<AdminCommentRow>;
-    filters: AdminListFilters & { state: 'reported' | 'visible' | 'hidden' | null };
+    filters: AdminListFilters & { state: 'reported' | 'photos' | 'visible' | 'hidden' | null };
+    pageSizes: number[];
+};
+
+export type AdminAiReportReason = 'wrong' | 'inappropriate' | 'unhelpful' | 'other';
+
+export type AdminAiReportRow = {
+    id: number;
+    reason: AdminAiReportReason;
+    note: string | null;
+    question: string | null;
+    answer: string;
+    book: { id: number; title: string } | null;
+    reporter: { id: number; name: string };
+    created_at: string | null;
+};
+
+export type AdminAiReportsPageProps = {
+    reports: Paginated<AdminAiReportRow>;
+    filters: AdminListFilters & { reason: AdminAiReportReason | null };
     pageSizes: number[];
 };
 

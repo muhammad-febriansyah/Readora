@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
 use App\Http\Controllers\Controller;
@@ -13,11 +12,18 @@ use App\Models\SubCategory;
 use App\Repositories\SettingRepository;
 use App\Services\CatalogCache;
 use App\Services\ContentLocaleResolver;
+use App\Services\ReadableBooks;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class CatalogController extends Controller
 {
+    private const int AUTHORS_PER_PAGE = 40;
+
+    public function __construct(private ReadableBooks $readableBooks) {}
+
     /**
      * Public app configuration.
      */
@@ -25,13 +31,27 @@ class CatalogController extends Controller
     {
         $branding = $settings->branding();
         $content = $settings->group(SettingGroup::Content);
+        $general = $settings->group(SettingGroup::General);
+        $social = $settings->group(SettingGroup::Social);
 
         return response()->json(['data' => [
             'name' => $branding['name'],
+            'tagline' => $general['tagline'],
+            'description' => $general['description'],
             'logo_url' => $branding['logo_url'],
+            'favicon_url' => $branding['favicon_url'],
+            'footer_text' => $general['footer_text'],
+            'contact' => [
+                'email' => $general['contact_email'],
+                'phone' => $general['contact_phone'],
+                'address' => $general['address'],
+                'whatsapp' => $social['whatsapp'],
+            ],
+            'social' => Arr::only($social, ['instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'telegram']),
             'languages' => $content['languages'],
             'default_locale' => $content['default_locale'],
             'summary_durations' => $content['summary_durations'],
+            'app' => config('readora.app'),
         ]]);
     }
 
@@ -52,8 +72,8 @@ class CatalogController extends Controller
     {
         $categories = Category::query()
             ->select(['id', 'name'])
-            ->whereHas('books', fn ($query) => $query->where('status', BookStatus::Published))
-            ->withCount(['books' => fn ($query) => $query->where('status', BookStatus::Published)])
+            ->whereHas('books', fn ($query) => $this->readableBooks->onlyPublished($query))
+            ->withCount(['books' => fn (Builder $query) => $this->readableBooks->onlyPublished($query)])
             ->with([
                 'translations' => fn ($query) => $query->select(['id', 'category_id', 'locale', 'name', 'description'])->where('locale', $locale),
                 'subCategories' => fn ($query) => $query->select(['id', 'category_id', 'name'])->orderBy('name'),
@@ -75,6 +95,28 @@ class CatalogController extends Controller
     }
 
     /**
+     * Authors of readable books, the most productive first.
+     */
+    public function authors(Request $request, ContentLocaleResolver $locales): JsonResponse
+    {
+        $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+
+        $authors = $this->readableBooks->authors($locales->resolve($request))
+            ->when($validated['search'] ?? null, fn ($query, string $search) => $query->whereLike('name', '%'.addcslashes(trim($search), '%_\\').'%'))
+            ->paginate(self::AUTHORS_PER_PAGE);
+
+        return response()->json([
+            'data' => $authors->getCollection()->map(fn (Author $author): array => [
+                'slug' => $author->slug,
+                'name' => $author->name,
+                'photo_url' => $author->photo_url,
+                'books_count' => (int) $author->getAttribute('books_count'),
+            ])->values(),
+            'meta' => ['current_page' => $authors->currentPage(), 'last_page' => $authors->lastPage(), 'total' => $authors->total()],
+        ]);
+    }
+
+    /**
      * One author with their bio.
      */
     public function author(Request $request, Author $author, ContentLocaleResolver $locales): JsonResponse
@@ -82,7 +124,7 @@ class CatalogController extends Controller
         $locale = $locales->resolve($request);
 
         $author->load(['translations' => fn ($query) => $query->select(['id', 'author_id', 'locale', 'bio'])->where('locale', $locale)])
-            ->loadCount(['books' => fn ($query) => $query->where('status', BookStatus::Published)]);
+            ->loadCount(['books' => fn (Builder $query) => $this->readableBooks->onlyPublished($query)]);
 
         return response()->json(['data' => [
             'slug' => $author->slug,

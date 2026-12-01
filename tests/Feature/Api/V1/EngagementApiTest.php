@@ -203,3 +203,31 @@ test('non admins cannot dismiss comment reports', function () {
 
     expect($comment->reports()->count())->toBe(1);
 });
+
+test('members only see the users they blocked', function () {
+    $reader = User::factory()->create();
+    $blocked = User::factory()->create(['name' => 'Diblokir', 'email' => 'rahasia@example.test']);
+    $this->actingAs(User::factory()->create(), 'sanctum')->putJson(route('api.v1.blocks.store', $reader))->assertOk();
+
+    $this->actingAs($reader, 'sanctum')->putJson(route('api.v1.blocks.store', $blocked))->assertOk();
+
+    $this->getJson(route('api.v1.blocks.index'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0', ['id' => $blocked->id, 'name' => 'Diblokir', 'avatar_url' => null])
+        ->assertJsonPath('meta.total', 1);
+});
+
+test('guests cannot list blocked users', function () {
+    $this->getJson(route('api.v1.blocks.index'))->assertUnauthorized();
+});
+
+test('comments include the avatar of the author', function () {
+    $book = publishedCommentBook();
+    $author = User::factory()->create();
+    $author->forceFill(['avatar' => 'avatars/penulis.jpg'])->save();
+    BookComment::query()->create(['user_id' => $author->id, 'book_id' => $book->id, 'body' => 'Komentar']);
+
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))
+        ->assertJsonPath('data.0.author.avatar_url', $author->avatar_url);
+});

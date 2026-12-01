@@ -11,12 +11,15 @@ use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
+use App\Services\Ai\AiTokenWallet;
 use Illuminate\Support\Facades\DB;
 
 class CompleteOrderAction
 {
+    public function __construct(private AiTokenWallet $wallet) {}
+
     /**
-     * Mark an order as paid and grant its membership exactly once.
+     * Mark an order as paid and grant its membership or AI tokens exactly once.
      */
     public function handle(Order $order): Order
     {
@@ -33,7 +36,9 @@ class CompleteOrderAction
                 Coupon::query()->whereKey($lockedOrder->coupon_id)->increment('redeemed_count');
             }
 
-            if ($lockedOrder->user_id !== null) {
+            if ($lockedOrder->isTopUp()) {
+                $this->wallet->creditPurchase($lockedOrder);
+            } elseif ($lockedOrder->user_id !== null) {
                 $plan = MembershipPlan::query()->findOrFail($lockedOrder->membership_plan_id, ['id', 'duration_days']);
 
                 Membership::query()->firstOrCreate(['order_id' => $lockedOrder->id], [

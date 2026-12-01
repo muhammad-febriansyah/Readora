@@ -8,10 +8,12 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveUserRequest;
+use App\Models\AiTokenTransaction;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Ai\AiTokenWallet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +101,7 @@ class UserController extends Controller
     /**
      * Show one user with their membership and order history.
      */
-    public function show(Request $request, User $user): Response
+    public function show(Request $request, User $user, AiTokenWallet $wallet): Response
     {
         $deleteBlockedReason = $this->blockedDeletionReason($request->user(), $user);
         $statusBlockedReason = $this->blockedStatusReason($request->user(), $user);
@@ -110,11 +112,18 @@ class UserController extends Controller
             ->limit(self::HISTORY_LIMIT)
             ->get(['id', 'user_id', 'membership_plan_id', 'order_id', 'parent_membership_id', 'granted_by', 'note', 'status', 'starts_at', 'ends_at', 'revoked_at']);
         $orders = $user->orders()
-            ->with('plan:id,name')
+            ->with(['plan:id,name', 'aiTopUpPackage:id,name'])
             ->latest()
             ->latest('id')
             ->limit(self::HISTORY_LIMIT)
-            ->get(['id', 'order_number', 'user_id', 'membership_plan_id', 'total', 'status', 'paid_at', 'created_at']);
+            ->get(['id', 'order_number', 'user_id', 'membership_plan_id', 'ai_top_up_package_id', 'total', 'status', 'paid_at', 'created_at']);
+
+        $tokenTransactions = AiTokenTransaction::query()
+            ->where('user_id', $user->id)
+            ->with('order:id,order_number')
+            ->latest('id')
+            ->limit(self::HISTORY_LIMIT)
+            ->get();
 
         return Inertia::render('admin/users/show', [
             'managedUser' => [
@@ -130,12 +139,25 @@ class UserController extends Controller
             'orders' => $orders->map(fn (Order $order): array => [
                 'id' => $order->id,
                 'order_number' => $order->order_number,
-                'plan' => $order->plan->name,
+                'plan' => $order->itemName(),
                 'total' => $order->total,
                 'status' => $order->status->value,
                 'paid_at' => $order->paid_at?->toIso8601String(),
                 'created_at' => $order->created_at?->toIso8601String(),
             ])->values(),
+            'aiTokens' => [
+                'balance' => $wallet->balance($user->id),
+                'transactions' => $tokenTransactions->map(fn (AiTokenTransaction $transaction): array => [
+                    'id' => $transaction->id,
+                    'type' => $transaction->type->value,
+                    'label' => $transaction->type->label(),
+                    'feature' => $transaction->feature?->label(),
+                    'order' => $transaction->order === null ? null : ['id' => $transaction->order->id, 'order_number' => $transaction->order->order_number],
+                    'amount' => $transaction->amount,
+                    'balance_after' => $transaction->balance_after,
+                    'created_at' => $transaction->created_at?->toIso8601String(),
+                ])->values(),
+            ],
             'plans' => MembershipPlan::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'duration_days']),
             'canChangeStatus' => $statusBlockedReason === null,
             'statusBlockedReason' => $statusBlockedReason,

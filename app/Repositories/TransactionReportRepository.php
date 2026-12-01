@@ -31,7 +31,7 @@ class TransactionReportRepository
         return $this->filtered($filters)
             ->select('orders.*')
             ->addSelect(['provider' => Payment::query()->select('provider')->whereColumn('order_id', 'orders.id')->latest('id')->limit(1)])
-            ->with(['user:id,name,email', 'plan:id,name', 'coupon:id,code'])
+            ->with(['user:id,name,email', 'plan:id,name', 'aiTopUpPackage:id,name', 'coupon:id,code'])
             ->latest('orders.created_at')
             ->latest('orders.id');
     }
@@ -115,7 +115,7 @@ class TransactionReportRepository
     }
 
     /**
-     * Paid orders and revenue per membership plan, highest revenue first.
+     * Paid orders and revenue per membership plan or AI top-up package, highest revenue first.
      *
      * @param  ReportFilters  $filters
      * @return list<array{name: string, orders: int, revenue: int}>
@@ -124,10 +124,11 @@ class TransactionReportRepository
     {
         return $this->filtered($filters)
             ->toBase()
-            ->join('membership_plans', 'membership_plans.id', '=', 'orders.membership_plan_id')
+            ->leftJoin('membership_plans', 'membership_plans.id', '=', 'orders.membership_plan_id')
+            ->leftJoin('ai_top_up_packages', 'ai_top_up_packages.id', '=', 'orders.ai_top_up_package_id')
             ->where('orders.status', OrderStatus::Paid->value)
-            ->selectRaw('membership_plans.name as name, COUNT(*) as orders, SUM(orders.total) as revenue')
-            ->groupBy('membership_plans.id', 'membership_plans.name')
+            ->selectRaw('COALESCE(membership_plans.name, ai_top_up_packages.name) as name, COUNT(*) as orders, SUM(orders.total) as revenue')
+            ->groupBy('membership_plans.id', 'membership_plans.name', 'ai_top_up_packages.id', 'ai_top_up_packages.name')
             ->orderByDesc('revenue')
             ->get()
             ->map(fn (object $row): array => ['name' => (string) $row->name, 'orders' => (int) $row->orders, 'revenue' => (int) $row->revenue])

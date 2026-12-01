@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Admin\AdminActivityController;
 use App\Http\Controllers\Admin\AffiliateController;
+use App\Http\Controllers\Admin\AiMessageReportController;
+use App\Http\Controllers\Admin\AiTokenCostController;
+use App\Http\Controllers\Admin\AiTopUpPackageController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuthorController;
@@ -75,6 +78,8 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     });
 
     Route::resource('plans', MembershipPlanController::class)->except('show');
+    Route::resource('ai-top-ups', AiTopUpPackageController::class)->except('show')->parameters(['ai-top-ups' => 'aiTopUpPackage']);
+    Route::put('ai-token-costs', AiTokenCostController::class)->name('ai-token-costs.update');
     Route::resource('coupons', CouponController::class)->except('show');
     Route::resource('orders', OrderController::class)->only(['index', 'show']);
     Route::get('refunds', [RefundRequestController::class, 'index'])->name('refunds.index');
@@ -90,8 +95,13 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     Route::resource('testimonials', TestimonialController::class)->except('show');
     Route::resource('faqs', FaqController::class)->except('show');
     Route::resource('announcements', AnnouncementController::class)->only(['index', 'store', 'destroy']);
+    Route::get('ai-reports', [AiMessageReportController::class, 'index'])->name('ai-reports.index');
+    Route::delete('ai-reports/{report}', [AiMessageReportController::class, 'destroy'])->name('ai-reports.destroy');
+
     Route::get('comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('comments/{comment}/toggle', [CommentController::class, 'toggle'])->name('comments.toggle');
+    Route::post('comments/{comment}/photos/approve', [CommentController::class, 'approvePhotos'])->name('comments.photos.approve');
+    Route::delete('comments/{comment}/photos', [CommentController::class, 'destroyPhotos'])->name('comments.photos.destroy');
     Route::delete('comments/{comment}/reports', [CommentController::class, 'dismissReports'])->name('comments.reports.destroy');
     Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
     Route::get('summary-reports', [SummaryReportController::class, 'index'])->name('summary-reports.index');
@@ -104,6 +114,7 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
         Route::get('/', [ContentPageController::class, 'index'])->name('index');
         Route::get('create', [ContentPageController::class, 'create'])->name('create');
         Route::post('/', [ContentPageController::class, 'store'])->name('store');
+        Route::get('{contentPage}', [ContentPageController::class, 'show'])->name('show');
         Route::get('{contentPage}/edit', [ContentPageController::class, 'edit'])->name('edit');
         Route::put('{contentPage}', [ContentPageController::class, 'update'])->name('update');
         Route::delete('{contentPage}', [ContentPageController::class, 'destroy'])->name('destroy');

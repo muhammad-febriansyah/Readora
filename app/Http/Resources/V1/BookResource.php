@@ -42,6 +42,7 @@ class BookResource extends JsonResource
             'is_featured' => $this->is_featured,
             'is_popular' => $this->is_popular,
             'tier' => $this->tier,
+            'is_saved' => $this->whenHas('is_saved'),
         ];
     }
 }

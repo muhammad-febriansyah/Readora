@@ -74,6 +74,14 @@ export const REFUND_STATUS_TONES: Record<string, BadgeTone> = {
     rejected: 'danger',
 };
 
+export const AI_TOKEN_TRANSACTION_TONES: Record<string, BadgeTone> = {
+    purchase: 'success',
+    usage: 'sky',
+    usage_return: 'teal',
+    refund_hold: 'warning',
+    refund_release: 'indigo',
+};
+
 export const WITHDRAWAL_STATUS_TONES: Record<string, BadgeTone> = {
     pending: 'warning',
     paid: 'success',

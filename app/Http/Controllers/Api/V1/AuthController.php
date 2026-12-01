@@ -55,11 +55,11 @@ class AuthController extends Controller
         $user = User::query()->where('email', Str::lower($credentials['email']))->first();
 
         if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+            throw ValidationException::withMessages(['email' => __('Email atau kata sandi salah.')]);
         }
 
         if (! $user->isActive()) {
-            return response()->json(['message' => 'Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.'], 403);
+            return response()->json(['message' => __('Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.')], 403);
         }
 
         if ($user->hasEnabledTwoFactorAuthentication()) {
@@ -76,7 +76,7 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
 
-        return response()->json(['message' => 'Berhasil keluar.']);
+        return response()->json(['message' => __('Berhasil keluar.')]);
     }
 
     /**
@@ -88,7 +88,7 @@ class AuthController extends Controller
 
         Password::sendResetLink($request->only('email'));
 
-        return response()->json(['message' => 'Kalau email terdaftar, tautan atur ulang sudah dikirim.']);
+        return response()->json(['message' => __('Kalau email terdaftar, tautan atur ulang sudah dikirim.')]);
     }
 
     /**
@@ -113,10 +113,10 @@ class AuthController extends Controller
         );
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => 'Tautan atur ulang tidak valid atau kedaluwarsa.']);
+            throw ValidationException::withMessages(['email' => __('Tautan atur ulang tidak valid atau kedaluwarsa.')]);
         }
 
-        return response()->json(['message' => 'Kata sandi berhasil diubah.']);
+        return response()->json(['message' => __('Kata sandi berhasil diubah.')]);
     }
 
     /**
@@ -128,7 +128,7 @@ class AuthController extends Controller
             $request->user()->sendEmailVerificationNotification();
         }
 
-        return response()->json(['message' => 'Tautan verifikasi dikirim bila email belum terverifikasi.']);
+        return response()->json(['message' => __('Tautan verifikasi dikirim bila email belum terverifikasi.')]);
     }
 
     /**
@@ -166,7 +166,7 @@ class AuthController extends Controller
             }
         }
 
-        throw ValidationException::withMessages(['code' => 'Kode autentikasi dua faktor wajib dan harus benar.']);
+        throw ValidationException::withMessages(['code' => __('Kode autentikasi dua faktor wajib dan harus benar.')]);
     }
 
     private function tokenResponse(User $user, string $deviceName, int $status = 200): JsonResponse

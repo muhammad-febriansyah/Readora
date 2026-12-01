@@ -56,3 +56,15 @@ export const AUDIO_STATUS_LABELS: Record<string, string> = {
     failed: 'Gagal',
     stale: 'Perlu dibuat ulang',
 };
+
+const WORDS_PER_MINUTE = 200;
+
+export function readingMinutes(wordCount: number): number {
+    return Math.max(1, Math.ceil(wordCount / WORDS_PER_MINUTE));
+}
+
+const fileSizeFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+
+export function formatFileSize(bytes: number): string {
+    return bytes >= 1024 * 1024 ? `${fileSizeFormatter.format(bytes / (1024 * 1024))} MB` : `${fileSizeFormatter.format(Math.ceil(bytes / 1024))} KB`;
+}

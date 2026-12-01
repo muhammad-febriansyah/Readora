@@ -81,7 +81,7 @@ class ProfileController extends Controller
         $user->update(['password' => $validated['password']]);
         $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
 
-        return response()->json(['message' => 'Kata sandi berhasil diubah.']);
+        return response()->json(['message' => __('Kata sandi berhasil diubah.')]);
     }
 
     /**
@@ -94,7 +94,7 @@ class ProfileController extends Controller
         $user = $request->user();
 
         if ($user->isAdmin()) {
-            return response()->json(['message' => 'Akun admin dihapus dari panel admin.'], 403);
+            return response()->json(['message' => __('Akun admin dihapus dari panel admin.')], 403);
         }
 
         DB::transaction(function () use ($user): void {
@@ -102,6 +102,6 @@ class ProfileController extends Controller
             $user->delete();
         });
 
-        return response()->json(['message' => 'Akun berhasil dihapus.']);
+        return response()->json(['message' => __('Akun berhasil dihapus.')]);
     }
 }

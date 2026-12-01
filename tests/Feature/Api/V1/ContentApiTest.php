@@ -4,6 +4,7 @@ use App\Enums\AudioStatus;
 use App\Enums\BookAccessLevel;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Enums\SettingGroup;
 use App\Models\Author;
 use App\Models\AuthorTranslation;
 use App\Models\Book;
@@ -16,6 +17,7 @@ use App\Models\SummaryAudio;
 use App\Models\SummaryChapter;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use App\Repositories\SettingRepository;
 use App\Services\Speech\SummaryAudioStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -284,4 +286,45 @@ test('key points are shown to everyone but the closing reflection only to full r
         ->getJson(route('api.v1.books.summaries.show', [$book->slug, $summary]))
         ->assertJsonPath('data.reflection', '<p>Apa yang akan kamu ubah?</p>')
         ->assertJsonPath('data.reflection_text', 'Apa yang akan kamu ubah?');
+});
+
+test('settings tell the app which versions are still supported', function () {
+    config([
+        'readora.app.android' => ['minimum_version' => '1.2.0', 'latest_version' => '1.4.0', 'store_url' => 'https://play.google.com/store/apps/details?id=test'],
+        'readora.app.ios.minimum_version' => '1.3.0',
+    ]);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertJsonPath('data.app.android.minimum_version', '1.2.0')
+        ->assertJsonPath('data.app.android.latest_version', '1.4.0')
+        ->assertJsonPath('data.app.android.store_url', 'https://play.google.com/store/apps/details?id=test')
+        ->assertJsonPath('data.app.ios.minimum_version', '1.3.0');
+});
+
+test('settings give the app the site identity an admin saved', function () {
+    $settings = app(SettingRepository::class);
+    $settings->save(SettingGroup::General, ['site_name' => 'Readora Baru', 'tagline' => 'Baca lebih cepat', 'contact_email' => 'halo@readora.test']);
+    $settings->save(SettingGroup::Branding, ['logo' => 'branding/logo.png']);
+    $settings->save(SettingGroup::Social, ['whatsapp' => '+628123456789', 'instagram' => 'https://instagram.com/readora']);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Readora Baru')
+        ->assertJsonPath('data.tagline', 'Baca lebih cepat')
+        ->assertJsonPath('data.logo_url', Storage::disk('public')->url('branding/logo.png'))
+        ->assertJsonPath('data.contact.email', 'halo@readora.test')
+        ->assertJsonPath('data.contact.whatsapp', '+628123456789')
+        ->assertJsonPath('data.social.instagram', 'https://instagram.com/readora')
+        ->assertJsonMissingPath('data.social.whatsapp');
+});
+
+test('settings never expose the AI configuration', function () {
+    config(['services.openai.key' => 'sk-rahasia']);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertDontSee('sk-rahasia')
+        ->assertDontSee('openai')
+        ->assertDontSee('tts_model');
 });

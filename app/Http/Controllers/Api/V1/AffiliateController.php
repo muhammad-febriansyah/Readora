@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Concerns\FormatsRupiah;
 use App\Enums\AffiliateStatus;
 use App\Enums\WithdrawalStatus;
 use App\Http\Controllers\Controller;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class AffiliateController extends Controller
 {
+    use FormatsRupiah;
+
     /**
      * Show the member's affiliate account.
      */
@@ -30,7 +33,7 @@ class AffiliateController extends Controller
      */
     public function apply(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasVerifiedEmail(), 403, 'Verifikasi email dulu.');
+        abort_unless($request->user()->hasVerifiedEmail(), 403, __('Verifikasi email dulu.'));
 
         $affiliate = Affiliate::query()->firstOrCreate(['user_id' => $request->user()->id], [
             'code' => $this->uniqueCode(),
@@ -50,17 +53,17 @@ class AffiliateController extends Controller
             'bank_name' => ['required', 'string', 'max:60'],
             'account_number' => ['required', 'string', 'regex:/^[0-9]{6,24}$/'],
             'account_holder' => ['required', 'string', 'max:120'],
-        ]);
+        ], ['amount.min' => __('Penarikan minimal :amount.', ['amount' => $this->rupiah(Affiliate::MINIMUM_WITHDRAWAL)])]);
 
         $withdrawal = DB::transaction(function () use ($request, $validated): WithdrawalRequest {
             $affiliate = Affiliate::query()->where('user_id', $request->user()->id)->lockForUpdate()->first();
 
             if ($affiliate === null || $affiliate->status !== AffiliateStatus::Active) {
-                throw ValidationException::withMessages(['amount' => 'Akun afiliasi belum aktif.']);
+                throw ValidationException::withMessages(['amount' => __('Akun afiliasi belum aktif.')]);
             }
 
             if ($validated['amount'] > $affiliate->availableBalance()) {
-                throw ValidationException::withMessages(['amount' => 'Saldo tidak cukup.']);
+                throw ValidationException::withMessages(['amount' => __('Saldo tidak cukup.')]);
             }
 
             return $affiliate->withdrawals()->create([...$validated, 'status' => WithdrawalStatus::Pending]);

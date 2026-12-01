@@ -46,7 +46,7 @@ function memberUser(): User
 
 test('guests cannot use reading endpoints', function (string $routeName) {
     $this->getJson(route($routeName))->assertUnauthorized();
-})->with(['api.v1.library.continue', 'api.v1.library.saved', 'api.v1.streak', 'api.v1.highlights.index', 'api.v1.notes.index']);
+})->with(['api.v1.library.continue', 'api.v1.library.completed', 'api.v1.library.saved', 'api.v1.streak', 'api.v1.highlights.index', 'api.v1.notes.index']);
 
 test('members can save progress and continue reading', function () {
     $content = readableSummary();
@@ -287,3 +287,72 @@ test('rich chapters are served with a plain text version that highlight offsets 
         ->assertCreated()
         ->assertJsonPath('data.quote', 'kecil & konsisten');
 });
+
+test('completed summaries are listed latest first without other members or unfinished ones', function () {
+    [$older, $newer, $unfinished] = [readableSummary(), readableSummary(), readableSummary()];
+    $user = memberUser();
+
+    foreach ([[$older, now()->subDay()], [$newer, now()], [$unfinished, null]] as [$content, $completedAt]) {
+        ReadingProgress::query()->create(['user_id' => $user->id, 'summary_translation_id' => $content['translation']->id, 'completed_at' => $completedAt, 'last_read_at' => now()]);
+    }
+
+    ReadingProgress::query()->create(['user_id' => memberUser()->id, 'summary_translation_id' => $unfinished['translation']->id, 'completed_at' => now(), 'last_read_at' => now()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.library.completed'))
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.book.slug', $newer['book']->slug)
+        ->assertJsonPath('data.1.book.slug', $older['book']->slug)
+        ->assertJsonPath('data.0.is_completed', true)
+        ->assertJsonPath('meta.total', 2);
+});
+
+test('completed summaries of unpublished books are not listed', function () {
+    $content = readableSummary();
+    $user = memberUser();
+    ReadingProgress::query()->create(['user_id' => $user->id, 'summary_translation_id' => $content['translation']->id, 'completed_at' => now(), 'last_read_at' => now()]);
+    $content['book']->update(['status' => BookStatus::Draft]);
+
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.library.completed'))->assertOk()->assertJsonCount(0, 'data');
+});
+
+test('book and summary details include the reader own saved state and progress', function () {
+    $content = readableSummary();
+    $reader = memberUser();
+    SavedBook::query()->create(['user_id' => $reader->id, 'book_id' => $content['book']->id]);
+    ReadingProgress::query()->create(['user_id' => $reader->id, 'summary_translation_id' => $content['translation']->id, 'summary_chapter_id' => $content['second']->id, 'last_audio_second' => 95, 'progress_percent' => 40, 'last_read_at' => now()]);
+
+    $this->actingAs($reader, 'sanctum')
+        ->getJson(route('api.v1.books.show', $content['book']->slug))
+        ->assertJsonPath('data.is_saved', true)
+        ->assertJsonPath('data.summaries.0.progress.percent', 40);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertJsonPath('data.progress.chapter_id', $content['second']->id)
+        ->assertJsonPath('data.progress.audio_second', 95)
+        ->assertJsonPath('data.progress.is_completed', false);
+});
+
+test('book and summary details never show the saved state or progress of someone else', function (?Closure $reader) {
+    $content = readableSummary();
+    $owner = memberUser();
+    SavedBook::query()->create(['user_id' => $owner->id, 'book_id' => $content['book']->id]);
+    ReadingProgress::query()->create(['user_id' => $owner->id, 'summary_translation_id' => $content['translation']->id, 'progress_percent' => 40, 'last_read_at' => now()]);
+
+    if ($reader !== null) {
+        $this->actingAs($reader(), 'sanctum');
+    }
+
+    $this->getJson(route('api.v1.books.show', $content['book']->slug))
+        ->assertOk()
+        ->assertJsonPath('data.is_saved', false)
+        ->assertJsonPath('data.summaries.0.progress', null);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertOk()
+        ->assertJsonPath('data.progress', null);
+})->with([
+    'guest' => [null],
+    'another member' => [fn (): User => memberUser()],
+]);

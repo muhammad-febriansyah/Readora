@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
-use App\Enums\SummaryStatus;
 use App\Models\Book;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -16,7 +14,7 @@ class RelatedBookFinder
 {
     public const int LIMIT = 6;
 
-    public function __construct(private CatalogCache $catalogCache) {}
+    public function __construct(private CatalogCache $catalogCache, private ReadableBooks $readableBooks) {}
 
     /**
      * IDs of related books in display order.
@@ -37,8 +35,7 @@ class RelatedBookFinder
 
         return Book::query()
             ->whereKeyNot($book->id)
-            ->where('status', BookStatus::Published)
-            ->whereHas('summaries.translations', fn (Builder $query) => $query->where('locale', $locale)->where('status', SummaryStatus::Published))
+            ->tap(fn (Builder $query) => $this->readableBooks->onlyReadable($query, $locale))
             ->where(fn (Builder $query) => $query
                 ->where('category_id', $book->category_id)
                 ->when($authorIds !== [], fn (Builder $query) => $query->orWhereHas('authors', fn (Builder $query) => $query->whereIn('authors.id', $authorIds))))

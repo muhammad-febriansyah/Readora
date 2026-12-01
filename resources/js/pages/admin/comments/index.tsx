@@ -1,9 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { COMMENT_REPORTS_TONES, COMMENT_VISIBILITY_TONES } from '@/lib/badge-tones';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, EyeOff, Flag, MessageSquare, ShieldCheck, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Flag, ImageOff, Images, MessageSquare, ShieldCheck, Trash2 } from 'lucide-react';
 import { edit as editBook } from '@/actions/App/Http/Controllers/Admin/BookController';
-import { destroy, dismissReports, index, toggle } from '@/actions/App/Http/Controllers/Admin/CommentController';
+import { approvePhotos, destroy, destroyPhotos, dismissReports, index, toggle } from '@/actions/App/Http/Controllers/Admin/CommentController';
 import { show as showUser } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ListSearch } from '@/components/admin/list-search';
 import { RowActions } from '@/components/admin/row-actions';
@@ -30,6 +30,7 @@ const columns: ColumnDef<AdminCommentRow>[] = [
                 <Link href={editBook(original.book.id)} className="line-clamp-1 text-xs text-muted-foreground hover:text-primary">
                     {original.book.title}
                 </Link>
+                {original.photos.length > 0 && <CommentPhotos comment={original} />}
                 {original.reports.length > 0 && <ReportReasons comment={original} />}
             </span>
         ),
@@ -81,6 +82,30 @@ const columns: ColumnDef<AdminCommentRow>[] = [
             <RowActions
                 label={`Aksi komentar ${original.author.name}`}
                 actions={[
+                    ...(original.photos.some((photo) => photo.is_pending)
+                        ? [
+                              {
+                                  label: 'Setujui foto',
+                                  icon: Images,
+                                  onSelect: () => router.post(approvePhotos.url(original.id), {}, { preserveScroll: true }),
+                              },
+                          ]
+                        : []),
+                    ...(original.photos.length > 0
+                        ? [
+                              {
+                                  label: 'Hapus foto',
+                                  icon: ImageOff,
+                                  isDestructive: true,
+                                  confirm: {
+                                      title: 'Hapus foto komentar ini?',
+                                      description: 'Fotonya terhapus permanen, teksnya tetap ada. Foto berikutnya dari pengguna ini harus disetujui lagi.',
+                                      confirmLabel: 'Hapus foto',
+                                      onConfirm: () => router.delete(destroyPhotos.url(original.id), { preserveScroll: true }),
+                                  },
+                              },
+                          ]
+                        : []),
                     ...(original.reports_count > 0 && !original.is_hidden
                         ? [
                               {
@@ -117,6 +142,25 @@ const columns: ColumnDef<AdminCommentRow>[] = [
     },
 ];
 
+function CommentPhotos({ comment }: { comment: AdminCommentRow }) {
+    return (
+        <span className="mt-1.5 flex flex-col items-start gap-1.5">
+            <span className="flex flex-wrap gap-1.5">
+                {comment.photos.map((photo, position) => (
+                    <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer" className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                        <img src={photo.url} alt={`Foto ${position + 1} dari ${comment.author.name}`} loading="lazy" className="size-16 rounded-xl object-cover" />
+                    </a>
+                ))}
+            </span>
+            {comment.photos.some((photo) => photo.is_pending) && (
+                <Badge variant="warning" className="rounded-full">
+                    Foto menunggu persetujuan
+                </Badge>
+            )}
+        </span>
+    );
+}
+
 function ReportReasons({ comment }: { comment: AdminCommentRow }) {
     const remaining = comment.reports_count - comment.reports.length;
 
@@ -149,7 +193,7 @@ export default function CommentsIndex({ comments, filters, pageSizes }: AdminCom
                 <section className={cn('flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5', ADMIN_FIELD_STYLES)}>
                     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_190px]">
                         <ListSearch value={table.search} onChange={table.handleSearch} label="Cari isi komentar" />
-                        <Select value={filters.state ?? ALL} onValueChange={(value) => table.visit({ ...filters, state: value === ALL ? null : (value as 'reported' | 'visible' | 'hidden') })}>
+                        <Select value={filters.state ?? ALL} onValueChange={(value) => table.visit({ ...filters, state: value === ALL ? null : (value as 'reported' | 'photos' | 'visible' | 'hidden') })}>
                             <SelectTrigger className="w-full" aria-label="Filter status">
                                 <SelectValue placeholder="Semua komentar" />
                             </SelectTrigger>
@@ -157,6 +201,7 @@ export default function CommentsIndex({ comments, filters, pageSizes }: AdminCom
                                 <SelectGroup>
                                     <SelectItem value={ALL}>Semua komentar</SelectItem>
                                     <SelectItem value="reported">Dilaporkan</SelectItem>
+                                    <SelectItem value="photos">Foto menunggu</SelectItem>
                                     <SelectItem value="visible">Tampil</SelectItem>
                                     <SelectItem value="hidden">Disembunyikan</SelectItem>
                                 </SelectGroup>

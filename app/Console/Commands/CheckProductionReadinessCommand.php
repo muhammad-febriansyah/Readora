@@ -6,6 +6,7 @@ use App\Enums\ContentPageType;
 use App\Models\Book;
 use App\Models\ContentPage;
 use App\Models\MembershipPlan;
+use App\Models\User;
 use App\Repositories\SettingRepository;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -31,8 +32,11 @@ class CheckProductionReadinessCommand extends Command
             'APP_ENV is production' => app()->isProduction(),
             'APP_DEBUG is off' => ! config('app.debug'),
             'APP_URL uses HTTPS' => str_starts_with((string) config('app.url'), 'https://'),
+            'Preview catalog is off' => ! config('readora.preview_catalog'),
             'RingkasPaham sync is off' => ! config('services.ringkaspaham.enabled'),
             'No crawled books remain' => ! Book::query()->whereNull('managed_at')->exists(),
+            'No demo accounts remain' => ! User::query()->where('email', 'like', '%@readora.test')->exists(),
+            'No demo books remain' => ! Book::query()->where('slug', 'like', 'contoh-%')->exists(),
             'Queue is not sync' => config('queue.default') !== 'sync',
             'SingaPay is configured' => collect(['partner_id', 'client_id', 'client_secret', 'account_id'])->every(fn (string $key): bool => filled(config("services.singapay.{$key}"))),
             'SingaPay uses production' => ! str_contains((string) config('services.singapay.base_url'), 'sandbox'),

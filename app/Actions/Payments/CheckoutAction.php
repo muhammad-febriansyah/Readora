@@ -10,18 +10,14 @@ use App\Models\Coupon;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\User;
-use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PaymentGatewayException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutAction
 {
-    private const int ORDER_LIFETIME_HOURS = 24;
-
     public function __construct(
-        private PaymentGateway $gateway,
+        private StartPaymentAction $startPayment,
         private CompleteOrderAction $completeOrder,
     ) {}
 
@@ -34,11 +30,11 @@ class CheckoutAction
     public function handle(User $user, MembershipPlan $plan, ?string $couponCode = null, ?string $referralCode = null): Order
     {
         if (! $plan->is_active) {
-            throw ValidationException::withMessages(['plan' => 'Paket ini tidak tersedia.']);
+            throw ValidationException::withMessages(['plan' => __('Paket ini tidak tersedia.')]);
         }
 
         if ($user->hasActiveMembership()) {
-            throw ValidationException::withMessages(['plan' => 'Kamu sudah punya membership aktif.']);
+            throw ValidationException::withMessages(['plan' => __('Kamu sudah punya membership aktif.')]);
         }
 
         $coupon = $this->redeemableCoupon($couponCode);
@@ -53,7 +49,7 @@ class CheckoutAction
         }
 
         $order = Order::query()->create([
-            'order_number' => 'RDR'.now()->format('ymd').Str::upper(Str::random(12)),
+            ...$this->startPayment->orderDefaults(),
             'user_id' => $user->id,
             'membership_plan_id' => $plan->id,
             'coupon_id' => $coupon?->id,
@@ -61,33 +57,13 @@ class CheckoutAction
             'subtotal' => $plan->price,
             'discount' => $discount,
             'total' => $total,
-            'currency' => 'IDR',
-            'status' => OrderStatus::Pending,
-            'expires_at' => now()->addHours(self::ORDER_LIFETIME_HOURS),
         ]);
 
         if ($total === 0) {
             return $this->completeOrder->handle($order)->load('payments');
         }
 
-        try {
-            $paymentLink = $this->gateway->createPaymentLink($order);
-        } catch (PaymentGatewayException $exception) {
-            $order->update(['status' => OrderStatus::Failed]);
-
-            throw $exception;
-        }
-
-        DB::transaction(fn () => $order->payments()->create([
-            'provider' => $this->gateway->provider(),
-            'provider_reference' => $paymentLink->reference,
-            'payment_url' => $paymentLink->url,
-            'amount' => $order->total,
-            'status' => PaymentStatus::Pending,
-            'expires_at' => $order->expires_at,
-        ]));
-
-        return $order->load('payments');
+        return $this->startPayment->handle($order);
     }
 
     /**
@@ -102,7 +78,7 @@ class CheckoutAction
         $coupon = Coupon::query()->where('code', Str::upper(trim($couponCode)))->first();
 
         if ($coupon === null || ! $coupon->isRedeemable()) {
-            throw ValidationException::withMessages(['coupon' => 'Kupon tidak valid atau sudah habis.']);
+            throw ValidationException::withMessages(['coupon' => __('Kupon tidak valid atau sudah habis.')]);
         }
 
         return $coupon;
@@ -123,7 +99,7 @@ class CheckoutAction
             ->first(['id', 'user_id']);
 
         if ($affiliate === null || $affiliate->user_id === $user->id) {
-            throw ValidationException::withMessages(['referral' => 'Kode referral tidak valid.']);
+            throw ValidationException::withMessages(['referral' => __('Kode referral tidak valid.')]);
         }
 
         return $affiliate->id;

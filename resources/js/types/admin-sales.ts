@@ -9,17 +9,30 @@ export type AdminContentPageRow = {
     id: number;
     slug: string;
     title: string;
+    excerpt: string | null;
+    cover_url: string | null;
     locales: ContentLocale[];
     is_published: boolean;
     is_required: boolean;
+    published_at: string | null;
     updated_at: string | null;
 };
 
 export type AdminContentPagesProps = {
     type: AdminContentType;
     pages: Paginated<AdminContentPageRow>;
-    filters: AdminListFilters;
+    filters: AdminListFilters & { status: 'draft' | 'published' | null };
     pageSizes: number[];
+};
+
+export type AdminContentDetail = {
+    id: number;
+    slug: string;
+    cover_url: string | null;
+    is_published: boolean;
+    published_at: string | null;
+    updated_at: string | null;
+    translations: { locale: ContentLocale; title: string; excerpt: string | null; body: string; word_count: number }[];
 };
 
 export type AdminContentPageFormProps = {
@@ -57,6 +70,32 @@ export type AdminPlansPageProps = {
     plans: Paginated<AdminPlanRow>;
     filters: AdminListFilters;
     pageSizes: number[];
+};
+
+export type AdminAiTopUpPackage = {
+    id: number;
+    name: string;
+    slug: string;
+    description: string | null;
+    tokens: number;
+    price: number;
+    compare_at_price: number | null;
+    sort_order: number;
+    is_active: boolean;
+};
+
+export type AdminAiFeature = { key: string; label: string; description: string; cost: number };
+
+export type AdminAiTopUpsPageProps = {
+    packages: Paginated<AdminAiTopUpPackage>;
+    filters: AdminListFilters;
+    pageSizes: number[];
+    features: AdminAiFeature[];
+};
+
+export type AdminAiTopUpFormProps = {
+    package: AdminAiTopUpPackage | null;
+    features: AdminAiFeature[];
 };
 
 export type AdminCoupon = {
@@ -116,6 +155,8 @@ export type AdminOrderRefund = {
 };
 
 export type AdminOrderDetail = AdminOrderRow & {
+    is_top_up: boolean;
+    ai_tokens: number | null;
     subtotal: number;
     discount: number;
     coupon: string | null;

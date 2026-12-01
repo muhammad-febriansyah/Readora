@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\AiTopUpPackage;
 use App\Models\Author;
 use App\Models\AuthorTranslation;
 use App\Models\Book;
@@ -75,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
         $models = [
             Book::class, BookTranslation::class, Summary::class, SummaryTranslation::class,
             Category::class, CategoryTranslation::class, SubCategory::class, SubCategoryTranslation::class,
-            Author::class, AuthorTranslation::class, MembershipPlan::class,
+            Author::class, AuthorTranslation::class, MembershipPlan::class, AiTopUpPackage::class,
         ];
 
         // Flush after the transaction commits, so a concurrent request cannot cache the old rows under the new version.

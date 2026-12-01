@@ -69,6 +69,11 @@ class Book extends Model
     /** @use HasFactory<BookFactory> */
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::deleting(fn (Book $book) => CommentPhoto::deleteFilesOf(CommentPhoto::query()->whereHas('comment', fn ($query) => $query->where('book_id', $book->id))));
+    }
+
     /**
      * @return BelongsTo<Category, $this>
      */

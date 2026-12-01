@@ -22,9 +22,15 @@ import {
     Underline,
     Undo2,
 } from 'lucide-react';
-import type { ComponentType, FormEvent } from 'react';
+import type {
+    ClipboardEvent,
+    ComponentType,
+    DragEvent,
+    FormEvent,
+} from 'react';
 import { useRef, useState } from 'react';
 import { FieldShell } from '@/components/admin/setting-fields';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -35,8 +41,13 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import type { RichTextFieldProps } from '@/components/admin/rich-text-field';
 import { toEditorHtml } from '@/components/admin/rich-text-field';
+import { readingMinutes } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 import type { RouteDefinition } from '@/wayfinder';
+
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const IMAGE_EXTENSIONS = '.png,.jpg,.jpeg,.webp,.gif';
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 /**
  * The Tiptap editor behind RichTextField. Loaded on demand, so pages pay for Tiptap only once a field renders.
@@ -52,8 +63,10 @@ export function RichTextEditor({
     imageUpload,
     onChange,
     minHeightClass = 'min-h-80',
+    isArticle = false,
 }: RichTextFieldProps) {
     const [html, setHtml] = useState(() => toEditorHtml(value));
+    const [isDraggingFile, setIsDraggingFile] = useState(false);
 
     const editor = useEditor({
         immediatelyRender: false,
@@ -83,6 +96,62 @@ export function RichTextEditor({
             onChange?.(nextHtml);
         },
     });
+    const { upload, isUploading } = useImageUpload(editor, imageUpload);
+
+    /** Files dragged from the desktop, not an image being moved inside the editor. */
+    const carriesFiles = (event: DragEvent) =>
+        imageUpload !== undefined &&
+        !editor?.view.dragging &&
+        event.dataTransfer.types.includes('Files');
+
+    const handleDragOver = (event: DragEvent) => {
+        if (carriesFiles(event)) {
+            event.preventDefault();
+            setIsDraggingFile(true);
+        }
+    };
+
+    const handleDragLeave = (event: DragEvent) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsDraggingFile(false);
+        }
+    };
+
+    const handleDrop = (event: DragEvent) => {
+        setIsDraggingFile(false);
+
+        if (!carriesFiles(event)) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const target = editor?.view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+        });
+        void upload([...event.dataTransfer.files], target?.pos);
+    };
+
+    const handlePaste = (event: ClipboardEvent) => {
+        const files = [...event.clipboardData.files].filter((file) =>
+            file.type.startsWith('image/'),
+        );
+
+        // Office apps add a picture of copied text, so text always wins over the image.
+        if (
+            !imageUpload ||
+            files.length === 0 ||
+            event.clipboardData.getData('text/plain').trim() !== ''
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        void upload(files);
+    };
 
     return (
         <FieldShell
@@ -95,12 +164,35 @@ export function RichTextEditor({
             <input type="hidden" name={name} value={html} />
             <div
                 aria-invalid={Boolean(error)}
-                className="overflow-hidden rounded-2xl bg-background focus-within:ring-[3px] focus-within:ring-ring/50 aria-invalid:ring-[3px] aria-invalid:ring-destructive/20"
+                onDragOverCapture={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDropCapture={handleDrop}
+                onPasteCapture={handlePaste}
+                className={cn(
+                    'relative rounded-2xl bg-background focus-within:ring-[3px] focus-within:ring-ring/50 aria-invalid:ring-[3px] aria-invalid:ring-destructive/20',
+                    isArticle ? 'overflow-clip' : 'overflow-hidden',
+                )}
             >
                 {editor && (
-                    <Toolbar editor={editor} imageUpload={imageUpload} />
+                    <Toolbar
+                        editor={editor}
+                        className={isArticle ? 'top-16' : 'top-0'}
+                        isUploading={isUploading}
+                        onImages={
+                            imageUpload
+                                ? (files) => void upload(files)
+                                : undefined
+                        }
+                    />
                 )}
                 <EditorContent editor={editor} />
+                {isArticle && editor && <WordCount editor={editor} />}
+                {isDraggingFile && (
+                    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-accent/90 text-sm font-semibold text-accent-foreground">
+                        <ImagePlus className="size-6" aria-hidden />
+                        Lepaskan gambar untuk menyisipkan
+                    </div>
+                )}
             </div>
         </FieldShell>
     );
@@ -148,10 +240,15 @@ function ToolbarDivider() {
 
 function Toolbar({
     editor,
-    imageUpload,
+    className,
+    isUploading,
+    onImages,
 }: {
     editor: Editor;
-    imageUpload?: RouteDefinition<'post'>;
+    className: string;
+    isUploading: boolean;
+    /** Hides the image button when omitted. */
+    onImages?: (files: File[]) => void;
 }) {
     const state = useEditorState({
         editor,
@@ -182,7 +279,10 @@ function Toolbar({
         <div
             role="toolbar"
             aria-label="Format teks"
-            className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-2 py-1.5"
+            className={cn(
+                'sticky z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-2 py-1.5',
+                className,
+            )}
         >
             <ToolbarButton
                 icon={Pilcrow}
@@ -262,8 +362,8 @@ function Toolbar({
                     }
                 />
             )}
-            {imageUpload && (
-                <ImageButton editor={editor} endpoint={imageUpload} />
+            {onImages && (
+                <ImageButton isUploading={isUploading} onSelect={onImages} />
             )}
             <ToolbarDivider />
             <ToolbarButton
@@ -370,56 +470,30 @@ function LinkButton({
 }
 
 function ImageButton({
-    editor,
-    endpoint,
+    isUploading,
+    onSelect,
 }: {
-    editor: Editor;
-    endpoint: RouteDefinition<'post'>;
+    isUploading: boolean;
+    onSelect: (files: File[]) => void;
 }) {
     const fileInput = useRef<HTMLInputElement>(null);
-    const [uploadError, setUploadError] = useState<string | null>(null);
-    const http = useHttp<{ image: File | null }, { url: string }>({
-        image: null,
-    });
-
-    const upload = async (file: File) => {
-        setUploadError(null);
-        http.transform(() => ({ image: file }));
-
-        try {
-            const { url } = await http.submit(endpoint);
-            editor
-                .chain()
-                .focus()
-                .setImage({ src: url, alt: file.name.replace(/\.[^.]+$/, '') })
-                .run();
-        } catch {
-            setUploadError(
-                'Gagal mengunggah gambar. Pastikan PNG, JPG, WebP, atau GIF maksimal 4 MB.',
-            );
-        } finally {
-            if (fileInput.current) {
-                fileInput.current.value = '';
-            }
-        }
-    };
 
     return (
         <>
             <input
                 ref={fileInput}
                 type="file"
-                accept=".png,.jpg,.jpeg,.webp,.gif"
+                multiple
+                accept={IMAGE_EXTENSIONS}
+                aria-label="Pilih gambar isi"
+                tabIndex={-1}
                 className="hidden"
                 onChange={(event) => {
-                    const file = event.target.files?.[0];
-
-                    if (file) {
-                        void upload(file);
-                    }
+                    onSelect([...(event.target.files ?? [])]);
+                    event.target.value = '';
                 }}
             />
-            {http.processing ? (
+            {isUploading ? (
                 <span className="flex size-8 items-center justify-center text-muted-foreground">
                     <Spinner />
                 </span>
@@ -430,14 +504,90 @@ function ImageButton({
                     onClick={() => fileInput.current?.click()}
                 />
             )}
-            {uploadError && (
-                <span
-                    role="alert"
-                    className="basis-full px-1 text-xs text-destructive"
-                >
-                    {uploadError}
-                </span>
-            )}
         </>
     );
+}
+
+function WordCount({ editor }: { editor: Editor }) {
+    const words = useEditorState({
+        editor,
+        selector: ({ editor: current }) =>
+            current.getText({ blockSeparator: ' ' }).match(/\S+/g)?.length ?? 0,
+    });
+
+    return (
+        <p className="border-t border-border px-4 py-2 text-right text-xs text-muted-foreground tabular-nums">
+            {words.toLocaleString('id-ID')} kata
+            {words > 0 && ` · ${readingMinutes(words)} menit baca`}
+        </p>
+    );
+}
+
+/** Uploads pasted, dropped, or picked images, then inserts them together at the given position or the cursor. */
+function useImageUpload(
+    editor: Editor | null,
+    endpoint: RouteDefinition<'post'> | undefined,
+) {
+    const http = useHttp<{ image: File | null }, { url: string }>({
+        image: null,
+    });
+
+    const upload = async (files: File[], position?: number) => {
+        if (!editor || !endpoint || files.length === 0) {
+            return;
+        }
+
+        if (http.processing) {
+            toast.info('Tunggu unggahan sebelumnya selesai.');
+
+            return;
+        }
+
+        const images: { type: 'image'; attrs: { src: string; alt: string } }[] =
+            [];
+
+        for (const file of files) {
+            if (
+                !IMAGE_TYPES.includes(file.type) ||
+                file.size > MAX_IMAGE_BYTES
+            ) {
+                toast.error(
+                    `${file.name} dilewati. Gunakan PNG, JPG, WebP, atau GIF maksimal 4 MB.`,
+                );
+
+                continue;
+            }
+
+            http.transform(() => ({ image: file }));
+
+            try {
+                const { url } = await http.submit(endpoint);
+                images.push({
+                    type: 'image',
+                    attrs: { src: url, alt: file.name.replace(/\.[^.]+$/, '') },
+                });
+            } catch {
+                toast.error(`${file.name} gagal diunggah. Coba lagi.`);
+            }
+        }
+
+        if (images.length === 0 || editor.isDestroyed) {
+            return;
+        }
+
+        // Inserts after the selection, because replacing it would delete a selected image.
+        editor
+            .chain()
+            .focus()
+            .insertContentAt(
+                Math.min(
+                    position ?? editor.state.selection.to,
+                    editor.state.doc.content.size,
+                ),
+                images,
+            )
+            .run();
+    };
+
+    return { upload, isUploading: http.processing };
 }

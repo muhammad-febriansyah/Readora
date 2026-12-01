@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\BookStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Flashcard;
@@ -11,6 +10,7 @@ use App\Models\Playlist;
 use App\Models\ReadingPlan;
 use App\Models\User;
 use App\Services\LeaderboardCache;
+use App\Services\ReadableBooks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 class LearningController extends Controller
 {
     private const int MAX_LIST_BOOKS = 100;
+
+    public function __construct(private ReadableBooks $readableBooks) {}
 
     /**
      * Flashcards, optionally only those due now.
@@ -56,7 +58,7 @@ class LearningController extends Controller
             $highlight = Highlight::query()->where('user_id', $request->user()->id)->find($validated['highlight_id']);
 
             if ($highlight === null) {
-                throw ValidationException::withMessages(['highlight_id' => 'Highlight tidak ditemukan.']);
+                throw ValidationException::withMessages(['highlight_id' => __('Highlight tidak ditemukan.')]);
             }
         }
 
@@ -92,7 +94,7 @@ class LearningController extends Controller
         $this->ensureOwner($request, $flashcard);
         $flashcard->delete();
 
-        return response()->json(['message' => 'Flashcard dihapus.']);
+        return response()->json(['message' => __('Flashcard dihapus.')]);
     }
 
     /**
@@ -102,7 +104,7 @@ class LearningController extends Controller
     {
         $playlists = Playlist::query()
             ->where('user_id', $request->user()->id)
-            ->with(['books' => fn ($query) => $query->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])->where('books.status', BookStatus::Published)])
+            ->with(['books' => fn ($query) => $this->readableBooks->onlyPublished($query->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])->getQuery())])
             ->latest('updated_at')
             ->get();
 
@@ -143,7 +145,7 @@ class LearningController extends Controller
         $this->ensureOwner($request, $playlist);
         $playlist->delete();
 
-        return response()->json(['message' => 'Playlist dihapus.']);
+        return response()->json(['message' => __('Playlist dihapus.')]);
     }
 
     /**
@@ -166,7 +168,7 @@ class LearningController extends Controller
     {
         $plans = ReadingPlan::query()
             ->where('user_id', $request->user()->id)
-            ->with(['books' => fn ($query) => $query->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])->where('books.status', BookStatus::Published)])
+            ->with(['books' => fn ($query) => $this->readableBooks->onlyPublished($query->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])->getQuery())])
             ->latest('updated_at')
             ->get();
 
@@ -195,6 +197,32 @@ class LearningController extends Controller
     }
 
     /**
+     * Change a reading plan. Books that stay keep their progress.
+     */
+    public function updateReadingPlan(Request $request, ReadingPlan $readingPlan): JsonResponse
+    {
+        $this->ensureOwner($request, $readingPlan);
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:120'],
+            'goal' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'target_date' => ['sometimes', 'nullable', 'date'],
+        ]);
+
+        DB::transaction(function () use ($request, $readingPlan, $validated): void {
+            $readingPlan->update($validated);
+
+            if ($request->has('book_ids')) {
+                $readingPlan->books()->sync($this->orderedBookLinks($request));
+            }
+        });
+
+        $readingPlan->load(['books' => fn ($query) => $this->readableBooks->onlyPublished($query->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])->getQuery())]);
+
+        return response()->json(['data' => $this->planData($readingPlan)]);
+    }
+
+    /**
      * Mark a book in a plan as done or not done.
      */
     public function toggleReadingPlanBook(Request $request, ReadingPlan $readingPlan, Book $book): JsonResponse
@@ -219,7 +247,7 @@ class LearningController extends Controller
         $this->ensureOwner($request, $readingPlan);
         $readingPlan->delete();
 
-        return response()->json(['message' => 'Rencana baca dihapus.']);
+        return response()->json(['message' => __('Rencana baca dihapus.')]);
     }
 
     /**
@@ -285,10 +313,10 @@ class LearningController extends Controller
             'book_ids.*' => ['integer', 'distinct'],
         ]);
         $bookIds = array_map('intval', $validated['book_ids'] ?? []);
-        $publishedCount = Book::query()->whereKey($bookIds)->where('status', BookStatus::Published)->count();
+        $publishedCount = Book::query()->whereKey($bookIds)->tap(fn ($query) => $this->readableBooks->onlyPublished($query))->count();
 
         if ($publishedCount !== count($bookIds)) {
-            throw ValidationException::withMessages(['book_ids' => 'Ada buku yang tidak tersedia.']);
+            throw ValidationException::withMessages(['book_ids' => __('Ada buku yang tidak tersedia.')]);
         }
 
         $links = [];

@@ -12,6 +12,10 @@ class AdminActivityLabels
      */
     private const array LABELS = [
         'admin.affiliates.update' => 'Mengubah afiliasi',
+        'admin.ai-token-costs.update' => 'Mengubah potongan token AI',
+        'admin.ai-top-ups.store' => 'Membuat paket top up AI',
+        'admin.ai-top-ups.update' => 'Mengubah paket top up AI',
+        'admin.ai-top-ups.destroy' => 'Menghapus paket top up AI',
         'admin.announcements.store' => 'Membuat pengumuman',
         'admin.announcements.destroy' => 'Menghapus pengumuman',
         'admin.authors.store' => 'Membuat penulis',

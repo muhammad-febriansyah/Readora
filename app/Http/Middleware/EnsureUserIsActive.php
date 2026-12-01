@@ -25,13 +25,13 @@ class EnsureUserIsActive
         }
 
         if ($request->is('api/*') || ($request->expectsJson() && ! $request->hasHeader('X-Inertia'))) {
-            return response()->json(['message' => self::MESSAGE], 403);
+            return response()->json(['message' => __(self::MESSAGE)], 403);
         }
 
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('login')->with('status', self::MESSAGE);
+        return to_route('login')->with('status', __(self::MESSAGE));
     }
 }

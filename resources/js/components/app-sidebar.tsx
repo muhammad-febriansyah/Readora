@@ -1,14 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
 import { index as transactionReport } from '@/actions/App/Http/Controllers/Admin/TransactionReportController';
+import { index as aiTopUpsIndex } from '@/actions/App/Http/Controllers/Admin/AiTopUpPackageController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
 import { index as bannersIndex } from '@/actions/App/Http/Controllers/Admin/BannerController';
 import { index as booksIndex } from '@/actions/App/Http/Controllers/Admin/BookController';
 import { index as categoriesIndex } from '@/actions/App/Http/Controllers/Admin/CategoryController';
+import { index as aiReportsIndex } from '@/actions/App/Http/Controllers/Admin/AiMessageReportController';
 import { index as commentsIndex } from '@/actions/App/Http/Controllers/Admin/CommentController';
 import { index as contentIndex } from '@/actions/App/Http/Controllers/Admin/ContentPageController';
 import { index as couponsIndex } from '@/actions/App/Http/Controllers/Admin/CouponController';
@@ -87,6 +89,7 @@ export function AppSidebar() {
                           { title: 'Banner', href: bannersIndex(), icon: GalleryHorizontal, isActive: url.startsWith('/admin/banners') },
                           { title: 'Pengumuman', href: announcementsIndex(), icon: Megaphone, isActive: url.startsWith('/admin/announcements') },
                           { title: 'Komentar', href: commentsIndex(), icon: MessageSquare, isActive: url.startsWith('/admin/comments') },
+                          { title: 'Laporan Libbi', href: aiReportsIndex(), icon: MessageCircleQuestion, isActive: url.startsWith('/admin/ai-reports') },
                           { title: 'Laporan Ringkasan', href: summaryReportsIndex(), icon: Flag, isActive: url.startsWith('/admin/summary-reports') },
                       ],
                   },
@@ -94,6 +97,7 @@ export function AppSidebar() {
                       label: 'Penjualan',
                       items: [
                           { title: 'Paket', href: plansIndex(), icon: BadgeCheck, isActive: url.startsWith('/admin/plans') },
+                          { title: 'Top Up AI', href: aiTopUpsIndex(), icon: Coins, isActive: url.startsWith('/admin/ai-top-ups') },
                           { title: 'Kupon', href: couponsIndex(), icon: TicketPercent, isActive: url.startsWith('/admin/coupons') },
                           { title: 'Order', href: ordersIndex(), icon: ReceiptText, isActive: url.startsWith('/admin/orders') },
                           { title: 'Refund', href: refundsIndex(), icon: RotateCcw, isActive: url.startsWith('/admin/refunds') },

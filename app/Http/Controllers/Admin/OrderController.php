@@ -27,7 +27,7 @@ class OrderController extends Controller
         ]);
 
         $orders = Order::query()
-            ->with(['user:id,name,email', 'plan:id,name'])
+            ->with(['user:id,name,email', 'plan:id,name', 'aiTopUpPackage:id,name'])
             ->when($filters['search'], function ($query, string $search): void {
                 $pattern = $this->likePattern($search);
 
@@ -56,6 +56,7 @@ class OrderController extends Controller
         $order->load([
             'user:id,name,email',
             'plan:id,name',
+            'aiTopUpPackage:id,name',
             'coupon:id,code',
             'membership:id,order_id,status,starts_at,ends_at,revoked_at',
             'payments:id,order_id,provider,provider_reference,provider_transaction_id,amount,status,paid_at,created_at',
@@ -65,6 +66,8 @@ class OrderController extends Controller
         return Inertia::render('admin/orders/show', [
             'order' => [
                 ...$this->orderRow($order),
+                'is_top_up' => $order->isTopUp(),
+                'ai_tokens' => $order->ai_tokens,
                 'subtotal' => $order->subtotal,
                 'discount' => $order->discount,
                 'coupon' => $order->coupon?->code,
@@ -106,7 +109,7 @@ class OrderController extends Controller
             'id' => $order->id,
             'order_number' => $order->order_number,
             'customer' => $order->user === null ? null : ['id' => $order->user->id, 'name' => $order->user->name, 'email' => $order->user->email],
-            'plan' => $order->plan->name,
+            'plan' => $order->itemName(),
             'total' => $order->total,
             'status' => $order->status->value,
             'paid_at' => $order->paid_at?->toIso8601String(),

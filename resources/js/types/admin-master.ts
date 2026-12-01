@@ -133,6 +133,19 @@ export type AdminGrantablePlan = {
     duration_days: number | null;
 };
 
+export type AdminAiTokenTransaction = {
+    id: number;
+    type: string;
+    label: string;
+    feature: string | null;
+    order: { id: number; order_number: string } | null;
+    amount: number;
+    balance_after: number;
+    created_at: string | null;
+};
+
+export type AdminUserAiTokens = { balance: number; transactions: AdminAiTokenTransaction[] };
+
 export type AdminUserDetailProps = {
     managedUser: AdminEditableUser & {
         two_factor_enabled: boolean;
@@ -141,6 +154,7 @@ export type AdminUserDetailProps = {
     };
     memberships: AdminUserMembership[];
     orders: AdminUserOrder[];
+    aiTokens: AdminUserAiTokens;
     plans: AdminGrantablePlan[];
     canChangeStatus: boolean;
     statusBlockedReason: string | null;
