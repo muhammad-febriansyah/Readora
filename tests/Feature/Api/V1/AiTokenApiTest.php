@@ -59,7 +59,7 @@ function setTokenRules(int $dailyLimit, int $messageCost = 2, int $deepDiveCost 
 function fakeTopUpServices(int $openAiStatus = 200): void
 {
     Http::fake([
-        'singapay.test/api/v1.0/access-token/b2b' => Http::response(['data' => ['access_token' => 'token-uji', 'expires_in' => '3600']]),
+        'singapay.test/api/v1.1/access-token/b2b' => Http::response(['data' => ['access_token' => 'token-uji', 'expires_in' => '3600']]),
         'singapay.test/api/v2.0/payment-link/*' => Http::response(['data' => ['payment_url' => 'https://pay.singapay.test/link']]),
         'api.openai.com/*' => Http::response([
             'status' => 'completed',

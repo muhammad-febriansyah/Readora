@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +32,7 @@ beforeEach(function () {
 function fakeSingaPay(): void
 {
     Http::fake([
-        'singapay.test/api/v1.0/access-token/b2b' => Http::response(['status' => 200, 'success' => true, 'data' => ['access_token' => 'token-uji', 'token_type' => 'Bearer', 'expires_in' => '3600']]),
+        'singapay.test/api/v1.1/access-token/b2b' => Http::response(['status' => 200, 'success' => true, 'data' => ['access_token' => 'token-uji', 'token_type' => 'Bearer', 'expires_in' => '3600']]),
         'singapay.test/api/v2.0/payment-link/*' => Http::response(['status' => 200, 'success' => true, 'data' => ['payment_url' => 'https://pay.singapay.test/b2b/link', 'status' => 'open']]),
     ]);
 }
@@ -301,4 +302,19 @@ test('deleting an account keeps its financial records', function () {
     $user->delete();
 
     expect($order->refresh()->user_id)->toBeNull();
+});
+
+test('the access token is requested with a signature dated in Jakarta time', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 18:30:00', 'UTC'));
+    fakeSingaPay();
+    $plan = MembershipPlan::factory()->create();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')->postJson(route('api.v1.orders.store'), ['plan' => $plan->slug])->assertCreated();
+
+    Http::assertSent(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/api/v1.1/access-token/b2b')
+        && $request['grant_type'] === 'client_credentials'
+        && $request->hasHeader('X-PARTNER-ID', 'partner-uji')
+        && $request->hasHeader('X-CLIENT-ID', 'client-uji')
+        && $request->hasHeader('X-Signature', hash_hmac('sha512', 'client-uji_'.SINGAPAY_TEST_SECRET.'_20261203', SINGAPAY_TEST_SECRET))
+        && ! $request->hasHeader('Authorization'));
 });

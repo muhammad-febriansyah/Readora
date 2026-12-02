@@ -35,8 +35,10 @@ return [
     ],
 
     'singapay' => [
-        'base_url' => env('SINGAPAY_BASE_URL', 'https://sandbox-payment-b2b.singapay.id'),
-        'partner_id' => env('SINGAPAY_PARTNER_ID'),
+        // An empty value falls back to the sandbox too, so a blank line in .env never breaks payments.
+        'base_url' => env('SINGAPAY_BASE_URL') ?: 'https://sandbox-payment-b2b.singapay.id',
+        // The merchant API key from the SingaPay dashboard, sent as the X-PARTNER-ID header.
+        'partner_id' => env('SINGAPAY_API_KEY') ?: env('SINGAPAY_PARTNER_ID'),
         'client_id' => env('SINGAPAY_CLIENT_ID'),
         'client_secret' => env('SINGAPAY_CLIENT_SECRET'),
         'account_id' => env('SINGAPAY_ACCOUNT_ID'),
