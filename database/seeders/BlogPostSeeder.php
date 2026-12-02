@@ -11,19 +11,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Fifteen Indonesian blog posts for trying the public blog locally. Running it again updates them
- * instead of adding copies, and the view counts are only set when a post is created.
+ * Fifteen Indonesian blog posts. Locally, running it again updates them instead of adding copies,
+ * and each new post gets a view count so the blog looks visited. With $onlyMissing, as
+ * SiteContentSeeder runs it on a live site, posts that exist are left alone and new ones start at
+ * zero views.
  *
  * Covers are free Unsplash photos (unsplash.com/license), stored in database/seeders/blog-covers so
  * seeding needs no network. The photo id of each one is kept below for credit.
  */
 class BlogPostSeeder extends Seeder
 {
-    public function run(): void
+    public function run(bool $onlyMissing = false): void
     {
-        DB::transaction(function (): void {
+        DB::transaction(function () use ($onlyMissing): void {
             foreach ($this->posts() as $post) {
-                $this->savePost($post);
+                $this->savePost($post, $onlyMissing);
             }
         });
     }
@@ -31,20 +33,25 @@ class BlogPostSeeder extends Seeder
     /**
      * @param  array{slug: string, photo: string, days_ago: int, views: int, title: string, excerpt: string, body: string}  $post
      */
-    private function savePost(array $post): void
+    private function savePost(array $post, bool $onlyMissing): void
     {
+        $page = ContentPage::query()->firstOrNew(['type' => ContentPageType::Blog, 'slug' => $post['slug']]);
+        $isNew = ! $page->exists;
+
+        if ($onlyMissing && ! $isNew) {
+            return;
+        }
+
         $coverPath = "content-covers/blog-{$post['slug']}.webp";
         Storage::disk('public')->put($coverPath, (string) file_get_contents(database_path("seeders/blog-covers/{$post['slug']}.webp")));
 
-        $page = ContentPage::query()->firstOrNew(['type' => ContentPageType::Blog, 'slug' => $post['slug']]);
-        $isNew = ! $page->exists;
         $page->fill([
             'cover_image_path' => $coverPath,
             'is_published' => true,
             'published_at' => now()->subDays($post['days_ago'])->setTime(8 + $post['days_ago'] % 9, ($post['days_ago'] * 7) % 60),
         ]);
 
-        if ($isNew) {
+        if ($isNew && ! $onlyMissing) {
             $page->forceFill(['views_count' => $post['views']]);
         }
 

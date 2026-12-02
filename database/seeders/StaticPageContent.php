@@ -3,10 +3,10 @@
 namespace Database\Seeders;
 
 /**
- * Draft static pages for RealisticDemoSeeder in every content language. They are drafts:
- * a lawyer should review the legal pages before the site goes live.
+ * The static pages of the website (privacy, terms, refund, about) in every content language.
+ * A lawyer should review the legal pages before the site goes live.
  */
-trait RealisticDemoPages
+trait StaticPageContent
 {
     /**
      * How each seeded body starts, per page and locale, so a later run can tell

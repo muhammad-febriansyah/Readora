@@ -6,8 +6,6 @@ use App\Enums\AffiliateStatus;
 use App\Enums\AiFeature;
 use App\Enums\AiTokenTransactionType;
 use App\Enums\CommentReactionType;
-use App\Enums\ContentLocale;
-use App\Enums\ContentPageType;
 use App\Enums\CouponType;
 use App\Enums\MembershipStatus;
 use App\Enums\OrderStatus;
@@ -24,7 +22,6 @@ use App\Models\Announcement;
 use App\Models\Banner;
 use App\Models\Book;
 use App\Models\Category;
-use App\Models\ContentPage;
 use App\Models\Coupon;
 use App\Models\Faq;
 use App\Models\MembershipPlan;
@@ -47,7 +44,7 @@ use RuntimeException;
 /**
  * Data that looks like a running business, for everything except books and summaries: readers,
  * plans, orders, payments, refunds, Libbi tokens, affiliates, reading activity, Libbi chats,
- * FAQs, testimonials, banners, draft static pages, and site settings other than the logo.
+ * FAQs, testimonials, banners, the static pages (see StaticPageSeeder), and site settings other than the logo.
  *
  * Readers get @readora.id addresses from a fixed list (see people()), so purge() and
  * readora:check-production can always find them again. Running it again changes nothing once
@@ -56,7 +53,6 @@ use RuntimeException;
 class RealisticDemoSeeder extends Seeder
 {
     use RealisticDemoContent;
-    use RealisticDemoPages;
 
     private const int SEED = 20261202;
 
@@ -155,7 +151,7 @@ class RealisticDemoSeeder extends Seeder
 
         $plans = $this->seedPlans();
         $this->seedMarketing();
-        $this->seedStaticPages();
+        $this->call(StaticPageSeeder::class, silent: true);
         $this->seedSiteSettings();
 
         if (User::query()->where('email', self::people()[0]['email'])->exists()) {
@@ -1011,28 +1007,6 @@ class RealisticDemoSeeder extends Seeder
      * written when it is missing, still a "Teks contoh" placeholder, or one this seeder wrote,
      * so text an admin wrote is kept.
      */
-    private function seedStaticPages(): void
-    {
-        foreach ($this->staticPages() as $slug => $translations) {
-            $page = ContentPage::query()->firstOrCreate(['type' => ContentPageType::Page, 'slug' => $slug], ['is_published' => true, 'published_at' => $this->now]);
-
-            foreach ($translations as $locale => $translation) {
-                $existing = $page->translations()->where('locale', $locale)->first();
-                $isSeeded = $existing === null
-                    || str_contains($existing->body, 'Teks contoh untuk pengembangan')
-                    || str_starts_with($existing->body, self::PAGE_OPENINGS[$slug][$locale]);
-
-                if ($isSeeded) {
-                    $page->translations()->updateOrCreate(['locale' => ContentLocale::from($locale)], $translation);
-                }
-            }
-
-            if (! $page->is_published) {
-                $page->update(['is_published' => true, 'published_at' => $page->published_at ?? $this->now]);
-            }
-        }
-    }
-
     /**
      * Site settings an admin would fill in, except the logo and favicon. Values an admin already set are kept.
      */
