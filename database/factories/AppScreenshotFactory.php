@@ -18,8 +18,8 @@ class AppScreenshotFactory extends Factory
     public function definition(): array
     {
         return [
-            'title' => fake()->words(2, true),
-            'caption' => fake()->sentence(),
+            'title' => ['id' => fake()->words(2, true)],
+            'caption' => ['id' => fake()->sentence()],
             'image_path' => 'app-screenshots/'.fake()->uuid().'.webp',
             'is_active' => true,
             'sort_order' => 0,

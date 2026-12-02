@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ContentLocale;
 use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
 use App\Models\AppScreenshot;
@@ -46,7 +47,7 @@ class AppScreenshotController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('admin/app-screenshots/form', ['screenshot' => null]);
+        return Inertia::render('admin/app-screenshots/form', ['screenshot' => null, 'locales' => $this->localeOptions()]);
     }
 
     /**
@@ -67,7 +68,7 @@ class AppScreenshotController extends Controller
      */
     public function edit(AppScreenshot $appScreenshot): Response
     {
-        return Inertia::render('admin/app-screenshots/form', ['screenshot' => $this->screenshotData($appScreenshot)]);
+        return Inertia::render('admin/app-screenshots/form', ['screenshot' => $this->screenshotData($appScreenshot), 'locales' => $this->localeOptions()]);
     }
 
     /**
@@ -100,23 +101,28 @@ class AppScreenshotController extends Controller
     {
         $request->merge(['is_active' => $request->boolean('is_active')]);
 
+        $locales = implode(',', ContentLocale::values());
         $validated = $request->validate([
-            'title' => ['required', 'string', 'max:80'],
-            'caption' => ['nullable', 'string', 'max:200'],
+            'title' => ['required', "array:{$locales}"],
+            'title.id' => ['required', 'string', 'max:80'],
+            'title.*' => ['nullable', 'string', 'max:80'],
+            'caption' => ['nullable', "array:{$locales}"],
+            'caption.*' => ['nullable', 'string', 'max:200'],
             'image' => [$screenshot->exists ? 'nullable' : 'required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:3072', 'dimensions:min_width=300,min_height=500'],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
         ], [
             'image.dimensions' => 'Gambar terlalu kecil. Pakai screenshot asli dari HP, minimal 300 × 500 piksel.',
-        ], ['title' => 'judul', 'caption' => 'keterangan', 'image' => 'gambar', 'sort_order' => 'urutan']);
+            'title.id.required' => 'Judul bahasa Indonesia wajib diisi.',
+        ], ['title.*' => 'judul', 'caption.*' => 'keterangan', 'image' => 'gambar', 'sort_order' => 'urutan']);
 
         $previousImage = $screenshot->exists ? $screenshot->image_path : null;
         $upload = $validated['image'] ?? null;
         $imagePath = $upload instanceof UploadedFile ? ($upload->store('app-screenshots', 'public') ?: $previousImage) : $previousImage;
 
         $screenshot->fill([
-            'title' => trim($validated['title']),
-            'caption' => filled($validated['caption'] ?? null) ? trim($validated['caption']) : null,
+            'title' => $this->filledTexts($validated['title']),
+            'caption' => $this->filledTexts($validated['caption'] ?? []) ?: null,
             'image_path' => $imagePath,
             'is_active' => $validated['is_active'],
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
@@ -128,14 +134,35 @@ class AppScreenshotController extends Controller
     }
 
     /**
-     * @return array{id: int, title: string, caption: ?string, image_url: string, is_active: bool, sort_order: int}
+     * Trimmed text per language, without the empty ones.
+     *
+     * @param  array<string, string|null>  $texts
+     * @return array<string, string>
+     */
+    private function filledTexts(array $texts): array
+    {
+        return array_filter(array_map(fn (?string $text): string => trim((string) $text), $texts), fn (string $text): bool => $text !== '');
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function localeOptions(): array
+    {
+        return array_map(fn (ContentLocale $locale): array => ['value' => $locale->value, 'label' => $locale->label()], ContentLocale::cases());
+    }
+
+    /**
+     * @return array{id: int, title: object, caption: object, display_title: string, display_caption: ?string, image_url: string, is_active: bool, sort_order: int}
      */
     private function screenshotData(AppScreenshot $screenshot): array
     {
         return [
             'id' => $screenshot->id,
-            'title' => $screenshot->title,
-            'caption' => $screenshot->caption,
+            'title' => (object) $screenshot->title,
+            'caption' => (object) ($screenshot->caption ?? []),
+            'display_title' => $screenshot->titleIn('id'),
+            'display_caption' => $screenshot->captionIn('id'),
             'image_url' => $screenshot->image_url,
             'is_active' => $screenshot->is_active,
             'sort_order' => $screenshot->sort_order,

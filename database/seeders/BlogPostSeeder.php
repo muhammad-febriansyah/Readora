@@ -11,16 +11,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Fifteen Indonesian blog posts. Locally, running it again updates them instead of adding copies,
+ * Fifteen blog posts, written in Indonesian with English and Malay versions in
+ * database/seeders/blog-posts. Locally, running it again updates them instead of adding copies,
  * and each new post gets a view count so the blog looks visited. With $onlyMissing, as
- * SiteContentSeeder runs it on a live site, posts that exist are left alone and new ones start at
- * zero views.
+ * SiteContentSeeder runs it on a live site, posts that exist only get the languages they lack,
+ * and new ones start at zero views.
  *
  * Covers are free Unsplash photos (unsplash.com/license), stored in database/seeders/blog-covers so
  * seeding needs no network. The photo id of each one is kept below for credit.
  */
 class BlogPostSeeder extends Seeder
 {
+    /**
+     * @var array<string, array<string, array{title: string, excerpt: string, body: string}>>
+     */
+    private array $versions = [];
+
     public function run(bool $onlyMissing = false): void
     {
         DB::transaction(function () use ($onlyMissing): void {
@@ -39,6 +45,8 @@ class BlogPostSeeder extends Seeder
         $isNew = ! $page->exists;
 
         if ($onlyMissing && ! $isNew) {
+            $this->saveOtherLanguages($page, $post['slug'], onlyMissing: true);
+
             return;
         }
 
@@ -61,6 +69,39 @@ class BlogPostSeeder extends Seeder
             ['content_page_id' => $page->id, 'locale' => ContentLocale::Indonesian],
             ['title' => $post['title'], 'excerpt' => $post['excerpt'], 'body' => $post['body']],
         );
+
+        $this->saveOtherLanguages($page, $post['slug'], $onlyMissing);
+    }
+
+    /**
+     * The English and Malay versions of a post. On a live site an existing version is kept as it is.
+     */
+    private function saveOtherLanguages(ContentPage $page, string $slug, bool $onlyMissing): void
+    {
+        foreach ([ContentLocale::English, ContentLocale::Malay] as $locale) {
+            $version = $this->versions($locale)[$slug] ?? null;
+
+            if ($version === null) {
+                continue;
+            }
+
+            $attributes = ['content_page_id' => $page->id, 'locale' => $locale];
+            $onlyMissing
+                ? ContentPageTranslation::query()->firstOrCreate($attributes, $version)
+                : ContentPageTranslation::query()->updateOrCreate($attributes, $version);
+        }
+    }
+
+    /**
+     * Posts of one language from database/seeders/blog-posts/{locale}.php, keyed by slug.
+     *
+     * @return array<string, array{title: string, excerpt: string, body: string}>
+     */
+    private function versions(ContentLocale $locale): array
+    {
+        $path = database_path("seeders/blog-posts/{$locale->value}.php");
+
+        return $this->versions[$locale->value] ??= is_file($path) ? require $path : [];
     }
 
     /**

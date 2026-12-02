@@ -39,7 +39,8 @@ test('the site content seeder fills a live site with pages, FAQs, posts, and scr
         ->and($posts)->toHaveCount(15)
         ->and($posts->sum('views_count'))->toBe(0)
         ->and($screenshots)->toHaveCount(6)
-        ->and($screenshots->first()->title)->toBe('Rekomendasi untukmu')
+        ->and($screenshots->first()->titleIn('id'))->toBe('Rekomendasi untukmu')
+        ->and($screenshots->first()->titleIn('en'))->toBe('Picked for you')
         ->and(User::query()->count())->toBe(0)
         ->and(Testimonial::query()->count())->toBe(0)
         ->and(Faq::query()->count())->toBe(10);
@@ -73,7 +74,7 @@ test('running the site content seeder again keeps what an admin changed', functi
 
     seedSiteContent($this);
 
-    expect($post->fresh()->translations()->value('title'))->toBe('Judul dari admin')
+    expect($post->fresh()->translations()->where('locale', ContentLocale::Indonesian)->value('title'))->toBe('Judul dari admin')
         ->and($post->fresh()->views_count)->toBe(42)
         ->and(ContentPage::query()->where('type', ContentPageType::Blog)->count())->toBe(15)
         ->and(AppScreenshot::query()->count())->toBe(1);

@@ -25,8 +25,8 @@ const columns: ColumnDef<AdminAppScreenshot>[] = [
             <Link href={edit(original.id)} className="flex items-center gap-3">
                 <img src={original.image_url} alt="" loading="lazy" className="h-16 w-8 shrink-0 rounded-md bg-background object-cover object-top" />
                 <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold hover:text-primary">{original.title}</span>
-                    {original.caption && <span className="line-clamp-1 text-xs text-muted-foreground">{original.caption}</span>}
+                    <span className="truncate font-semibold hover:text-primary">{original.display_title}</span>
+                    {original.display_caption && <span className="line-clamp-1 text-xs text-muted-foreground">{original.display_caption}</span>}
                 </span>
             </Link>
         ),
@@ -39,7 +39,7 @@ const columns: ColumnDef<AdminAppScreenshot>[] = [
         meta: { cellClassName: 'w-px' },
         cell: ({ row: { original } }) => (
             <RowActions
-                label={`Aksi screenshot ${original.title}`}
+                label={`Aksi screenshot ${original.display_title}`}
                 actions={[
                     { label: 'Edit', icon: Pencil, href: edit(original.id) },
                     {
@@ -48,7 +48,7 @@ const columns: ColumnDef<AdminAppScreenshot>[] = [
                         isDestructive: true,
                         confirm: {
                             title: 'Hapus screenshot ini?',
-                            description: `Screenshot "${original.title}" dan gambarnya akan terhapus permanen.`,
+                            description: `Screenshot "${original.display_title}" dan gambarnya akan terhapus permanen.`,
                             confirmLabel: 'Hapus screenshot',
                             onConfirm: () => router.delete(destroy.url(original.id), { preserveScroll: true }),
                         },

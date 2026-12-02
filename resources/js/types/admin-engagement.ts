@@ -166,8 +166,10 @@ export type AdminFaqFormProps = {
 
 export type AdminAppScreenshot = {
     id: number;
-    title: string;
-    caption: string | null;
+    title: LocalizedValues;
+    caption: LocalizedValues;
+    display_title: string;
+    display_caption: string | null;
     image_url: string;
     is_active: boolean;
     sort_order: number;
@@ -181,4 +183,5 @@ export type AdminAppScreenshotsPageProps = {
 
 export type AdminAppScreenshotFormProps = {
     screenshot: AdminAppScreenshot | null;
+    locales: AdminLocaleOption[];
 };

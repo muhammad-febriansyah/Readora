@@ -92,7 +92,7 @@ class LandingController extends Controller
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get()
-                ->map(fn (AppScreenshot $screenshot): array => ['id' => $screenshot->id, 'title' => $screenshot->title, 'caption' => $screenshot->caption, 'image_url' => $screenshot->image_url])
+                ->map(fn (AppScreenshot $screenshot): array => ['id' => $screenshot->id, 'title' => $screenshot->titleIn($locale->value), 'caption' => $screenshot->captionIn($locale->value), 'image_url' => $screenshot->image_url])
                 ->values(),
             'sample' => $sample->find($locale),
             'affiliateCommission' => $commission->default(),
