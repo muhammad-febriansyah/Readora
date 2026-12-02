@@ -13,6 +13,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
+use App\Enums\SettingGroup;
 use App\Enums\SummaryReportCategory;
 use App\Enums\SummaryReportStatus;
 use App\Enums\UserRole;
@@ -32,6 +33,7 @@ use App\Models\SummaryTranslation;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Repositories\SettingRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -45,7 +47,7 @@ use RuntimeException;
 /**
  * Data that looks like a running business, for everything except books and summaries: readers,
  * plans, orders, payments, refunds, Libbi tokens, affiliates, reading activity, Libbi chats,
- * FAQs, testimonials, banners, and draft legal pages.
+ * FAQs, testimonials, banners, draft static pages, and site settings other than the logo.
  *
  * Readers get @readora.id addresses from a fixed list (see people()), so purge() and
  * readora:check-production can always find them again. Running it again changes nothing once
@@ -54,6 +56,7 @@ use RuntimeException;
 class RealisticDemoSeeder extends Seeder
 {
     use RealisticDemoContent;
+    use RealisticDemoPages;
 
     private const int SEED = 20261202;
 
@@ -152,7 +155,8 @@ class RealisticDemoSeeder extends Seeder
 
         $plans = $this->seedPlans();
         $this->seedMarketing();
-        $this->seedLegalPages();
+        $this->seedStaticPages();
+        $this->seedSiteSettings();
 
         if (User::query()->where('email', self::people()[0]['email'])->exists()) {
             return;
@@ -1003,50 +1007,73 @@ class RealisticDemoSeeder extends Seeder
     }
 
     /**
-     * Draft legal pages in Indonesian, replacing the "Teks contoh" placeholders. An admin's own text is kept.
+     * Draft privacy, terms, refund, and about pages in every language. A translation is only
+     * written when it is missing, still a "Teks contoh" placeholder, or one this seeder wrote,
+     * so text an admin wrote is kept.
      */
-    private function seedLegalPages(): void
+    private function seedStaticPages(): void
     {
-        foreach ($this->legalPages() as $slug => $page) {
-            $contentPage = ContentPage::query()->firstOrCreate(['type' => ContentPageType::Page, 'slug' => $slug], ['is_published' => true, 'published_at' => $this->now]);
-            $placeholders = $contentPage->translations()->where('body', 'like', '%Teks contoh untuk pengembangan%');
+        foreach ($this->staticPages() as $slug => $translations) {
+            $page = ContentPage::query()->firstOrCreate(['type' => ContentPageType::Page, 'slug' => $slug], ['is_published' => true, 'published_at' => $this->now]);
 
-            if ($contentPage->translations()->exists() && ! (clone $placeholders)->exists()) {
-                continue;
+            foreach ($translations as $locale => $translation) {
+                $existing = $page->translations()->where('locale', $locale)->first();
+                $isSeeded = $existing === null
+                    || str_contains($existing->body, 'Teks contoh untuk pengembangan')
+                    || str_starts_with($existing->body, self::PAGE_OPENINGS[$slug][$locale]);
+
+                if ($isSeeded) {
+                    $page->translations()->updateOrCreate(['locale' => ContentLocale::from($locale)], $translation);
+                }
             }
 
-            $indonesian = $contentPage->translations()->where('locale', ContentLocale::Indonesian)->first();
-            (clone $placeholders)->where('locale', '!=', ContentLocale::Indonesian->value)->delete();
-
-            if ($indonesian === null || str_contains($indonesian->body, 'Teks contoh untuk pengembangan')) {
-                $contentPage->translations()->updateOrCreate(['locale' => ContentLocale::Indonesian], ['title' => $page['title'], 'excerpt' => $page['excerpt'], 'body' => $page['body']]);
+            if (! $page->is_published) {
+                $page->update(['is_published' => true, 'published_at' => $page->published_at ?? $this->now]);
             }
-            $contentPage->update(['is_published' => true, 'published_at' => $contentPage->published_at ?? $this->now]);
         }
     }
 
     /**
-     * @return array<string, array{title: string, excerpt: string, body: string}>
+     * Site settings an admin would fill in, except the logo and favicon. Values an admin already set are kept.
      */
-    private function legalPages(): array
+    private function seedSiteSettings(): void
     {
-        return [
-            'privacy' => [
-                'title' => 'Kebijakan Privasi',
-                'excerpt' => 'Data apa yang kami kumpulkan, untuk apa, dan bagaimana kamu bisa mengaturnya.',
-                'body' => '<p>Kebijakan ini menjelaskan bagaimana Readora mengumpulkan, memakai, dan melindungi data pribadimu saat memakai aplikasi dan situs readora.id.</p><h2>Data yang kami kumpulkan</h2><ul><li>Data akun: nama, alamat email, nomor telepon jika kamu mengisinya, dan foto profil.</li><li>Data penggunaan: buku yang dibaca, progres, sorotan, catatan, flashcard, dan riwayat percakapan dengan Libbi.</li><li>Data transaksi: paket yang dibeli, nominal, dan status pembayaran. Data kartu atau rekening tidak kami simpan; pembayaran diproses oleh SingaPay.</li><li>Data perangkat: jenis perangkat, versi aplikasi, dan token notifikasi.</li></ul><h2>Untuk apa data dipakai</h2><ul><li>Menyediakan layanan, termasuk menyimpan progres dan menyinkronkannya antarperangkat.</li><li>Memberi rekomendasi buku sesuai minat.</li><li>Memproses pembayaran, refund, dan komisi afiliasi.</li><li>Menjawab pertanyaan ke Libbi. Pertanyaanmu dikirim ke penyedia model AI hanya untuk membuat jawaban.</li></ul><h2>Berbagi data</h2><p>Kami tidak menjual data pribadi. Data hanya dibagikan ke penyedia layanan yang membantu kami menjalankan Readora, seperti penyedia pembayaran, hosting, dan model AI, sebatas yang diperlukan.</p><h2>Hak kamu</h2><p>Kamu dapat melihat, mengubah, mengunduh, atau menghapus akun beserta datanya melalui menu Profil di aplikasi, atau dengan menghubungi kami.</p><h2>Hubungi kami</h2><p>Pertanyaan tentang privasi dapat dikirim ke tim Readora melalui menu Bantuan di aplikasi.</p>',
+        $settings = app(SettingRepository::class);
+        $values = [
+            SettingGroup::General->value => [
+                'tagline' => 'Read more. Know more. Grow more.',
+                'description' => 'Ringkasan buku terbaik dalam 3, 5, dan 10 menit, dalam teks dan audio, dengan Libbi untuk bertanya tentang isinya.',
+                'contact_phone' => '+62 21 5089 7700',
+                'address' => 'Jl. Kemang Raya No. 21, Mampang Prapatan, Jakarta Selatan 12730',
+                'footer_text' => 'Ringkasan buku dalam teks dan audio untuk pembaca yang sibuk. Tersedia dalam bahasa Indonesia, English, dan Melayu.',
             ],
-            'terms' => [
-                'title' => 'Syarat Layanan',
-                'excerpt' => 'Ketentuan memakai Readora, termasuk akun, paket member, dan konten.',
-                'body' => '<p>Dengan membuat akun atau memakai Readora, kamu menyetujui syarat berikut.</p><h2>Akun</h2><ul><li>Kamu bertanggung jawab menjaga kerahasiaan kata sandi.</li><li>Satu akun untuk satu orang. Paket Keluarga memakai undangan agar setiap anggota punya akun sendiri.</li></ul><h2>Paket member</h2><ul><li>Paket berlaku sesuai durasi yang tertera saat pembelian dan tidak diperpanjang otomatis.</li><li>Harga dapat berubah sewaktu-waktu, tetapi tidak memengaruhi paket yang sudah dibayar.</li></ul><h2>Konten</h2><p>Ringkasan di Readora ditulis untuk membantu memahami gagasan utama buku dan tidak menggantikan buku aslinya. Konten tidak boleh disalin, dijual kembali, atau disebarluaskan tanpa izin.</p><h2>Komunitas</h2><p>Komentar harus sopan dan tidak mengandung promosi, ujaran kebencian, atau bocoran isi tanpa peringatan. Kami dapat menyembunyikan komentar yang melanggar.</p><h2>Libbi</h2><p>Jawaban Libbi dibuat oleh AI dan dapat keliru. Gunakan dengan pertimbanganmu sendiri, terutama untuk keputusan keuangan atau kesehatan.</p><h2>Perubahan</h2><p>Kami dapat memperbarui syarat ini. Perubahan penting akan diberitahukan melalui aplikasi.</p>',
+            SettingGroup::Contact->value => [
+                'email' => 'halo@readora.id',
+                'whatsapp' => '6281234567890',
             ],
-            'refund' => [
-                'title' => 'Kebijakan Refund',
-                'excerpt' => 'Kapan dan bagaimana kamu bisa meminta pengembalian dana.',
-                'body' => '<p>Kami ingin kamu puas dengan Readora. Jika paket tidak sesuai harapan, kamu dapat mengajukan refund dengan ketentuan berikut.</p><h2>Syarat pengajuan</h2><ul><li>Diajukan paling lambat 7 hari setelah pembayaran berhasil.</li><li>Diajukan dari halaman pesanan di aplikasi, disertai alasan singkat.</li><li>Pembelian token Libbi yang sudah dipakai tidak dapat dikembalikan.</li></ul><h2>Proses</h2><p>Tim kami meninjau setiap pengajuan secara manual. Selama ditinjau, akses paket tetap aktif. Jika disetujui, dana dikembalikan ke metode pembayaran asal dan akses paket dihentikan.</p><h2>Pembayaran ganda</h2><p>Jika kamu tidak sengaja membayar dua kali, pembayaran kedua selalu kami kembalikan penuh.</p>',
+            SettingGroup::Seo->value => [
+                'meta_title' => 'Readora: Ringkasan Buku dalam Teks dan Audio',
+                'meta_description' => 'Baca dan dengarkan inti buku terbaik dalam 3, 5, atau 10 menit. Tersedia dalam bahasa Indonesia, English, dan Melayu.',
+                'meta_keywords' => 'ringkasan buku, audiobook, buku bisnis, pengembangan diri, keuangan pribadi, readora',
+            ],
+            SettingGroup::Social->value => [
+                'instagram' => 'https://instagram.com/readora.id',
+                'tiktok' => 'https://tiktok.com/@readora.id',
+                'youtube' => 'https://youtube.com/@readora.id',
+                'x' => 'https://x.com/readora_id',
+                'linkedin' => 'https://linkedin.com/company/readora-id',
             ],
         ];
+
+        foreach ($values as $group => $groupValues) {
+            $settingGroup = SettingGroup::from($group);
+            $current = $settings->group($settingGroup);
+            $missing = array_filter($groupValues, fn (string $value, string $key): bool => blank($current[$key] ?? null), ARRAY_FILTER_USE_BOTH);
+
+            if ($missing !== []) {
+                $settings->save($settingGroup, $missing);
+            }
+        }
     }
 
     /**

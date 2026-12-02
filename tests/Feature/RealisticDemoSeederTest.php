@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\ContentPageType;
 use App\Enums\OrderStatus;
 use App\Enums\RefundStatus;
+use App\Enums\SettingGroup;
 use App\Models\Book;
 use App\Models\Category;
+use App\Models\ContentPage;
 use App\Models\Faq;
 use App\Models\Membership;
 use App\Models\Order;
@@ -11,6 +14,7 @@ use App\Models\Payment;
 use App\Models\RefundRequest;
 use App\Models\Testimonial;
 use App\Models\User;
+use App\Repositories\SettingRepository;
 use Database\Seeders\RealisticDemoSeeder;
 
 beforeEach(function () {
@@ -62,4 +66,30 @@ test('the demo seeder refuses to run in production', function () {
 
     expect(fn () => app(RealisticDemoSeeder::class)->setContainer($this->app)->__invoke())->toThrow(RuntimeException::class)
         ->and(User::query()->count())->toBe(1);
+});
+
+test('the demo seeder fills the site settings except the logo and keeps what an admin set', function () {
+    $settings = app(SettingRepository::class);
+    $settings->save(SettingGroup::Contact, ['email' => 'tim@readora.id']);
+
+    $this->seed(RealisticDemoSeeder::class);
+
+    expect($settings->group(SettingGroup::Contact))->toBe(['email' => 'tim@readora.id', 'whatsapp' => '6281234567890'])
+        ->and($settings->group(SettingGroup::General)['tagline'])->toBe('Read more. Know more. Grow more.')
+        ->and($settings->group(SettingGroup::Social)['instagram'])->toBe('https://instagram.com/readora.id')
+        ->and($settings->branding()['logo_url'])->toBeNull();
+});
+
+test('the demo seeder writes the static pages in every language but keeps text an admin wrote', function () {
+    $privacy = ContentPage::query()->firstOrCreate(['type' => ContentPageType::Page, 'slug' => 'privacy'], ['is_published' => true]);
+    $privacy->translations()->updateOrCreate(['locale' => 'id'], ['title' => 'Privasi', 'body' => '<p>Teks resmi dari tim legal.</p>']);
+
+    $this->seed(RealisticDemoSeeder::class);
+
+    $pages = ContentPage::query()->where('type', ContentPageType::Page)->with('translations')->get()->keyBy('slug');
+
+    expect($pages->keys()->sort()->values()->all())->toBe(['privacy', 'refund', 'tentang', 'terms'])
+        ->and($pages->every(fn (ContentPage $page): bool => $page->translations->count() === 3))->toBeTrue()
+        ->and($pages['privacy']->translations->firstWhere('locale.value', 'id')->body)->toBe('<p>Teks resmi dari tim legal.</p>')
+        ->and($pages['privacy']->translations->firstWhere('locale.value', 'en')->title)->toBe('Privacy Policy');
 });
