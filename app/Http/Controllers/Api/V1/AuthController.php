@@ -30,13 +30,16 @@ class AuthController extends Controller
      */
     public function register(Request $request, CreateNewUser $createUser): JsonResponse
     {
-        $request->validate(['device_name' => ['required', 'string', 'max:100']]);
+        $device = $request->validate([
+            'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
+        ]);
 
         $user = $createUser->create($request->only(['name', 'email', 'password', 'password_confirmation']));
 
         event(new Registered($user));
 
-        return $this->tokenResponse($user, $request->string('device_name')->toString(), 201);
+        return $this->tokenResponse($user, $device['device_name'], $device['device_id'] ?? null, 201);
     }
 
     /**
@@ -48,6 +51,7 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
             'code' => ['nullable', 'string', 'max:10'],
             'recovery_code' => ['nullable', 'string', 'max:64'],
         ]);
@@ -62,11 +66,18 @@ class AuthController extends Controller
             return response()->json(['message' => __('Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.')], 403);
         }
 
+        if ($this->isSignedInElsewhere($user, $credentials['device_id'] ?? null)) {
+            return response()->json([
+                'message' => __('Akun ini sedang dipakai di perangkat lain. Keluar dulu dari perangkat itu, atau atur ulang kata sandi untuk mengeluarkan semua perangkat.'),
+                'code' => 'signed_in_elsewhere',
+            ], 409);
+        }
+
         if ($user->hasEnabledTwoFactorAuthentication()) {
             $this->verifyTwoFactor($user, $credentials['code'] ?? null, $credentials['recovery_code'] ?? null, $twoFactor);
         }
 
-        return $this->tokenResponse($user, $credentials['device_name']);
+        return $this->tokenResponse($user, $credentials['device_name'], $credentials['device_id'] ?? null);
     }
 
     /**
@@ -169,9 +180,26 @@ class AuthController extends Controller
         throw ValidationException::withMessages(['code' => __('Kode autentikasi dua faktor wajib dan harus benar.')]);
     }
 
-    private function tokenResponse(User $user, string $deviceName, int $status = 200): JsonResponse
+    /**
+     * An account may be signed in on one device. Tokens of this same install are
+     * replaced, so a phone that lost its token can sign in again; expired ones no
+     * longer count.
+     */
+    private function isSignedInElsewhere(User $user, ?string $deviceId): bool
+    {
+        $user->tokens()->where('expires_at', '<=', now())->delete();
+
+        if ($deviceId !== null) {
+            $user->tokens()->where('device_id', $deviceId)->delete();
+        }
+
+        return $user->tokens()->exists();
+    }
+
+    private function tokenResponse(User $user, string $deviceName, ?string $deviceId, int $status = 200): JsonResponse
     {
         $token = $user->createToken($deviceName, ['*'], now()->addDays(self::TOKEN_LIFETIME_DAYS));
+        $token->accessToken->forceFill(['device_id' => $deviceId])->save();
 
         return response()->json([
             'token' => $token->plainTextToken,

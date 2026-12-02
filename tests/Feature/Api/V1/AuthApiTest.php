@@ -37,6 +37,54 @@ test('members can log in, use the token, and log out', function () {
     expect($user->tokens()->count())->toBe(0);
 });
 
+test('a second device cannot sign in while the first one is signed in', function () {
+    $user = User::factory()->create();
+    $login = fn (string $deviceId) => $this->postJson(route('api.v1.auth.login'), [
+        'email' => $user->email,
+        'password' => 'password',
+        'device_name' => 'Readora android',
+        'device_id' => $deviceId,
+    ]);
+
+    $firstToken = $login('phone-one')->assertOk()->json('token');
+
+    $login('phone-two')->assertConflict()->assertJsonPath('code', 'signed_in_elsewhere');
+    expect($user->tokens()->pluck('device_id')->all())->toBe(['phone-one']);
+
+    // Signing out on the first phone frees the account.
+    $this->withToken($firstToken)->postJson(route('api.v1.auth.logout'))->assertOk();
+    $this->app['auth']->forgetGuards();
+    $login('phone-two')->assertOk();
+});
+
+test('the same device can sign in again and replaces its old token', function () {
+    $user = User::factory()->create();
+    $payload = ['email' => $user->email, 'password' => 'password', 'device_name' => 'Readora iOS', 'device_id' => 'phone-one'];
+
+    $this->postJson(route('api.v1.auth.login'), $payload)->assertOk();
+    $this->postJson(route('api.v1.auth.login'), $payload)->assertOk();
+
+    expect($user->tokens()->count())->toBe(1);
+});
+
+test('an expired token does not keep a new device out', function () {
+    $user = User::factory()->create();
+    $user->createToken('old phone', ['*'], now()->subDay());
+
+    $this->postJson(route('api.v1.auth.login'), ['email' => $user->email, 'password' => 'password', 'device_name' => 'Readora iOS'])->assertOk();
+
+    expect($user->tokens()->count())->toBe(1);
+});
+
+test('the second device learns nothing before the password is right', function () {
+    $user = User::factory()->create();
+    $user->createToken('first phone');
+
+    $this->postJson(route('api.v1.auth.login'), ['email' => $user->email, 'password' => 'salah', 'device_name' => 'Readora iOS'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});
+
 test('wrong credentials are rejected', function () {
     $user = User::factory()->create();
 

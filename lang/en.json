@@ -78,5 +78,6 @@
     "kategori": "category",
     "pesan": "message",
     "Laporan terkirim.": "Report sent.",
-    "Setujui aturan afiliasi dulu.": "Accept the affiliate rules first."
+    "Setujui aturan afiliasi dulu.": "Accept the affiliate rules first.",
+    "Akun ini sedang dipakai di perangkat lain. Keluar dulu dari perangkat itu, atau atur ulang kata sandi untuk mengeluarkan semua perangkat.": "This account is in use on another device. Sign out there first, or reset your password to sign out every device."
 }
