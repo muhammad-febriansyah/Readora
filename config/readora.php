@@ -49,4 +49,52 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Price Comparison
+    |--------------------------------------------------------------------------
+    |
+    | Other reading services shown next to Readora on the landing page. The
+    | Readora column comes from the active plans. Check every price on the
+    | other service's own site before publishing and update "checked_at",
+    | which the page shows under the table. An empty list hides the table.
+    |
+    | Each feature is true, false, or null when it is not known (shown as "-").
+    |
+    */
+
+    'price_comparison' => [
+        'checked_at' => '2026-12-02',
+        'competitors' => [
+            [
+                'name' => 'Blinkist',
+                'price' => 1500000,
+                'period' => 'tahun',
+                'features' => ['indonesian' => false, 'local_content' => false, 'audio' => true, 'one_time' => false],
+                'note' => null,
+            ],
+            [
+                'name' => 'Headway',
+                'price' => 1200000,
+                'period' => 'tahun',
+                'features' => ['indonesian' => false, 'local_content' => false, 'audio' => true, 'one_time' => false],
+                'note' => null,
+            ],
+            [
+                'name' => 'Audible',
+                'price' => 1800000,
+                'period' => 'tahun',
+                'features' => ['indonesian' => false, 'local_content' => false, 'audio' => true, 'one_time' => false],
+                'note' => 'Buku utuh, bukan ringkasan',
+            ],
+            [
+                'name' => 'Gramedia Digital',
+                'price' => 1200000,
+                'period' => 'tahun',
+                'features' => ['indonesian' => true, 'local_content' => true, 'audio' => false, 'one_time' => false],
+                'note' => 'Buku utuh, bukan ringkasan',
+            ],
+        ],
+    ],
+
 ];

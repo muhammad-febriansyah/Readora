@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Repositories\BookRepository;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -11,13 +10,11 @@ use Inertia\Response;
 class HomeController extends Controller
 {
     /**
-     * Show the development book catalog, or send visitors to the admin login outside development.
+     * Show the crawled book catalog, which only exists while developing.
      */
-    public function __invoke(Request $request, BookRepository $books): Response|RedirectResponse
+    public function __invoke(Request $request, BookRepository $books): Response
     {
-        if (! config('services.ringkaspaham.enabled')) {
-            return to_route($request->user() ? 'dashboard' : 'login');
-        }
+        abort_unless(config('services.ringkaspaham.enabled'), 404);
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],

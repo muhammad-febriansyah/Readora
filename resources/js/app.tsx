@@ -12,7 +12,8 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${siteName()}` : siteName()),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
+            case ['welcome', 'landing', 'page'].includes(name):
+            case name.startsWith('blog/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

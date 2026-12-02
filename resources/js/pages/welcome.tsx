@@ -5,7 +5,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { dashboard, home, login, register } from '@/routes';
+import { catalog, dashboard, login, register } from '@/routes';
 import type { Book, BookCategory, Paginated } from '@/types';
 
 /** Props that change with the search, category, and page. The category list and total stay as loaded. */
@@ -49,7 +49,7 @@ function catalogUrl(filters: Partial<CatalogFilters> & { page?: number }): strin
         query.page = filters.page;
     }
 
-    return home.url({ query });
+    return catalog.url({ query });
 }
 
 export default function Welcome({ books, categories, totalBooks, filters }: WelcomeProps) {
@@ -88,7 +88,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
             <div className="min-h-screen bg-background text-foreground">
                 <header className="sticky top-0 z-20 bg-card/90 backdrop-blur">
                     <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                        <Link href={home()} className="flex items-center gap-2.5">
+                        <Link href={catalog()} className="flex items-center gap-2.5">
                             {site.logo_url ? (
                                 <img src={site.logo_url} alt="" className="size-9 rounded-lg object-contain" />
                             ) : (
@@ -174,7 +174,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                         </p>
                         {hasFilters && (
                             <Link
-                                href={home()}
+                                href={catalog()}
                                 onClick={() => setSearch('')}
                                 className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
                             >

@@ -35,14 +35,22 @@ use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\TransactionReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserMembershipController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BookContentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LandingController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\PaymentReturnController;
 use App\Http\Middleware\LogAdminActivity;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', HomeController::class)->name('home');
+Route::get('/', LandingController::class)->name('home');
+Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
+Route::get('halaman/{slug}', PageController::class)->name('pages.show');
+// The crawled book catalog, only while developing.
+Route::get('katalog', HomeController::class)->name('catalog');
 // SingaPay sends the payer here after paying; the page only leads back to the app.
 Route::get('bayar/selesai/{order}', PaymentReturnController::class)->whereNumber('order')->name('payment.return');
 Route::get('books/{slug}/content', BookContentController::class)->name('books.content');

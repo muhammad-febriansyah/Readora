@@ -23,6 +23,12 @@ export default defineConfig({
                         { weight: 700, style: 'normal' },
                     ],
                 }),
+                // Long-form reading font for blog articles, only downloaded on pages that use it.
+                google('Literata', {
+                    weights: [400, 600],
+                    styles: ['normal', 'italic'],
+                    preload: false,
+                }),
             ],
         }),
         inertia(),
