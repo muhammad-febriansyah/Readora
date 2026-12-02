@@ -38,6 +38,23 @@ class AiTokenCosts
     }
 
     /**
+     * Every feature with its cost, for the admin pages.
+     *
+     * @return list<array{key: string, label: string, description: string, cost: int}>
+     */
+    public function features(): array
+    {
+        $costs = $this->all();
+
+        return array_map(fn (AiFeature $feature): array => [
+            'key' => $feature->value,
+            'label' => $feature->label(),
+            'description' => $feature->description(),
+            'cost' => $costs[$feature->value],
+        ], AiFeature::cases());
+    }
+
+    /**
      * @param  array<string, int|string>  $costs
      */
     public function save(array $costs): void

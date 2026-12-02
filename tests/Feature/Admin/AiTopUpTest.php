@@ -28,6 +28,7 @@ test('non admins cannot manage ai top-ups', function () {
     $this->post(route('admin.ai-top-ups.store'), topUpPayload())->assertForbidden();
     $this->put(route('admin.ai-top-ups.update', $package), topUpPayload())->assertForbidden();
     $this->delete(route('admin.ai-top-ups.destroy', $package))->assertForbidden();
+    $this->get(route('admin.ai-token-costs.edit'))->assertForbidden();
     $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => 5, 'deep_dive' => 5])->assertForbidden();
 
     expect(AiTopUpPackage::query()->pluck('id')->all())->toBe([$package->id]);
@@ -84,13 +85,13 @@ test('the list can be searched and sorted', function () {
 });
 
 test('token costs start at their defaults and can be changed, including to free', function () {
-    $this->get(route('admin.ai-top-ups.index'))->assertInertia(fn (Assert $page) => $page
+    $this->get(route('admin.ai-token-costs.edit'))->assertInertia(fn (Assert $page) => $page->component('admin/ai-token-costs/edit')
         ->where('features.0.key', 'assistant_message')->where('features.0.cost', 1)
         ->where('features.1.key', 'deep_dive')->where('features.1.cost', 0));
 
-    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => '0', 'deep_dive' => '10'])->assertSessionHasNoErrors();
+    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => '0', 'deep_dive' => '10'])->assertSessionHasNoErrors()->assertRedirect(route('admin.ai-token-costs.edit'));
 
-    $this->get(route('admin.ai-top-ups.index'))->assertInertia(fn (Assert $page) => $page->where('features.0.cost', 0)->where('features.1.cost', 10));
+    $this->get(route('admin.ai-token-costs.edit'))->assertInertia(fn (Assert $page) => $page->where('features.0.cost', 0)->where('features.1.cost', 10));
 });
 
 test('changing token costs keeps the other ai settings', function () {

@@ -1,9 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, BadgeMinus, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
 import { index as transactionReport } from '@/actions/App/Http/Controllers/Admin/TransactionReportController';
+import { edit as editAiTokenCosts } from '@/actions/App/Http/Controllers/Admin/AiTokenCostController';
 import { index as aiTopUpsIndex } from '@/actions/App/Http/Controllers/Admin/AiTopUpPackageController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
@@ -98,6 +99,7 @@ export function AppSidebar() {
                       items: [
                           { title: 'Paket', href: plansIndex(), icon: BadgeCheck, isActive: url.startsWith('/admin/plans') },
                           { title: 'Top Up AI', href: aiTopUpsIndex(), icon: Coins, isActive: url.startsWith('/admin/ai-top-ups') },
+                          { title: 'Potongan Token', href: editAiTokenCosts(), icon: BadgeMinus, isActive: url.startsWith('/admin/ai-token-costs') },
                           { title: 'Kupon', href: couponsIndex(), icon: TicketPercent, isActive: url.startsWith('/admin/coupons') },
                           { title: 'Order', href: ordersIndex(), icon: ReceiptText, isActive: url.startsWith('/admin/orders') },
                           { title: 'Refund', href: refundsIndex(), icon: RotateCcw, isActive: url.startsWith('/admin/refunds') },

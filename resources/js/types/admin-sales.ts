@@ -90,8 +90,9 @@ export type AdminAiTopUpsPageProps = {
     packages: Paginated<AdminAiTopUpPackage>;
     filters: AdminListFilters;
     pageSizes: number[];
-    features: AdminAiFeature[];
 };
+
+export type AdminAiTokenCostsProps = { features: AdminAiFeature[] };
 
 export type AdminAiTopUpFormProps = {
     package: AdminAiTopUpPackage | null;

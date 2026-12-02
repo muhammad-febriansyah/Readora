@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\AiFeature;
 use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveAiTopUpPackageRequest;
@@ -20,7 +19,7 @@ class AiTopUpPackageController extends Controller
     public function __construct(private AiTokenCosts $tokenCosts) {}
 
     /**
-     * List AI top-up packages with the token cost of every AI feature.
+     * List AI top-up packages.
      */
     public function index(Request $request): Response
     {
@@ -41,7 +40,6 @@ class AiTopUpPackageController extends Controller
             'packages' => $packages,
             'filters' => $filters,
             'pageSizes' => $this->pageSizes(),
-            'features' => $this->featureData(),
         ]);
     }
 
@@ -50,7 +48,7 @@ class AiTopUpPackageController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('admin/ai-top-ups/form', ['package' => null, 'features' => $this->featureData()]);
+        return Inertia::render('admin/ai-top-ups/form', ['package' => null, 'features' => $this->tokenCosts->features()]);
     }
 
     /**
@@ -70,7 +68,7 @@ class AiTopUpPackageController extends Controller
      */
     public function edit(AiTopUpPackage $aiTopUpPackage): Response
     {
-        return Inertia::render('admin/ai-top-ups/form', ['package' => $this->packageData($aiTopUpPackage), 'features' => $this->featureData()]);
+        return Inertia::render('admin/ai-top-ups/form', ['package' => $this->packageData($aiTopUpPackage), 'features' => $this->tokenCosts->features()]);
     }
 
     /**
@@ -119,20 +117,5 @@ class AiTopUpPackageController extends Controller
             'sort_order' => $package->sort_order,
             'is_active' => $package->is_active,
         ];
-    }
-
-    /**
-     * @return list<array{key: string, label: string, description: string, cost: int}>
-     */
-    private function featureData(): array
-    {
-        $costs = $this->tokenCosts->all();
-
-        return array_map(fn (AiFeature $feature): array => [
-            'key' => $feature->value,
-            'label' => $feature->label(),
-            'description' => $feature->description(),
-            'cost' => $costs[$feature->value],
-        ], AiFeature::cases());
     }
 }

@@ -1,0 +1,77 @@
+# Production stack for Readora. Settings come from .env next to this file (template: docker/env.production.example).
+name: readora
+
+x-app: &app
+  build:
+    context: .
+    target: app
+  image: readora-app
+  env_file: ${ENV_FILE:-.env}
+  restart: unless-stopped
+  volumes:
+    - storage:/var/www/html/storage
+  networks: [readora]
+  depends_on:
+    mysql:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *app
+
+  queue:
+    <<: *app
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=1", "--timeout=1850", "--max-time=3600"]
+    # A voice job can run up to 30 minutes; give it time to finish when the stack restarts.
+    stop_grace_period: 1900s
+
+  scheduler:
+    <<: *app
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+
+  web:
+    build:
+      context: .
+      target: web
+    image: readora-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    volumes:
+      - storage:/var/www/html/storage:ro
+    networks: [readora]
+    depends_on: [app]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - mysql:/var/lib/mysql
+    networks: [readora]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  storage:
+  mysql:
+
+networks:
+  readora:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

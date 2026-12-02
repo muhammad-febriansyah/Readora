@@ -5,7 +5,6 @@ import { create, destroy, edit, index } from '@/actions/App/Http/Controllers/Adm
 import { ListSearch } from '@/components/admin/list-search';
 import { RowActions } from '@/components/admin/row-actions';
 import { ActiveBadge } from '@/components/admin/sales-badges';
-import { TokenCostForm } from '@/components/admin/token-cost-form';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -88,7 +87,7 @@ const columns: ColumnDef<AdminAiTopUpPackage>[] = [
     },
 ];
 
-export default function AiTopUpsIndex({ packages, filters, pageSizes, features }: AdminAiTopUpsPageProps) {
+export default function AiTopUpsIndex({ packages, filters, pageSizes }: AdminAiTopUpsPageProps) {
     const table = useListTable(index.url(), filters, { only: ['packages', 'filters'] });
 
     return (
@@ -98,7 +97,7 @@ export default function AiTopUpsIndex({ packages, filters, pageSizes, features }
             <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6">
                 <PageHeader
                     title="Top Up AI"
-                    description="Paket token AI dan potongan token per fitur di aplikasi"
+                    description="Paket token AI yang dijual di aplikasi"
                     breadcrumbs={[{ title: 'Top Up AI', href: index() }]}
                     actions={
                         <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
@@ -110,38 +109,26 @@ export default function AiTopUpsIndex({ packages, filters, pageSizes, features }
                     }
                 />
 
-                <div className={cn('grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]', ADMIN_FIELD_STYLES)}>
-                    <section className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5">
-                        <ListSearch value={table.search} onChange={table.handleSearch} label="Cari paket" />
-                        <DataTable
-                            columns={columns}
-                            data={packages.data}
-                            getRowId={(topUp) => String(topUp.id)}
-                            label="Daftar paket top up AI"
-                            isLoading={table.isLoading}
-                            sorting={table.sorting}
-                            onSortingChange={table.handleSortingChange}
-                            pagination={table.pagination(packages, pageSizes)}
-                            empty={
-                                filters.search ? (
-                                    <EmptyState icon={Coins} title="Paket tidak ditemukan" description="Coba kata kunci lain." />
-                                ) : (
-                                    <EmptyState icon={Coins} title="Belum ada paket top up" description="Buat paket token AI pertama." />
-                                )
-                            }
-                        />
-                    </section>
-
-                    <section aria-labelledby="token-cost-title" className="grid gap-5 rounded-2xl bg-card p-5 xl:sticky xl:top-20">
-                        <div className="grid gap-1">
-                            <h2 id="token-cost-title" className="font-semibold">
-                                Potongan token
-                            </h2>
-                            <p className="text-sm text-muted-foreground">Berlaku langsung untuk pemakaian berikutnya.</p>
-                        </div>
-                        <TokenCostForm features={features} />
-                    </section>
-                </div>
+                <section className={cn('flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5', ADMIN_FIELD_STYLES)}>
+                    <ListSearch value={table.search} onChange={table.handleSearch} label="Cari paket" />
+                    <DataTable
+                        columns={columns}
+                        data={packages.data}
+                        getRowId={(topUp) => String(topUp.id)}
+                        label="Daftar paket top up AI"
+                        isLoading={table.isLoading}
+                        sorting={table.sorting}
+                        onSortingChange={table.handleSortingChange}
+                        pagination={table.pagination(packages, pageSizes)}
+                        empty={
+                            filters.search ? (
+                                <EmptyState icon={Coins} title="Paket tidak ditemukan" description="Coba kata kunci lain." />
+                            ) : (
+                                <EmptyState icon={Coins} title="Belum ada paket top up" description="Buat paket token AI pertama." />
+                            )
+                        }
+                    />
+                </section>
             </div>
         </>
     );
