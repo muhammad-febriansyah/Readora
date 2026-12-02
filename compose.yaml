@@ -1,10 +1,9 @@
 # Production stack for Readora. Settings come from .env next to this file (template: docker/env.production.example).
 name: readora
 
+# Only the app service builds the image; the queue and scheduler run the same image.
+# Building it from several services at once makes them race for the same image name.
 x-app: &app
-  build:
-    context: .
-    target: app
   image: readora-app
   env_file: ${ENV_FILE:-.env}
   restart: unless-stopped
@@ -18,9 +17,14 @@ x-app: &app
 services:
   app:
     <<: *app
+    build:
+      context: .
+      target: app
 
   queue:
     <<: *app
+    # Never pull "readora-app" from Docker Hub; it must be the image built here.
+    pull_policy: never
     user: www-data
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=1", "--timeout=1850", "--max-time=3600"]
     # A voice job can run up to 30 minutes; give it time to finish when the stack restarts.
@@ -28,6 +32,7 @@ services:
 
   scheduler:
     <<: *app
+    pull_policy: never
     user: www-data
     command: ["php", "artisan", "schedule:work"]
 
