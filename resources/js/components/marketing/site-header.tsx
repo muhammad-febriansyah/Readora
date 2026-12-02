@@ -12,14 +12,23 @@ export type SiteNavLink = {
 };
 
 /**
- * The brand mark used across the public website: the uploaded logo, or the default icon.
+ * The brand mark used across the public website. With `logoOnly`, an uploaded logo stands on its
+ * own and larger; without a logo the name is always shown next to the default icon.
  */
-export function SiteBrand({ className }: { className?: string }) {
+export function SiteBrand({
+    logoOnly = false,
+    className,
+}: {
+    logoOnly?: boolean;
+    className?: string;
+}) {
     const { name, site } = usePage().props;
+    const showLogoOnly = logoOnly && site.logo_url !== null;
 
     return (
         <Link
             href={home()}
+            aria-label={showLogoOnly ? `${name}, beranda` : undefined}
             className={cn(
                 'flex items-center gap-2.5 text-xl font-bold text-[#0e1b16]',
                 className,
@@ -29,14 +38,17 @@ export function SiteBrand({ className }: { className?: string }) {
                 <img
                     src={site.logo_url}
                     alt=""
-                    className="size-9 object-contain"
+                    className={cn(
+                        'object-contain',
+                        showLogoOnly ? 'h-11 w-auto sm:h-14' : 'size-9',
+                    )}
                 />
             ) : (
                 <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white">
                     <AppLogoIcon className="size-5 fill-current" />
                 </span>
             )}
-            {name}
+            {!showLogoOnly && name}
         </Link>
     );
 }
@@ -97,7 +109,7 @@ export function SiteHeader({
                                 : 'h-[72px] max-w-[1200px] px-5 sm:h-20 sm:px-8',
                         )}
                     >
-                        <SiteBrand />
+                        <SiteBrand logoOnly />
                         <nav
                             aria-label="Menu utama"
                             className="hidden items-center gap-8 text-[15px] font-medium lg:flex"

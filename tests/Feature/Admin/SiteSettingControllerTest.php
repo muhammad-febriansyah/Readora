@@ -59,12 +59,31 @@ it('saves general settings and shares the site name', function () {
 
     $this->actingAs($admin)->post(route('admin.settings.update', 'general'), [
         'site_name' => 'Readora Baru',
-        'contact_email' => 'halo@readora.test',
     ])->assertRedirect(route('admin.settings.edit', 'general'));
 
     $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('name', 'Readora Baru'));
-    expect(app(SettingRepository::class)->group(SettingGroup::General)['contact_email'])->toBe('halo@readora.test');
+});
+
+it('saves the contact email and WhatsApp number in their own group', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->post(route('admin.settings.update', 'contact'), [
+        'email' => 'halo@readora.id',
+        'whatsapp' => '+6281234567890',
+    ])->assertRedirect(route('admin.settings.edit', 'contact'));
+
+    expect(app(SettingRepository::class)->group(SettingGroup::Contact))
+        ->toBe(['email' => 'halo@readora.id', 'whatsapp' => '+6281234567890']);
+});
+
+it('rejects a contact email or WhatsApp number in the wrong format', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->post(route('admin.settings.update', 'contact'), [
+        'email' => 'bukan-email',
+        'whatsapp' => '0812-ABC',
+    ])->assertSessionHasErrors(['email', 'whatsapp']);
 });
 
 it('stores a new logo, removes the previous one, and shares its url', function () {
@@ -263,3 +282,32 @@ it('turns on every ai feature with the environment key alone', function (?string
     'with a key' => ['sk-test-key-for-fake-http-only', true],
     'without a key' => [null, false],
 ]);
+
+it('saves the store links and shares them with the website and the app', function () {
+    $admin = User::factory()->admin()->create();
+    config(['readora.app.ios.store_url' => 'https://apps.apple.com/id/app/lama/id1']);
+
+    $this->actingAs($admin)->post(route('admin.settings.update', 'apps'), [
+        'google_play_url' => 'https://play.google.com/store/apps/details?id=id.readora.app',
+        'app_store_url' => '',
+    ])->assertRedirect(route('admin.settings.edit', 'apps'));
+
+    expect(app(SettingRepository::class)->storeUrls())->toBe([
+        'android' => 'https://play.google.com/store/apps/details?id=id.readora.app',
+        'ios' => 'https://apps.apple.com/id/app/lama/id1',
+    ]);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertJsonPath('data.app.android.store_url', 'https://play.google.com/store/apps/details?id=id.readora.app');
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+        ->where('footer.stores.android', 'https://play.google.com/store/apps/details?id=id.readora.app'));
+});
+
+it('only accepts store links from Google Play and the App Store', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->post(route('admin.settings.update', 'apps'), [
+        'google_play_url' => 'https://contoh.com/readora.apk',
+        'app_store_url' => 'http://apps.apple.com/id/app/readora/id1',
+    ])->assertSessionHasErrors(['google_play_url', 'app_store_url']);
+});

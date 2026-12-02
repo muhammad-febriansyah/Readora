@@ -411,3 +411,41 @@ test('affiliates from before the rules agree to them when they apply again', fun
 
     expect($affiliate->refresh()->terms_accepted_at)->not->toBeNull();
 });
+
+test('admins can set one commission for every affiliate and for those who join later', function () {
+    $first = activeAffiliate();
+    $second = activeAffiliate(['code' => 'RKODE456', 'commission_percent' => 10]);
+    $earned = earnCommission($first, 40000);
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => 15])
+        ->assertRedirect();
+
+    expect($first->fresh()->commission_percent)->toBe(15)
+        ->and($second->fresh()->commission_percent)->toBe(15)
+        ->and($earned->fresh()->commission)->toBe(40000);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated()
+        ->assertJsonPath('data.commission_percent', 15);
+
+    $this->actingAs($admin)->get(route('admin.affiliates.index'))->assertInertia(fn (Assert $page) => $page->where('defaultCommission', 15));
+});
+
+test('the commission for every affiliate must be between 1 and 50 percent', function (int $percent) {
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => $percent])
+        ->assertSessionHasErrors('commission_percent');
+})->with([0, 51]);
+
+test('readers cannot set the commission for every affiliate', function () {
+    $affiliate = activeAffiliate();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => 30])
+        ->assertForbidden();
+
+    expect($affiliate->fresh()->commission_percent)->toBe(20);
+});

@@ -304,9 +304,10 @@ test('settings tell the app which versions are still supported', function () {
 
 test('settings give the app the site identity an admin saved', function () {
     $settings = app(SettingRepository::class);
-    $settings->save(SettingGroup::General, ['site_name' => 'Readora Baru', 'tagline' => 'Baca lebih cepat', 'contact_email' => 'halo@readora.test']);
+    $settings->save(SettingGroup::General, ['site_name' => 'Readora Baru', 'tagline' => 'Baca lebih cepat']);
+    $settings->save(SettingGroup::Contact, ['email' => 'halo@readora.test', 'whatsapp' => '+628123456789']);
     $settings->save(SettingGroup::Branding, ['logo' => 'branding/logo.png']);
-    $settings->save(SettingGroup::Social, ['whatsapp' => '+628123456789', 'instagram' => 'https://instagram.com/readora']);
+    $settings->save(SettingGroup::Social, ['instagram' => 'https://instagram.com/readora']);
 
     $this->getJson(route('api.v1.settings'))
         ->assertOk()

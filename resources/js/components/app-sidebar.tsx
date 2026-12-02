@@ -145,7 +145,7 @@ export function AppSidebar() {
                         <SidebarMenuButton
                             size="lg"
                             asChild
-                            className="h-11 gap-2 px-1.5 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center"
+                            className="h-14 gap-2 px-1.5 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center"
                         >
                             <Link href={dashboard()} prefetch>
                                 <AppLogo />

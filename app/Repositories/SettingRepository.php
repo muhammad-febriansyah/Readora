@@ -88,27 +88,42 @@ class SettingRepository
     /**
      * What the public website footer shows: the about text, contact, filled social links, and store links.
      *
-     * @return array{about: ?string, contact_email: ?string, whatsapp: ?string, social: list<array{network: string, url: string}>, stores: array{android: ?string, ios: ?string}}
+     * @return array{about: ?string, contact_email: ?string, whatsapp: ?string, phone: ?string, address: ?string, social: list<array{network: string, url: string}>, stores: array{android: ?string, ios: ?string}}
      */
     public function publicFooter(): array
     {
         $general = $this->group(SettingGroup::General);
+        $contact = $this->group(SettingGroup::Contact);
         $social = $this->group(SettingGroup::Social);
         $networks = ['instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'telegram'];
-        $whatsapp = filled($social['whatsapp'] ?? null) ? preg_replace('/\D/', '', (string) $social['whatsapp']) : null;
+        $whatsapp = filled($contact['whatsapp'] ?? null) ? preg_replace('/\D/', '', (string) $contact['whatsapp']) : null;
 
         return [
             'about' => $general['footer_text'] ?: $general['description'] ?: null,
-            'contact_email' => $general['contact_email'] ?: null,
+            'contact_email' => $contact['email'] ?: null,
             'whatsapp' => $whatsapp ?: null,
+            'phone' => $general['contact_phone'] ?: null,
+            'address' => $general['address'] ?: null,
             'social' => array_values(array_map(
                 fn (string $network): array => ['network' => $network, 'url' => (string) $social[$network]],
                 array_filter($networks, fn (string $network): bool => filled($social[$network] ?? null)),
             )),
-            'stores' => [
-                'android' => config('readora.app.android.store_url') ?: null,
-                'ios' => config('readora.app.ios.store_url') ?: null,
-            ],
+            'stores' => $this->storeUrls(),
+        ];
+    }
+
+    /**
+     * Store pages of the mobile apps: the admin setting first, then the .env value, else null (not released yet).
+     *
+     * @return array{android: ?string, ios: ?string}
+     */
+    public function storeUrls(): array
+    {
+        $apps = $this->group(SettingGroup::Apps);
+
+        return [
+            'android' => ($apps['google_play_url'] ?: config('readora.app.android.store_url')) ?: null,
+            'ios' => ($apps['app_store_url'] ?: config('readora.app.ios.store_url')) ?: null,
         ];
     }
 

@@ -36,6 +36,8 @@ class UpdateSiteSettingsRequest extends FormRequest
     {
         return match ($this->settingGroup()) {
             SettingGroup::General => $this->generalRules(),
+            SettingGroup::Contact => $this->contactRules(),
+            SettingGroup::Apps => $this->appsRules(),
             SettingGroup::Branding => $this->brandingRules(),
             SettingGroup::Seo => $this->seoRules(),
             SettingGroup::Social => $this->socialRules(),
@@ -89,7 +91,9 @@ class UpdateSiteSettingsRequest extends FormRequest
             'site_name' => 'nama situs',
             'tagline' => 'tagline',
             'description' => 'deskripsi',
-            'contact_email' => 'email kontak',
+            'email' => 'email kontak',
+            'google_play_url' => 'link Google Play',
+            'app_store_url' => 'link App Store',
             'contact_phone' => 'telepon kontak',
             'address' => 'alamat',
             'footer_text' => 'teks footer',
@@ -147,10 +151,35 @@ class UpdateSiteSettingsRequest extends FormRequest
             'site_name' => ['required', 'string', 'max:80'],
             'tagline' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
-            'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9 ()-]{6,30}$/'],
             'address' => ['nullable', 'string', 'max:255'],
             'footer_text' => ['nullable', 'string', 'max:160'],
+        ];
+    }
+
+    /**
+     * The email and WhatsApp number readers use to reach the team.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function contactRules(): array
+    {
+        return [
+            'email' => ['nullable', 'email', 'max:255'],
+            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
+        ];
+    }
+
+    /**
+     * Store pages of the mobile apps. Empty means the app is not released there yet.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function appsRules(): array
+    {
+        return [
+            'google_play_url' => ['nullable', 'url:https', 'max:500', 'starts_with:https://play.google.com/'],
+            'app_store_url' => ['nullable', 'url:https', 'max:500', 'starts_with:https://apps.apple.com/'],
         ];
     }
 
@@ -199,7 +228,6 @@ class UpdateSiteSettingsRequest extends FormRequest
             'x' => $urlRules,
             'linkedin' => $urlRules,
             'telegram' => $urlRules,
-            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
         ];
     }
 

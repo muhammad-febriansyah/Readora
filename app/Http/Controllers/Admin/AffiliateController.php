@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
 use App\Models\WithdrawalRequest;
+use App\Services\AffiliateCommission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class AffiliateController extends Controller
     /**
      * List affiliates with their earnings.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, AffiliateCommission $commission): Response
     {
         $filters = $this->listFilters($request, ['code', 'created_at', 'earned_total'], [
             'status' => ['nullable', Rule::enum(AffiliateStatus::class)],
@@ -58,7 +59,13 @@ class AffiliateController extends Controller
                 'earned_total' => (int) $affiliate->getAttribute('earned_total'),
             ]);
 
-        return Inertia::render('admin/affiliates/index', ['affiliates' => $affiliates, 'filters' => $filters, 'pageSizes' => $this->pageSizes()]);
+        return Inertia::render('admin/affiliates/index', [
+            'affiliates' => $affiliates,
+            'filters' => $filters,
+            'pageSizes' => $this->pageSizes(),
+            'defaultCommission' => $commission->default(),
+            'affiliateCount' => Affiliate::query()->count(),
+        ]);
     }
 
     /**
@@ -68,7 +75,7 @@ class AffiliateController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', Rule::enum(AffiliateStatus::class)],
-            'commission_percent' => ['required', 'integer', 'between:1,50'],
+            'commission_percent' => ['required', 'integer', 'between:'.AffiliateCommission::MIN_PERCENT.','.AffiliateCommission::MAX_PERCENT],
         ], attributes: ['commission_percent' => 'komisi']);
 
         if ($affiliate->user_id === null && $validated['status'] !== AffiliateStatus::Suspended->value) {
@@ -78,6 +85,22 @@ class AffiliateController extends Controller
         $affiliate->update($validated);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Afiliasi disimpan.']);
+
+        return back();
+    }
+
+    /**
+     * Set one commission for every affiliate and for those who join later.
+     */
+    public function updateCommission(Request $request, AffiliateCommission $commission): RedirectResponse
+    {
+        $validated = $request->validate([
+            'commission_percent' => ['required', 'integer', 'between:'.AffiliateCommission::MIN_PERCENT.','.AffiliateCommission::MAX_PERCENT],
+        ], attributes: ['commission_percent' => 'komisi']);
+
+        $changed = $commission->applyToAll((int) $validated['commission_percent']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Komisi semua afiliasi jadi {$validated['commission_percent']}%. {$changed} afiliasi diperbarui."]);
 
         return back();
     }

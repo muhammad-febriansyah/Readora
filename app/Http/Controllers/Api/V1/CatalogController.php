@@ -33,6 +33,7 @@ class CatalogController extends Controller
         $content = $settings->group(SettingGroup::Content);
         $general = $settings->group(SettingGroup::General);
         $social = $settings->group(SettingGroup::Social);
+        $contact = $settings->group(SettingGroup::Contact);
 
         return response()->json(['data' => [
             'name' => $branding['name'],
@@ -42,17 +43,33 @@ class CatalogController extends Controller
             'favicon_url' => $branding['favicon_url'],
             'footer_text' => $general['footer_text'],
             'contact' => [
-                'email' => $general['contact_email'],
+                'email' => $contact['email'],
                 'phone' => $general['contact_phone'],
                 'address' => $general['address'],
-                'whatsapp' => $social['whatsapp'],
+                'whatsapp' => $contact['whatsapp'],
             ],
             'social' => Arr::only($social, ['instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'telegram']),
             'languages' => $content['languages'],
             'default_locale' => $content['default_locale'],
             'summary_durations' => $content['summary_durations'],
-            'app' => config('readora.app'),
+            'app' => $this->appVersions($settings),
         ]]);
+    }
+
+    /**
+     * App versions from .env, with the store links an admin set in the settings.
+     *
+     * @return array{android: array<string, mixed>, ios: array<string, mixed>}
+     */
+    private function appVersions(SettingRepository $settings): array
+    {
+        $app = (array) config('readora.app');
+        $stores = $settings->storeUrls();
+
+        return [
+            'android' => [...(array) ($app['android'] ?? []), 'store_url' => $stores['android']],
+            'ios' => [...(array) ($app['ios'] ?? []), 'store_url' => $stores['ios']],
+        ];
     }
 
     /**

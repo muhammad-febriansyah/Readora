@@ -3,9 +3,11 @@ import {
     BookText,
     Globe,
     ImageIcon,
+    Mail,
     Save,
     Search,
     Share2,
+    Smartphone,
     type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -30,6 +32,8 @@ import { ADMIN_FIELD_STYLES } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 import { SETUP_STATE_TONES } from '@/lib/badge-tones';
 import type {
+    AppsSettings,
+    ContactSettings,
     AiSettings,
     ContentLocale,
     ContentSettings,
@@ -52,8 +56,21 @@ const GROUPS: {
     {
         key: 'general',
         label: 'Umum',
-        description: 'Identitas dan kontak situs',
+        description: 'Identitas situs',
         icon: Globe,
+    },
+    {
+        key: 'contact',
+        label: 'Kontak',
+        description:
+            'Email dan WhatsApp yang dipakai pembaca untuk menghubungi tim',
+        icon: Mail,
+    },
+    {
+        key: 'apps',
+        label: 'Aplikasi',
+        description: 'Link Google Play dan App Store',
+        icon: Smartphone,
     },
     {
         key: 'branding',
@@ -150,14 +167,6 @@ function GeneralFields({
                     placeholder="Jelaskan singkat tentang situs kamu"
                 />
             </div>
-            <TextField
-                name="contact_email"
-                type="email"
-                label="Email kontak"
-                value={settings.contact_email}
-                error={errors.contact_email}
-                placeholder="halo@domain.com"
-            />
             <TextField
                 name="contact_phone"
                 type="tel"
@@ -300,6 +309,68 @@ function SeoFields({
     );
 }
 
+function ContactFields({
+    settings,
+    errors,
+}: {
+    settings: ContactSettings;
+    errors: FormErrors;
+}) {
+    return (
+        <div className="grid gap-5 md:grid-cols-2">
+            <TextField
+                name="email"
+                type="email"
+                label="Email kontak"
+                value={settings.email}
+                error={errors.email}
+                placeholder="halo@readora.id"
+                hint="Tampil di footer website dan tombol kontak."
+            />
+            <TextField
+                name="whatsapp"
+                type="tel"
+                label="Nomor WhatsApp"
+                value={settings.whatsapp}
+                error={errors.whatsapp}
+                placeholder="6281234567890"
+                hint="Nomor dengan kode negara, tanpa spasi."
+            />
+        </div>
+    );
+}
+
+function AppsFields({
+    settings,
+    errors,
+}: {
+    settings: AppsSettings;
+    errors: FormErrors;
+}) {
+    return (
+        <div className="grid gap-5 md:grid-cols-2">
+            <TextField
+                name="google_play_url"
+                type="url"
+                label="Link Google Play"
+                value={settings.google_play_url}
+                error={errors.google_play_url}
+                placeholder="https://play.google.com/store/apps/details?id=id.readora.app"
+                hint="Kosongkan selama aplikasi belum rilis; website menampilkan Segera hadir."
+            />
+            <TextField
+                name="app_store_url"
+                type="url"
+                label="Link App Store"
+                value={settings.app_store_url}
+                error={errors.app_store_url}
+                placeholder="https://apps.apple.com/id/app/readora/id0000000000"
+                hint="Kosongkan selama aplikasi belum rilis; website menampilkan Segera hadir."
+            />
+        </div>
+    );
+}
+
 function SocialFields({
     settings,
     errors,
@@ -358,15 +429,6 @@ function SocialFields({
                     placeholder={link.placeholder}
                 />
             ))}
-            <TextField
-                name="whatsapp"
-                type="tel"
-                label="WhatsApp"
-                value={settings.whatsapp}
-                error={errors.whatsapp}
-                placeholder="6281234567890"
-                hint="Nomor dengan kode negara, tanpa spasi."
-            />
         </div>
     );
 }
@@ -661,6 +723,10 @@ function GroupFields({
     switch (page.group) {
         case 'general':
             return <GeneralFields settings={page.settings} errors={errors} />;
+        case 'contact':
+            return <ContactFields settings={page.settings} errors={errors} />;
+        case 'apps':
+            return <AppsFields settings={page.settings} errors={errors} />;
         case 'branding':
             return <BrandingFields settings={page.settings} errors={errors} />;
         case 'seo':

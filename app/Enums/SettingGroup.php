@@ -5,6 +5,8 @@ namespace App\Enums;
 enum SettingGroup: string
 {
     case General = 'general';
+    case Contact = 'contact';
+    case Apps = 'apps';
     case Branding = 'branding';
     case Seo = 'seo';
     case Social = 'social';
@@ -23,10 +25,17 @@ enum SettingGroup: string
                 'site_name' => config('app.name'),
                 'tagline' => null,
                 'description' => null,
-                'contact_email' => null,
                 'contact_phone' => null,
                 'address' => null,
                 'footer_text' => null,
+            ],
+            self::Contact => [
+                'email' => null,
+                'whatsapp' => null,
+            ],
+            self::Apps => [
+                'google_play_url' => null,
+                'app_store_url' => null,
             ],
             self::Branding => [
                 'logo' => null,
@@ -49,7 +58,6 @@ enum SettingGroup: string
                 'x' => null,
                 'linkedin' => null,
                 'telegram' => null,
-                'whatsapp' => null,
             ],
             self::Ai => [
                 'openai_organization' => null,

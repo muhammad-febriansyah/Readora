@@ -99,6 +99,7 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     Route::post('refunds/{refund}/reject', [RefundRequestController::class, 'reject'])->name('refunds.reject');
 
     Route::get('affiliates', [AffiliateController::class, 'index'])->name('affiliates.index');
+    Route::put('affiliates/commission', [AffiliateController::class, 'updateCommission'])->name('affiliates.commission.update');
     Route::put('affiliates/{affiliate}', [AffiliateController::class, 'update'])->name('affiliates.update');
     Route::get('withdrawals', [AffiliateController::class, 'withdrawals'])->name('withdrawals.index');
     Route::post('withdrawals/{withdrawal}/resolve', [AffiliateController::class, 'resolveWithdrawal'])->name('withdrawals.resolve');

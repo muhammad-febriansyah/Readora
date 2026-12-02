@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
 use App\Models\ReferralConversion;
 use App\Models\WithdrawalRequest;
+use App\Services\AffiliateCommission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -36,7 +37,7 @@ class AffiliateController extends Controller
     /**
      * Apply to become an affiliate. An admin must approve it.
      */
-    public function apply(Request $request): JsonResponse
+    public function apply(Request $request, AffiliateCommission $commission): JsonResponse
     {
         abort_unless($request->user()->hasVerifiedEmail(), 403, __('Verifikasi email dulu.'));
 
@@ -44,6 +45,7 @@ class AffiliateController extends Controller
 
         $affiliate = Affiliate::query()->firstOrCreate(['user_id' => $request->user()->id], [
             'code' => $this->uniqueCode(),
+            'commission_percent' => $commission->default(),
             'status' => AffiliateStatus::Pending,
             'terms_accepted_at' => now(),
         ]);
