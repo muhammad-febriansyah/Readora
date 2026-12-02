@@ -15,15 +15,25 @@ const APPLE_ICON = (
     </svg>
 );
 
+/** The Google Play mark in its own four colors. */
 const PLAY_ICON = (
-    <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        aria-hidden="true"
-    >
-        <path d="M4 3.5v17l9.3-8.5L4 3.5Zm10.7 9.8L6.6 21l11-6.2-2.9-1.5Zm0-2.6 2.9-1.5L6.6 3l8.1 7.7Zm4.3.5-1.9-1.1-3.1 2.9 3.1 2.9 1.9-1.1c.8-.5.8-1.6 0-2.1Z" />
+    <svg width="24" height="26" viewBox="0 0 24 26" aria-hidden="true">
+        <path
+            d="M1.1.6 13.4 13 1.1 25.4c-.4-.3-.6-.8-.6-1.4V2c0-.6.2-1.1.6-1.4Z"
+            fill="#4285F4"
+        />
+        <path
+            d="M17.5 8.9 13.4 13 1.1.6c.3-.3.9-.4 1.5-.1l14.9 8.4Z"
+            fill="#34A853"
+        />
+        <path
+            d="M17.5 17.1 2.6 25.5c-.6.3-1.2.2-1.5-.1L13.4 13l4.1 4.1Z"
+            fill="#EA4335"
+        />
+        <path
+            d="m22.2 11.6-4.7-2.7-4.1 4.1 4.1 4.1 4.7-2.7c1-.6 1-2.2 0-2.8Z"
+            fill="#FBBC04"
+        />
     </svg>
 );
 
@@ -48,10 +58,10 @@ function StoreBadge({
         </>
     );
     const classes =
-        'flex h-[58px] items-center gap-3 rounded-2xl px-5 text-left text-[13px] text-white';
+        'flex h-[58px] items-center gap-3 rounded-2xl bg-black px-5 text-left text-[13px] text-white ring-1 ring-white/20';
 
     if (!url) {
-        return <div className={cn(classes, 'bg-white/10')}>{content}</div>;
+        return <div className={classes}>{content}</div>;
     }
 
     return (
@@ -61,7 +71,7 @@ function StoreBadge({
             rel="noopener noreferrer"
             className={cn(
                 classes,
-                'bg-black/40 ring-1 ring-white/25 transition hover:-translate-y-0.5 hover:bg-black/60',
+                'transition hover:-translate-y-0.5 hover:ring-white/50',
             )}
         >
             {content}

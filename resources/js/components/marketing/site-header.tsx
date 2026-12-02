@@ -4,12 +4,41 @@ import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { cn } from '@/lib/utils';
 import { dashboard, home } from '@/routes';
+import blog from '@/routes/blog';
 
 export type SiteNavLink = {
     label: string;
     href: string;
     active?: boolean;
 };
+
+/**
+ * The one main menu of the public website, so every page shows the same links. On the landing page
+ * the links scroll to its sections; elsewhere they lead back to them. Pricing and FAQ drop out when
+ * the landing page has none to show.
+ */
+export function siteNavLinks({
+    onLanding = false,
+    active,
+    hasPlans = true,
+    hasFaqs = true,
+}: {
+    onLanding?: boolean;
+    active?: 'blog';
+    hasPlans?: boolean;
+    hasFaqs?: boolean;
+} = {}): SiteNavLink[] {
+    const section = (id: string) =>
+        onLanding ? `#${id}` : `${home.url()}#${id}`;
+
+    return [
+        { label: 'Fitur', href: section('fitur') },
+        { label: 'Cara kerja', href: section('cara') },
+        ...(hasPlans ? [{ label: 'Harga', href: section('harga') }] : []),
+        { label: 'Blog', href: blog.index.url(), active: active === 'blog' },
+        ...(hasFaqs ? [{ label: 'FAQ', href: section('faq') }] : []),
+    ];
+}
 
 /**
  * The brand mark used across the public website. With `logoOnly`, an uploaded logo stands on its

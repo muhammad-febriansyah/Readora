@@ -121,7 +121,7 @@ export function SampleSummarySection({
                 <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
                     Coba gratis
                 </span>
-                <h2 className="text-[32px] leading-tight font-bold tracking-tight text-balance sm:text-[44px]">
+                <h2 className="text-[32px] leading-[1.12] font-bold tracking-tight text-balance sm:text-[44px]">
                     Baca bab pertama sekarang, tanpa daftar
                 </h2>
                 <p className="text-base text-[#56665f] sm:text-lg">

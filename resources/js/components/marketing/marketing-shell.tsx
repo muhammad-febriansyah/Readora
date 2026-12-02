@@ -3,11 +3,10 @@ import type { ReactNode } from 'react';
 import { LocaleFlag } from '@/components/locale-flag';
 import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
-import { SiteHeader } from '@/components/marketing/site-header';
+import { SiteHeader, siteNavLinks } from '@/components/marketing/site-header';
 import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
-import blog from '@/routes/blog';
 import type { LocaleOption } from '@/types';
 
 const DOWNLOAD_HREF = `${home.url()}#unduh`;
@@ -23,16 +22,13 @@ export function MarketingShell({
     children: ReactNode;
 }) {
     useSmoothAnchors();
-    const links = [
-        { label: 'Beranda', href: home.url() },
-        { label: 'Fitur', href: `${home.url()}#fitur` },
-        { label: 'Harga', href: `${home.url()}#harga` },
-        { label: 'Blog', href: blog.index.url(), active: active === 'blog' },
-    ];
 
     return (
         <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
-            <SiteHeader links={links} downloadHref={DOWNLOAD_HREF} />
+            <SiteHeader
+                links={siteNavLinks({ active })}
+                downloadHref={DOWNLOAD_HREF}
+            />
             <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
                 {children}
                 <section className="mt-20 flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-[#01402b] px-6 py-8 text-white sm:rounded-[32px] sm:px-12 sm:py-10">

@@ -100,7 +100,7 @@ export function PriceComparison({
                 <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
                     Bandingkan
                 </span>
-                <h2 className="text-[34px] leading-tight font-bold tracking-tight sm:text-[52px]">
+                <h2 className="text-[34px] leading-[1.12] font-bold tracking-tight sm:text-[52px]">
                     Bandingin{' '}
                     <em className="font-['Literata'] font-normal italic">
                         sendiri

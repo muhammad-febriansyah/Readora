@@ -111,7 +111,7 @@ export default function BlogShow({
                     {post.title}
                 </h1>
                 {post.excerpt && (
-                    <p className="mt-4 max-w-[720px] text-[17px] text-[#56665f] sm:text-xl">
+                    <p className="mt-4 max-w-[720px] text-[17px] leading-normal text-[#56665f] sm:text-xl sm:leading-normal">
                         {post.excerpt}
                     </p>
                 )}

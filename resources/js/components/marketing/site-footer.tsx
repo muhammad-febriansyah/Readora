@@ -133,6 +133,13 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
         },
     ];
 
+    const hasContact = Boolean(
+        footer?.contact_email ||
+        footer?.whatsapp ||
+        footer?.phone ||
+        footer?.address,
+    );
+
     return (
         <footer className="relative mt-20 overflow-hidden border-t border-[#e3e8ee] bg-gradient-to-b from-white to-[#eef6f1]">
             <div
@@ -145,58 +152,12 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
             />
 
             <div className="relative mx-auto max-w-[1200px] px-5 pt-16 pb-8 sm:px-8 sm:pt-20">
-                <div className="grid gap-12 lg:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))] lg:gap-10">
+                <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,0.8fr))_minmax(0,1.3fr)] lg:gap-8">
                     <div className="flex flex-col gap-6">
                         <SiteBrand />
                         <p className="max-w-sm text-[15px] leading-relaxed text-[#56665f]">
                             {footer?.about ?? DEFAULT_ABOUT}
                         </p>
-
-                        {(footer?.contact_email ||
-                            footer?.whatsapp ||
-                            footer?.phone ||
-                            footer?.address) && (
-                            <div className="flex flex-col gap-3">
-                                {footer.contact_email && (
-                                    <ContactRow
-                                        href={`mailto:${footer.contact_email}`}
-                                        icon={<Mail className="size-4" />}
-                                    >
-                                        {footer.contact_email}
-                                    </ContactRow>
-                                )}
-                                {footer.whatsapp && (
-                                    <ContactRow
-                                        href={`https://wa.me/${footer.whatsapp}`}
-                                        icon={
-                                            <MessageCircle className="size-4" />
-                                        }
-                                        external
-                                    >
-                                        {formatWhatsApp(footer.whatsapp)}
-                                    </ContactRow>
-                                )}
-                                {footer.phone && (
-                                    <ContactRow
-                                        href={`tel:${footer.phone.replace(/[^0-9+]/g, '')}`}
-                                        icon={<Phone className="size-4" />}
-                                    >
-                                        {footer.phone}
-                                    </ContactRow>
-                                )}
-                                {footer.address && (
-                                    <ContactRow
-                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(footer.address)}`}
-                                        icon={<MapPin className="size-4" />}
-                                        external
-                                    >
-                                        <span className="max-w-xs">
-                                            {footer.address}
-                                        </span>
-                                    </ContactRow>
-                                )}
-                            </div>
-                        )}
 
                         {footer && footer.social.length > 0 && (
                             <div>
@@ -230,6 +191,51 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                     <FooterColumn title="Produk" links={productLinks} />
                     <FooterColumn title="Sumber" links={resourceLinks} />
                     <FooterColumn title="Legal" links={legalLinks} />
+                    {footer && hasContact && (
+                        <div>
+                            <h3 className="text-xs font-bold tracking-[0.14em] text-[#0e1b16] uppercase">
+                                Kontak
+                            </h3>
+                            <div className="mt-5 flex flex-col gap-3">
+                                {footer.contact_email && (
+                                    <ContactRow
+                                        href={`mailto:${footer.contact_email}`}
+                                        icon={<Mail className="size-4" />}
+                                    >
+                                        {footer.contact_email}
+                                    </ContactRow>
+                                )}
+                                {footer.whatsapp && (
+                                    <ContactRow
+                                        href={`https://wa.me/${footer.whatsapp}`}
+                                        icon={
+                                            <MessageCircle className="size-4" />
+                                        }
+                                        external
+                                    >
+                                        {formatWhatsApp(footer.whatsapp)}
+                                    </ContactRow>
+                                )}
+                                {footer.phone && (
+                                    <ContactRow
+                                        href={`tel:${footer.phone.replace(/[^0-9+]/g, '')}`}
+                                        icon={<Phone className="size-4" />}
+                                    >
+                                        {footer.phone}
+                                    </ContactRow>
+                                )}
+                                {footer.address && (
+                                    <ContactRow
+                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(footer.address)}`}
+                                        icon={<MapPin className="size-4" />}
+                                        external
+                                    >
+                                        <span>{footer.address}</span>
+                                    </ContactRow>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <p

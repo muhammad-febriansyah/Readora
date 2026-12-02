@@ -117,3 +117,10 @@ export type SampleSummary = {
     chapter: { title: string; content: string };
     audio: { url: string; duration_seconds: number | null } | null;
 };
+
+export type PublicAppScreenshot = {
+    id: number;
+    title: string;
+    caption: string | null;
+    image_url: string;
+};

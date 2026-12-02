@@ -44,13 +44,14 @@ import { Reveal } from '@/components/marketing/reveal';
 import { SampleSummarySection } from '@/components/marketing/sample-summary';
 import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
-import { SiteHeader } from '@/components/marketing/site-header';
+import { SiteHeader, siteNavLinks } from '@/components/marketing/site-header';
 import { StoreBadges } from '@/components/marketing/store-badges';
 import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type {
     LandingCategory,
+    PublicAppScreenshot,
     PostCard as PostCardData,
     PriceComparison as PriceComparisonData,
     PublicFaq,
@@ -71,6 +72,7 @@ type LandingProps = {
     faqs: PublicFaq[];
     posts: PostCardData[];
     categories: LandingCategory[];
+    screenshots: PublicAppScreenshot[];
     sample: SampleSummary | null;
     affiliateCommission: number;
     storeQrCodes: StoreQrCodes;
@@ -134,6 +136,7 @@ export default function Landing({
     faqs,
     posts,
     categories,
+    screenshots,
     sample,
     affiliateCommission,
     storeQrCodes,
@@ -141,13 +144,11 @@ export default function Landing({
     useSmoothAnchors();
     const minuteOptions = durations.length > 0 ? durations : [3, 5, 10];
     const nowPlaying = shelf[0] ?? null;
-    const links = [
-        { label: 'Fitur', href: '#fitur' },
-        { label: 'Cara kerja', href: '#cara' },
-        ...(plans.length > 0 ? [{ label: 'Harga', href: '#harga' }] : []),
-        { label: 'Blog', href: blog.index.url() },
-        ...(faqs.length > 0 ? [{ label: 'FAQ', href: '#faq' }] : []),
-    ];
+    const links = siteNavLinks({
+        onLanding: true,
+        hasPlans: plans.length > 0,
+        hasFaqs: faqs.length > 0,
+    });
 
     return (
         <>
@@ -173,6 +174,9 @@ export default function Landing({
                         minuteOptions={minuteOptions}
                         wordsPerMinute={wordsPerMinute}
                     />
+                    {screenshots.length > 0 && (
+                        <AppPreview screenshots={screenshots} />
+                    )}
                     <Steps />
                     {sample && (
                         <SampleSummarySection
@@ -224,7 +228,7 @@ function SectionHead({
             <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
                 {kicker}
             </span>
-            <h2 className="text-[32px] leading-tight font-bold tracking-tight text-balance sm:text-[44px]">
+            <h2 className="text-[32px] leading-[1.12] font-bold tracking-tight text-balance sm:text-[44px]">
                 {title}
             </h2>
             {children && (
@@ -940,6 +944,64 @@ function Features({
     );
 }
 
+/**
+ * Real screens of the app in phone frames, scrolling sideways when there are many.
+ */
+function AppPreview({ screenshots }: { screenshots: PublicAppScreenshot[] }) {
+    return (
+        <section id="aplikasi" className="scroll-mt-28 pb-[72px] sm:pb-28">
+            <SectionHead
+                kicker="Lihat aplikasinya"
+                title="Begini rasanya membaca di Readora"
+            >
+                Tampilan asli aplikasi: dari memilih buku, mendengarkan, sampai
+                bertanya ke Libbi.
+            </SectionHead>
+            <div className="-mx-5 [scrollbar-width:none] overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
+                <ul
+                    className={cn(
+                        'flex snap-x snap-mandatory gap-6',
+                        screenshots.length <= 4 && 'lg:justify-center',
+                    )}
+                >
+                    {screenshots.map((screenshot, index) => (
+                        <li
+                            key={screenshot.id}
+                            className={cn(
+                                'w-[220px] flex-none snap-start sm:w-[240px]',
+                                index % 2 === 1 && 'lg:mt-10',
+                            )}
+                        >
+                            <Reveal delay={(index % 4) * 0.08}>
+                                <figure className="m-0">
+                                    <div className="rounded-[38px] bg-[#0e1b16] p-2 shadow-[0_30px_60px_-30px_rgba(14,27,22,0.55)]">
+                                        <img
+                                            src={screenshot.image_url}
+                                            alt={`Tampilan aplikasi Readora: ${screenshot.title}`}
+                                            loading="lazy"
+                                            className="aspect-[9/19.5] w-full rounded-[30px] bg-white object-cover object-top"
+                                        />
+                                    </div>
+                                    <figcaption className="mt-4 px-1">
+                                        <b className="block text-base">
+                                            {screenshot.title}
+                                        </b>
+                                        {screenshot.caption && (
+                                            <span className="mt-1 block text-sm text-[#56665f]">
+                                                {screenshot.caption}
+                                            </span>
+                                        )}
+                                    </figcaption>
+                                </figure>
+                            </Reveal>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </section>
+    );
+}
+
 function Steps() {
     return (
         <section id="cara" className="scroll-mt-28 pb-[72px] sm:pb-28">
@@ -1289,7 +1351,7 @@ function AffiliateBand({ commission }: { commission: number }) {
                     <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
                         Program afiliasi
                     </span>
-                    <h2 className="mt-3 text-[28px] leading-tight font-bold tracking-tight text-balance sm:text-[38px]">
+                    <h2 className="mt-3 text-[28px] leading-[1.12] font-bold tracking-tight text-balance sm:text-[38px]">
                         Ajak teman membaca, dapat komisi {commission}%
                     </h2>
                     <p className="mt-3 text-[#56665f] sm:text-lg">
