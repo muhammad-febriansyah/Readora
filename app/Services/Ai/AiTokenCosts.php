@@ -25,7 +25,7 @@ class AiTokenCosts
         $stored = (array) ($this->settings->group(SettingGroup::Ai)[self::SETTING_KEY] ?? []);
         $costs = [];
 
-        foreach (AiFeature::cases() as $feature) {
+        foreach (AiFeature::charged() as $feature) {
             $costs[$feature->value] = (int) ($stored[$feature->value] ?? $feature->defaultTokenCost());
         }
 
@@ -51,7 +51,7 @@ class AiTokenCosts
             'label' => $feature->label(),
             'description' => $feature->description(),
             'cost' => $costs[$feature->value],
-        ], AiFeature::cases());
+        ], AiFeature::charged());
     }
 
     /**

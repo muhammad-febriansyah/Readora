@@ -85,25 +85,26 @@ test('the list can be searched and sorted', function () {
 });
 
 test('token costs start at their defaults and can be changed, including to free', function () {
+    // Deep Dive is free for members, so only Libbi messages have a cost to set.
     $this->get(route('admin.ai-token-costs.edit'))->assertInertia(fn (Assert $page) => $page->component('admin/ai-token-costs/edit')
-        ->where('features.0.key', 'assistant_message')->where('features.0.cost', 1)
-        ->where('features.1.key', 'deep_dive')->where('features.1.cost', 0));
+        ->has('features', 1)
+        ->where('features.0.key', 'assistant_message')->where('features.0.cost', 1));
 
-    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => '0', 'deep_dive' => '10'])->assertSessionHasNoErrors()->assertRedirect(route('admin.ai-token-costs.edit'));
+    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => '0'])->assertSessionHasNoErrors()->assertRedirect(route('admin.ai-token-costs.edit'));
 
-    $this->get(route('admin.ai-token-costs.edit'))->assertInertia(fn (Assert $page) => $page->where('features.0.cost', 0)->where('features.1.cost', 10));
+    $this->get(route('admin.ai-token-costs.edit'))->assertInertia(fn (Assert $page) => $page->where('features.0.cost', 0));
 });
 
 test('changing token costs keeps the other ai settings', function () {
     app(SettingRepository::class)->save(SettingGroup::Ai, ['assistant_daily_limit' => 7]);
 
-    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => 3, 'deep_dive' => 0])->assertSessionHasNoErrors();
+    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => 3])->assertSessionHasNoErrors();
 
     expect(app(SettingRepository::class)->group(SettingGroup::Ai)['assistant_daily_limit'])->toBe(7);
 });
 
 test('token costs are validated', function (mixed $cost) {
-    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => $cost, 'deep_dive' => 0])->assertSessionHasErrors('assistant_message');
+    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => $cost])->assertSessionHasErrors('assistant_message');
 })->with(['negative' => -1, 'too high' => 10001, 'decimal' => 1.5, 'empty' => '']);
 
 test('a package that was bought cannot be deleted', function () {

@@ -25,7 +25,7 @@ class UpdateAiTokenCostsRequest extends FormRequest
     {
         $rules = [];
 
-        foreach (AiFeature::cases() as $feature) {
+        foreach (AiFeature::charged() as $feature) {
             $rules[$feature->value] = ['required', 'integer', 'between:0,10000'];
         }
 
@@ -41,7 +41,7 @@ class UpdateAiTokenCostsRequest extends FormRequest
     {
         $attributes = [];
 
-        foreach (AiFeature::cases() as $feature) {
+        foreach (AiFeature::charged() as $feature) {
             $attributes[$feature->value] = "potongan {$feature->label()}";
         }
 

@@ -259,52 +259,23 @@ test('an answer that cannot be stored gives the tokens back', function () {
     expect(tokenBalance($this->member))->toBe(10)->and(AiConversation::query()->count())->toBe(0);
 });
 
-test('reading a locked deep dive never takes tokens', function () {
-    setTokenRules(dailyLimit: 20, deepDiveCost: 4);
-    paidTopUp($this->member);
-
-    $this->actingAs($this->member, 'sanctum')
-        ->getJson(route('api.v1.books.deep-dive', publishedDeepDive()))
-        ->assertPaymentRequired()
-        ->assertJson(['code' => 'deep_dive_locked', 'token_cost' => 4, 'token_balance' => 10])
-        ->assertDontSee('Isi rahasia');
-
-    expect(tokenBalance($this->member))->toBe(10);
-});
-
-test('unlocking a deep dive takes tokens once and only for that member', function () {
+test('members read a deep dive for free, even with a token cost left in old settings', function () {
     setTokenRules(dailyLimit: 20, deepDiveCost: 4);
     paidTopUp($this->member);
     $book = publishedDeepDive();
     $this->actingAs($this->member, 'sanctum');
 
-    $this->postJson(route('api.v1.books.deep-dive.unlock', $book))->assertOk()->assertJsonPath('data.content', 'Isi rahasia');
-    $this->postJson(route('api.v1.books.deep-dive.unlock', $book))->assertOk();
     $this->getJson(route('api.v1.books.deep-dive', $book))->assertOk()->assertJsonPath('data.content', 'Isi rahasia');
+    $this->postJson(route('api.v1.books.deep-dive.unlock', $book))->assertOk()->assertJsonPath('data.content', 'Isi rahasia');
 
-    expect(tokenBalance($this->member))->toBe(6);
-    $this->actingAs(tokenMember(), 'sanctum')->getJson(route('api.v1.books.deep-dive', $book))->assertPaymentRequired();
-});
-
-test('a deep dive stays locked without enough tokens', function () {
-    setTokenRules(dailyLimit: 20, deepDiveCost: 11);
-    paidTopUp($this->member);
-    $book = publishedDeepDive();
-
-    $this->actingAs($this->member, 'sanctum')
-        ->postJson(route('api.v1.books.deep-dive.unlock', $book))
-        ->assertPaymentRequired()
-        ->assertJson(['code' => 'insufficient_tokens', 'token_cost' => 11, 'token_balance' => 10]);
-
-    $this->getJson(route('api.v1.books.deep-dive', $book))->assertPaymentRequired();
     expect(tokenBalance($this->member))->toBe(10);
 });
 
-test('non members cannot unlock a deep dive', function () {
-    setTokenRules(dailyLimit: 20, deepDiveCost: 4);
+test('non members cannot read a deep dive', function () {
     $user = User::factory()->create();
     paidTopUp($user);
 
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.books.deep-dive', publishedDeepDive()))->assertForbidden();
     $this->actingAs($user, 'sanctum')->postJson(route('api.v1.books.deep-dive.unlock', publishedDeepDive()))->assertForbidden();
 
     expect(tokenBalance($user))->toBe(10);

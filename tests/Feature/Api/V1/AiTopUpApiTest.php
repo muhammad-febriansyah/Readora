@@ -27,13 +27,13 @@ test('the app sees package and token cost changes at once', function () {
 
     $this->getJson(route('api.v1.ai.top-ups'))
         ->assertJsonPath('data.0.price', 25000)
-        ->assertJsonPath('meta.token_costs', ['assistant_message' => 1, 'deep_dive' => 0]);
+        ->assertJsonPath('meta.token_costs', ['assistant_message' => 1]);
 
     $this->actingAs(User::factory()->admin()->create());
     $this->put(route('admin.ai-top-ups.update', $package), ['name' => 'Hemat', 'slug' => 'hemat', 'tokens' => 100, 'price' => 30000, 'is_active' => '1'])->assertSessionHasNoErrors();
-    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => 2, 'deep_dive' => 5])->assertSessionHasNoErrors();
+    $this->put(route('admin.ai-token-costs.update'), ['assistant_message' => 2])->assertSessionHasNoErrors();
 
     $this->getJson(route('api.v1.ai.top-ups'))
         ->assertJsonPath('data.0.price', 30000)
-        ->assertJsonPath('meta.token_costs', ['assistant_message' => 2, 'deep_dive' => 5]);
+        ->assertJsonPath('meta.token_costs', ['assistant_message' => 2]);
 });
