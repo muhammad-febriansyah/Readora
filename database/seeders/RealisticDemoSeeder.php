@@ -29,7 +29,6 @@ use App\Models\SummaryTranslation;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
-use App\Repositories\SettingRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -1002,27 +1001,20 @@ class RealisticDemoSeeder extends Seeder
      * so text an admin wrote is kept.
      */
     /**
-     * Site settings an admin would fill in, except the logo and favicon. Values an admin already set are kept.
+     * The site settings, plus made-up contact details and social links so the footer looks complete
+     * locally. Values an admin already set are kept.
      */
     private function seedSiteSettings(): void
     {
-        $settings = app(SettingRepository::class);
-        $values = [
+        $this->call(SiteSettingSeeder::class, silent: true);
+
+        SiteSettingSeeder::fillMissing([
             SettingGroup::General->value => [
-                'tagline' => 'Read more. Know more. Grow more.',
-                'description' => 'Ringkasan buku terbaik dalam 3, 5, dan 10 menit, dalam teks dan audio, dengan Libbi untuk bertanya tentang isinya.',
                 'contact_phone' => '+62 21 5089 7700',
                 'address' => 'Jl. Kemang Raya No. 21, Mampang Prapatan, Jakarta Selatan 12730',
-                'footer_text' => 'Ringkasan buku dalam teks dan audio untuk pembaca yang sibuk. Tersedia dalam bahasa Indonesia, English, dan Melayu.',
             ],
             SettingGroup::Contact->value => [
-                'email' => 'halo@readora.id',
                 'whatsapp' => '6281234567890',
-            ],
-            SettingGroup::Seo->value => [
-                'meta_title' => 'Readora: Ringkasan Buku dalam Teks dan Audio',
-                'meta_description' => 'Baca dan dengarkan inti buku terbaik dalam 3, 5, atau 10 menit. Tersedia dalam bahasa Indonesia, English, dan Melayu.',
-                'meta_keywords' => 'ringkasan buku, audiobook, buku bisnis, pengembangan diri, keuangan pribadi, readora',
             ],
             SettingGroup::Social->value => [
                 'instagram' => 'https://instagram.com/readora.id',
@@ -1031,17 +1023,7 @@ class RealisticDemoSeeder extends Seeder
                 'x' => 'https://x.com/readora_id',
                 'linkedin' => 'https://linkedin.com/company/readora-id',
             ],
-        ];
-
-        foreach ($values as $group => $groupValues) {
-            $settingGroup = SettingGroup::from($group);
-            $current = $settings->group($settingGroup);
-            $missing = array_filter($groupValues, fn (string $value, string $key): bool => blank($current[$key] ?? null), ARRAY_FILTER_USE_BOTH);
-
-            if ($missing !== []) {
-                $settings->save($settingGroup, $missing);
-            }
-        }
+        ]);
     }
 
     /**

@@ -2,12 +2,14 @@
 
 use App\Enums\ContentLocale;
 use App\Enums\ContentPageType;
+use App\Enums\SettingGroup;
 use App\Models\AppScreenshot;
 use App\Models\ContentPage;
 use App\Models\ContentPageTranslation;
 use App\Models\Faq;
 use App\Models\Testimonial;
 use App\Models\User;
+use App\Repositories\SettingRepository;
 use Database\Seeders\SiteContentSeeder;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -42,6 +44,23 @@ test('the site content seeder fills a live site with pages, FAQs, posts, and scr
         ->and(Testimonial::query()->count())->toBe(0)
         ->and(Faq::query()->count())->toBe(10);
     $screenshots->each(fn (AppScreenshot $screenshot) => Storage::disk('public')->assertExists($screenshot->image_path));
+});
+
+test('the site content seeder fills the true site settings but leaves made-up contact details out', function () {
+    $settings = app(SettingRepository::class);
+    $settings->save(SettingGroup::General, ['tagline' => 'Tagline dari admin']);
+
+    seedSiteContent($this);
+
+    $footer = $settings->publicFooter();
+    expect($settings->group(SettingGroup::General)['tagline'])->toBe('Tagline dari admin')
+        ->and($settings->group(SettingGroup::Seo)['meta_title'])->toBe('Readora: Ringkasan Buku dalam Teks dan Audio')
+        ->and($footer['about'])->toStartWith('Ringkasan buku dalam teks dan audio')
+        ->and($footer['contact_email'])->toBe('halo@readora.id')
+        ->and($footer['whatsapp'])->toBeNull()
+        ->and($footer['phone'])->toBeNull()
+        ->and($footer['address'])->toBeNull()
+        ->and($footer['social'])->toBe([]);
 });
 
 test('running the site content seeder again keeps what an admin changed', function () {
