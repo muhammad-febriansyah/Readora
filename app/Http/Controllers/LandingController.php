@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
+use App\Models\AppScreenshot;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Faq;
@@ -80,6 +81,13 @@ class LandingController extends Controller
                 ->values(),
             'posts' => $pages->latestPosts($locale, 3),
             'categories' => $this->categories(),
+            'screenshots' => AppScreenshot::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (AppScreenshot $screenshot): array => ['id' => $screenshot->id, 'title' => $screenshot->title, 'caption' => $screenshot->caption, 'image_url' => $screenshot->image_url])
+                ->values(),
             'sample' => $sample->find($locale),
             'affiliateCommission' => $commission->default(),
             'storeQrCodes' => $this->storeQrCodes($settings->storeUrls()),

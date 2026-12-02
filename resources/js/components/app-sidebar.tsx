@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, BadgeMinus, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, BadgeMinus, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, Smartphone, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
@@ -7,6 +7,7 @@ import { index as transactionReport } from '@/actions/App/Http/Controllers/Admin
 import { edit as editAiTokenCosts } from '@/actions/App/Http/Controllers/Admin/AiTokenCostController';
 import { index as aiTopUpsIndex } from '@/actions/App/Http/Controllers/Admin/AiTopUpPackageController';
 import { index as announcementsIndex } from '@/actions/App/Http/Controllers/Admin/AnnouncementController';
+import { index as appScreenshotsIndex } from '@/actions/App/Http/Controllers/Admin/AppScreenshotController';
 import { index as authorsIndex } from '@/actions/App/Http/Controllers/Admin/AuthorController';
 import { index as bannersIndex } from '@/actions/App/Http/Controllers/Admin/BannerController';
 import { index as booksIndex } from '@/actions/App/Http/Controllers/Admin/BookController';
@@ -81,6 +82,7 @@ export function AppSidebar() {
                           { title: 'Blog', href: contentIndex('blog'), icon: Newspaper, isActive: url.startsWith('/admin/content/blog') },
                           { title: 'Halaman', href: contentIndex('page'), icon: FileText, isActive: url.startsWith('/admin/content/page') },
                           { title: 'Testimoni', href: testimonialsIndex(), icon: MessageSquareQuote, isActive: url.startsWith('/admin/testimonials') },
+                          { title: 'Screenshot Aplikasi', href: appScreenshotsIndex(), icon: Smartphone, isActive: url.startsWith('/admin/app-screenshots') },
                           { title: 'FAQ', href: faqsIndex(), icon: CircleHelp, isActive: url.startsWith('/admin/faqs') },
                       ],
                   },

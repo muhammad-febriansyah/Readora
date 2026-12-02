@@ -163,3 +163,22 @@ export type AdminFaqFormProps = {
     locales: AdminLocaleOption[];
     categories: AdminOption[];
 };
+
+export type AdminAppScreenshot = {
+    id: number;
+    title: string;
+    caption: string | null;
+    image_url: string;
+    is_active: boolean;
+    sort_order: number;
+};
+
+export type AdminAppScreenshotsPageProps = {
+    screenshots: Paginated<AdminAppScreenshot>;
+    filters: AdminListFilters;
+    pageSizes: number[];
+};
+
+export type AdminAppScreenshotFormProps = {
+    screenshot: AdminAppScreenshot | null;
+};

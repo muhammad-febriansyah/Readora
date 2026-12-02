@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AiTokenCostController;
 use App\Http\Controllers\Admin\AiTopUpPackageController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\AppScreenshotController;
 use App\Http\Controllers\Admin\AuthorController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BookController;
@@ -106,6 +107,7 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
 
     Route::resource('banners', BannerController::class)->except('show');
     Route::resource('testimonials', TestimonialController::class)->except('show');
+    Route::resource('app-screenshots', AppScreenshotController::class)->except('show');
     Route::resource('faqs', FaqController::class)->except('show');
     Route::resource('announcements', AnnouncementController::class)->only(['index', 'store', 'destroy']);
     Route::get('ai-reports', [AiMessageReportController::class, 'index'])->name('ai-reports.index');
