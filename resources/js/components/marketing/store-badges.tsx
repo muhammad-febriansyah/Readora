@@ -1,5 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { shellCopy } from '@/lang/public/shell';
+import { useCopy } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import type { PublicFooter } from '@/types';
 
@@ -42,17 +44,19 @@ function StoreBadge({
     icon,
     store,
     availableLabel,
+    comingSoonLabel,
 }: {
     url: string | null;
     icon: ReactNode;
     store: string;
     availableLabel: string;
+    comingSoonLabel: string;
 }) {
     const content = (
         <>
             {icon}
             <span>
-                {url ? availableLabel : 'Segera hadir di'}
+                {url ? availableLabel : comingSoonLabel}
                 <b className="block text-base">{store}</b>
             </span>
         </>
@@ -81,10 +85,11 @@ function StoreBadge({
 
 /**
  * App Store and Google Play badges. Each links to its store once an admin sets the link in the
- * settings, and says "Segera hadir" until then.
+ * settings, and says it is coming soon until then.
  */
 export function StoreBadges({ className }: { className?: string }) {
     const stores = usePage<{ footer?: PublicFooter }>().props.footer?.stores;
+    const copy = useCopy(shellCopy).stores;
 
     return (
         <div className={cn('flex flex-wrap justify-center gap-3', className)}>
@@ -92,13 +97,15 @@ export function StoreBadges({ className }: { className?: string }) {
                 url={stores?.ios ?? null}
                 icon={APPLE_ICON}
                 store="App Store"
-                availableLabel="Unduh di"
+                availableLabel={copy.appStore}
+                comingSoonLabel={copy.comingSoon}
             />
             <StoreBadge
                 url={stores?.android ?? null}
                 icon={PLAY_ICON}
                 store="Google Play"
-                availableLabel="Dapatkan di"
+                availableLabel={copy.googlePlay}
+                comingSoonLabel={copy.comingSoon}
             />
         </div>
     );

@@ -1,34 +1,33 @@
 import { Head, Link } from '@inertiajs/react';
+import { Languages } from 'lucide-react';
+import { MarketingShell } from '@/components/marketing/marketing-shell';
+import { blogCopy } from '@/lang/public/blog';
 import {
-    LocaleTabs,
-    MarketingShell,
-} from '@/components/marketing/marketing-shell';
+    formatLongDate,
+    isPublicLocale,
+    usePublicLocale,
+} from '@/lib/public-locale';
 import { home } from '@/routes';
-import pages from '@/routes/pages';
-import type { LocaleOption, StaticPage } from '@/types';
+import type { StaticPage } from '@/types';
 
 type PageProps = {
     page: StaticPage;
-    locales: LocaleOption[];
 };
 
-const longDate = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-});
+export default function Page({ page }: PageProps) {
+    const locale = usePublicLocale();
+    const copy = blogCopy[locale].page;
 
-export default function Page({ page, locales }: PageProps) {
     return (
         <MarketingShell>
             <Head title={page.title} />
 
             <nav
-                aria-label="Breadcrumb"
+                aria-label={copy.breadcrumb}
                 className="mt-8 flex items-center gap-2 text-sm text-[#56665f] sm:mt-14"
             >
                 <Link href={home()} className="hover:text-primary">
-                    Beranda
+                    {copy.home}
                 </Link>
                 <span aria-hidden="true">/</span>
                 <span>{page.title}</span>
@@ -41,19 +40,19 @@ export default function Page({ page, locales }: PageProps) {
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
                     {page.updated_at && (
                         <span className="text-sm text-[#56665f]">
-                            Diperbarui{' '}
-                            {longDate.format(new Date(page.updated_at))}
+                            {copy.updated(
+                                formatLongDate(page.updated_at, locale),
+                            )}
                         </span>
                     )}
-                    {page.locales.length > 1 && (
-                        <LocaleTabs
-                            locales={locales}
-                            current={page.locale}
-                            available={page.locales}
-                            hrefFor={(locale) =>
-                                pages.show.url(page.slug, { query: { locale } })
-                            }
-                        />
+                    {page.locale !== locale && isPublicLocale(page.locale) && (
+                        <p className="flex items-center gap-2 rounded-full bg-[#e6f2ed] px-3.5 py-1.5 text-[13px] text-[#0e1b16]">
+                            <Languages
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-primary"
+                            />
+                            {copy.fallback(locale, page.locale)}
+                        </p>
                     )}
                 </div>
                 <div

@@ -44,12 +44,16 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PaymentReturnController;
 use App\Http\Middleware\LogAdminActivity;
+use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', LandingController::class)->name('home');
-Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
-Route::get('blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
-Route::get('halaman/{slug}', PageController::class)->name('pages.show');
+Route::middleware(SetPublicLocale::class)->group(function () {
+    Route::get('/', LandingController::class)->name('home');
+    Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
+    Route::get('blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
+    Route::get('halaman/{slug}', PageController::class)->name('pages.show');
+});
+
 // The crawled book catalog, only while developing.
 Route::get('katalog', HomeController::class)->name('catalog');
 // SingaPay sends the payer here after paying; the page only leads back to the app.

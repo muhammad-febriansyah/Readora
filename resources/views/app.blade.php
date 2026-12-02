@@ -37,6 +37,9 @@
                 <meta name="google-site-verification" content="{{ $seo['verification'] }}">
             @endif
             <link rel="canonical" href="{{ $seo['url'] }}">
+            @foreach ($seo['alternates'] ?? [] as $alternate)
+                <link rel="alternate" hreflang="{{ $alternate['hreflang'] }}" href="{{ $alternate['url'] }}">
+            @endforeach
             <meta property="og:site_name" content="{{ $seo['site_name'] }}">
             <meta property="og:type" content="{{ $seo['type'] }}">
             <meta property="og:title" content="{{ $seo['title'] }}">

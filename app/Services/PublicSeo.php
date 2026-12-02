@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
 use App\Repositories\SettingRepository;
 
@@ -20,6 +21,7 @@ use App\Repositories\SettingRepository;
  *     verification: ?string,
  *     site_name: string,
  *     locale: string,
+ *     alternates: list<array{hreflang: string, url: string}>,
  *     json_ld: list<array<string, mixed>>,
  * }
  */
@@ -28,22 +30,29 @@ class PublicSeo
     public function __construct(private SettingRepository $settings) {}
 
     /**
-     * Meta tags for one page. Without a title the page uses the site's meta title.
+     * Meta tags for one page. Without a title the page uses the site's meta title. The SEO settings
+     * are written in Indonesian, so English and Malay pages fall back to lang/{locale}/site.php.
      *
      * @param  list<array<string, mixed>>  $jsonLd
+     * @param  list<string>|null  $locales  Languages the page exists in, for the hreflang links. All when null.
      * @return Seo
      */
-    public function page(?string $title = null, ?string $description = null, ?string $image = null, string $type = 'website', string $locale = 'id', array $jsonLd = []): array
+    public function page(?string $title = null, ?string $description = null, ?string $image = null, string $type = 'website', string $locale = 'id', array $jsonLd = [], ?array $locales = null): array
     {
         $seo = $this->settings->forAdmin(SettingGroup::Seo);
         $general = $this->settings->group(SettingGroup::General);
         $siteName = $this->settings->branding()['name'];
+        $isSiteLanguage = $locale === ContentLocale::Indonesian->value;
+        $defaultTitle = $isSiteLanguage ? $this->text($seo['meta_title']) : $this->siteText('meta_title', $locale);
+        $defaultDescription = $isSiteLanguage
+            ? ($this->text($seo['meta_description']) ?? $this->text($general['description']))
+            : $this->siteText('meta_description', $locale);
 
         return [
-            'title' => $title !== null ? "{$title} - {$siteName}" : ($this->text($seo['meta_title']) ?? $siteName),
-            'description' => $this->text($description) ?? $this->text($seo['meta_description']) ?? $this->text($general['description']),
+            'title' => $title !== null ? "{$title} - {$siteName}" : ($defaultTitle ?? $siteName),
+            'description' => $this->text($description) ?? $defaultDescription,
             'image' => $image ?? $seo['og_image_url'] ?? $this->settings->branding()['logo_url'],
-            'url' => url()->current(),
+            'url' => $this->localizedUrl(url()->current(), $locale),
             'type' => $type,
             'robots' => ($seo['allow_indexing'] ?? true) ? 'index, follow' : 'noindex, nofollow',
             'keywords' => $this->text($seo['meta_keywords']),
@@ -54,8 +63,41 @@ class PublicSeo
                 'ms' => 'ms_MY',
                 default => 'id_ID',
             },
+            'alternates' => $this->alternates($locales ?? ContentLocale::values()),
             'json_ld' => $jsonLd,
         ];
+    }
+
+    /**
+     * A default from lang/{locale}/site.php, for the languages the SEO settings are not written in.
+     */
+    private function siteText(string $key, string $locale): ?string
+    {
+        $text = __("site.{$key}", locale: $locale);
+
+        return is_string($text) ? $text : null;
+    }
+
+    /**
+     * The address of this page in a language: Indonesian lives at the plain address, the others add ?locale=.
+     */
+    public function localizedUrl(string $url, string $locale): string
+    {
+        return $locale === ContentLocale::Indonesian->value ? $url : $url.'?'.http_build_query(['locale' => $locale]);
+    }
+
+    /**
+     * hreflang links to every language of the page, with the Indonesian address as the default.
+     *
+     * @param  list<string>  $locales
+     * @return list<array{hreflang: string, url: string}>
+     */
+    private function alternates(array $locales): array
+    {
+        $current = url()->current();
+        $links = array_map(fn (string $locale): array => ['hreflang' => $locale, 'url' => $this->localizedUrl($current, $locale)], $locales);
+
+        return [...$links, ['hreflang' => 'x-default', 'url' => $current]];
     }
 
     /**

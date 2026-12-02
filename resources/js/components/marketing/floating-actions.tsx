@@ -2,10 +2,10 @@ import { usePage } from '@inertiajs/react';
 import { ArrowUp, ArrowUpRight, Mail, MessageCircle, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { shellCopy } from '@/lang/public/shell';
+import { useCopy } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import type { PublicFooter } from '@/types';
-
-const WHATSAPP_GREETING = 'Halo Readora, saya mau bertanya.';
 
 function prefersReducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,11 +16,12 @@ function prefersReducedMotion(): boolean {
  */
 function ScrollToTop({ visible }: { visible: boolean }) {
     const pathId = useId().replace(/:/g, '');
+    const copy = useCopy(shellCopy).floating;
 
     return (
         <button
             type="button"
-            aria-label="Kembali ke atas"
+            aria-label={copy.backToTop}
             tabIndex={visible ? 0 : -1}
             onClick={() =>
                 window.scrollTo({
@@ -52,7 +53,7 @@ function ScrollToTop({ visible }: { visible: boolean }) {
                         textLength="148"
                         lengthAdjust="spacing"
                     >
-                        Ke atas · ke atas ·
+                        {copy.backToTopRing}
                     </textPath>
                 </text>
             </svg>
@@ -110,6 +111,7 @@ function ContactOption({
  */
 export function FloatingActions() {
     const footer = usePage<{ footer?: PublicFooter }>().props.footer;
+    const copy = useCopy(shellCopy).floating;
     const [scrolled, setScrolled] = useState(false);
     const [open, setOpen] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -162,7 +164,7 @@ export function FloatingActions() {
                     <div
                         id={panelId}
                         role="dialog"
-                        aria-label="Hubungi Readora"
+                        aria-label={copy.panel}
                         className={cn(
                             'absolute right-0 bottom-full mb-3 w-[300px] origin-bottom-right rounded-3xl bg-white p-2 shadow-[0_30px_60px_-24px_rgba(14,27,22,0.45)] ring-1 ring-[#e3e8ee] transition-all duration-200',
                             open
@@ -172,20 +174,20 @@ export function FloatingActions() {
                     >
                         <div className="border-b border-[#eef1f4] px-3 pt-3 pb-3.5">
                             <b className="block text-base text-[#0e1b16]">
-                                Butuh bantuan?
+                                {copy.helpTitle}
                             </b>
                             <span className="mt-1 flex items-center gap-2 text-[13px] text-[#56665f]">
                                 <span className="size-2 rounded-full bg-[#22c55e]" />
-                                Tim kami siap membantu
+                                {copy.helpStatus}
                             </span>
                         </div>
                         <div className="flex flex-col py-1">
                             {footer.whatsapp && (
                                 <ContactOption
-                                    href={`https://wa.me/${footer.whatsapp}?text=${encodeURIComponent(WHATSAPP_GREETING)}`}
+                                    href={`https://wa.me/${footer.whatsapp}?text=${encodeURIComponent(copy.whatsappGreeting)}`}
                                     icon={<MessageCircle className="size-5" />}
-                                    title="Chat di WhatsApp"
-                                    subtitle="Balasan cepat dari tim kami"
+                                    title={copy.whatsappTitle}
+                                    subtitle={copy.whatsappSubtitle}
                                     tone="bg-[#25d366]"
                                     external
                                 />
@@ -194,7 +196,7 @@ export function FloatingActions() {
                                 <ContactOption
                                     href={`mailto:${footer.contact_email}`}
                                     icon={<Mail className="size-5" />}
-                                    title="Kirim email"
+                                    title={copy.emailTitle}
                                     subtitle={footer.contact_email}
                                     tone="bg-primary"
                                 />
@@ -206,7 +208,7 @@ export function FloatingActions() {
                         type="button"
                         aria-expanded={open}
                         aria-controls={panelId}
-                        aria-label={open ? 'Tutup kontak' : 'Hubungi kami'}
+                        aria-label={open ? copy.close : copy.open}
                         onClick={() => setOpen((value) => !value)}
                         className="relative flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_16px_32px_-12px_rgba(1,96,64,0.7)] ring-4 ring-[#016040]/15 transition-transform hover:scale-105"
                     >

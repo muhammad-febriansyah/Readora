@@ -47,6 +47,9 @@ import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader, siteNavLinks } from '@/components/marketing/site-header';
 import { StoreBadges } from '@/components/marketing/store-badges';
 import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
+import { landingCopy } from '@/lang/public/landing';
+import type { LandingCopy } from '@/lang/public/landing';
+import { intlLocale, useCopy, usePublicLocale } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type {
@@ -94,37 +97,25 @@ const LINE_WIDTHS = [
     '58%',
     '88%',
 ];
-const WEEK = [
-    { day: 'Sen', read: true },
-    { day: 'Sel', read: true },
-    { day: 'Rab', read: true },
-    { day: 'Kam', read: false },
-    { day: 'Jum', read: true },
-    { day: 'Sab', read: true },
-    { day: 'Min', read: false },
-];
+/** Which days of the sample week, Monday first, show a finished reading. */
+const WEEK_READ = [true, true, true, false, true, true, false];
+/** Language names stay in their own language, like the language switcher. */
 const LANGUAGES = [
     { code: 'id', label: 'Indonesia' },
     { code: 'en', label: 'English' },
     { code: 'ms', label: 'Melayu' },
 ];
-const STEPS = [
-    {
-        title: 'Pilih buku',
-        body: 'Cari berdasarkan judul, penulis, atau kategori yang sedang kamu butuhkan.',
-    },
-    {
-        title: 'Baca atau dengarkan',
-        body: 'Pilih durasi ringkasan, lalu lanjutkan di bab yang sama kapan saja.',
-    },
-    {
-        title: 'Simpan dan ulangi',
-        body: 'Sorot kalimat, buat flashcard, dan tanya Libbi saat ada yang belum jelas.',
-    },
-];
-const HEADLINE = ['Inti', 'buku', 'terbaik,', 'cukup', 'sambil'];
-const ROTATING_WORDS = ['membaca.', 'mendengar.', 'bertanya.'];
-const wordNumber = new Intl.NumberFormat('id-ID');
+
+/**
+ * Durations such as "3, 5, atau 10", with the language's word before the last one.
+ */
+function joinMinutes(options: number[], lastSeparator: string): string {
+    if (options.length < 2) {
+        return options.join('');
+    }
+
+    return `${options.slice(0, -1).join(', ')}${lastSeparator}${options[options.length - 1]}`;
+}
 
 export default function Landing({
     shelf,
@@ -142,6 +133,7 @@ export default function Landing({
     storeQrCodes,
 }: LandingProps) {
     useSmoothAnchors();
+    const t = useCopy(landingCopy).head;
     const minuteOptions = durations.length > 0 ? durations : [3, 5, 10];
     const nowPlaying = shelf[0] ?? null;
     const links = siteNavLinks({
@@ -152,7 +144,7 @@ export default function Landing({
 
     return (
         <>
-            <Head title="Ringkasan buku dalam teks dan audio" />
+            <Head title={t.title} />
             <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
                 <SiteHeader links={links} downloadHref="#unduh" />
                 <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
@@ -269,6 +261,8 @@ function Hero({
     wordsPerMinute: number;
     nowPlaying: ShelfBook | null;
 }) {
+    const t = useCopy(landingCopy).hero;
+    const wordNumber = new Intl.NumberFormat(intlLocale(usePublicLocale()));
     const longest = Math.max(...minuteOptions);
 
     return (
@@ -285,12 +279,12 @@ function Hero({
                 <div>
                     <span className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-medium text-[#56665f]">
                         <b className="rounded-full bg-[#e6f2ed] px-2.5 py-0.5 text-xs font-semibold text-primary">
-                            Baru
+                            {t.badge}
                         </b>
-                        Tanya isi buku ke Libbi, asisten AI Readora
+                        {t.badgeText}
                     </span>
                     <h1 className="mt-5 text-[44px] leading-[1.04] font-bold tracking-[-0.035em] text-balance sm:text-[56px] lg:text-[68px]">
-                        {HEADLINE.map((word, index) => (
+                        {t.headline.map((word, index) => (
                             <span key={word}>
                                 <span
                                     className="mk-blur-in"
@@ -302,57 +296,54 @@ function Hero({
                                 </span>{' '}
                             </span>
                         ))}
-                        <RotatingWord words={ROTATING_WORDS} />
+                        <RotatingWord words={t.rotatingWords} />
                     </h1>
                     <p className="mt-6 max-w-[520px] text-[17px] text-[#56665f] sm:text-[19px]">
-                        Ringkasan buku dalam{' '}
-                        {minuteOptions
-                            .join(', ')
-                            .replace(/, (\d+)$/, ', atau $1')}{' '}
-                        menit. Baca teksnya, dengarkan narasinya, lalu simpan
-                        gagasan yang ingin kamu ingat.
+                        {t.lead(
+                            joinMinutes(minuteOptions, t.lastListSeparator),
+                        )}
                     </p>
                     <div className="mt-8 flex flex-wrap gap-3">
                         <a
                             href="#unduh"
-                            className="mk-shimmer inline-flex h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-primary px-7 text-[15px] font-semibold text-white transition-colors hover:bg-[#01402b] sm:flex-none"
+                            className="mk-shimmer inline-flex h-[52px] grow items-center justify-center gap-2.5 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:flex-none"
                         >
                             <Download className="size-[18px]" />
-                            Unduh gratis
+                            {t.download}
                         </a>
                         <a
                             href="#harga"
-                            className="inline-flex h-[52px] flex-1 items-center justify-center rounded-full bg-white px-7 text-[15px] font-semibold transition-colors hover:text-primary sm:flex-none"
+                            className="inline-flex h-[52px] grow items-center justify-center rounded-full bg-white px-7 text-[15px] font-semibold whitespace-nowrap transition-colors hover:text-primary sm:flex-none"
                         >
-                            Lihat paket member
+                            {t.seePlans}
                         </a>
                     </div>
                     <dl className="mt-10 flex flex-wrap gap-x-7 gap-y-4 border-t border-[#e3e8ee] pt-7">
                         <div>
-                            <dt className="sr-only">Durasi</dt>
+                            <dt className="sr-only">{t.durationLabel}</dt>
                             <dd className="text-[22px] leading-tight font-bold tabular-nums sm:text-[26px]">
                                 {minuteOptions.join(' · ')}
                             </dd>
                             <dd className="text-sm text-[#56665f]">
-                                pilihan durasi per buku
+                                {t.durationNote}
                             </dd>
                         </div>
                         <div>
-                            <dt className="sr-only">Format</dt>
+                            <dt className="sr-only">{t.formatLabel}</dt>
                             <dd className="text-[22px] leading-tight font-bold sm:text-[26px]">
-                                Teks + audio
+                                {t.formatValue}
                             </dd>
                             <dd className="text-sm text-[#56665f]">
-                                untuk setiap ringkasan
+                                {t.formatNote}
                             </dd>
                         </div>
                         <div>
-                            <dt className="sr-only">Bahasa</dt>
+                            <dt className="sr-only">{t.languageLabel}</dt>
                             <dd className="text-[22px] leading-tight font-bold sm:text-[26px]">
-                                3 bahasa
+                                {t.languageValue}
                             </dd>
                             <dd className="text-sm text-[#56665f]">
-                                Indonesia, English, Melayu
+                                {t.languageNote}
                             </dd>
                         </div>
                     </dl>
@@ -363,8 +354,8 @@ function Hero({
                         role="img"
                         aria-label={
                             nowPlaying
-                                ? `Aplikasi Readora sedang memutar ringkasan ${nowPlaying.title}`
-                                : 'Aplikasi Readora sedang memutar ringkasan audio'
+                                ? t.playingTitle(nowPlaying.title)
+                                : t.playingFallback
                         }
                         className="mk-float relative h-[600px] w-[296px] rounded-[52px] bg-[#0e1b16] p-3 sm:h-[640px] sm:w-[316px]"
                     >
@@ -381,17 +372,17 @@ function Hero({
                             )}
                             <div className="text-center">
                                 <b className="line-clamp-2 block text-[19px] leading-snug">
-                                    {nowPlaying?.title ?? 'Ringkasan pilihan'}
+                                    {nowPlaying?.title ?? t.fallbackTitle}
                                 </b>
                                 <span className="text-[13px] text-[#56665f]">
                                     {nowPlaying?.author
                                         ? `${nowPlaying.author} · `
                                         : ''}
-                                    ringkasan {longest} menit
+                                    {t.summaryLength(longest)}
                                 </span>
                             </div>
                             <span className="self-center rounded-full bg-[#e6f2ed] px-3 py-1 text-xs font-semibold text-primary">
-                                Bab 2
+                                {t.chapter}
                             </span>
                             <Waveform className="justify-center" />
                             <div>
@@ -420,25 +411,25 @@ function Hero({
                     <FloatingChip
                         className="top-[110px] left-0 sm:-left-1.5"
                         icon={<Clock className="size-[18px]" />}
-                        title={`${longest} menit`}
+                        title={t.minutes(longest)}
                     >
-                        ± {wordNumber.format(longest * wordsPerMinute)} kata
+                        {t.words(wordNumber.format(longest * wordsPerMinute))}
                     </FloatingChip>
                     <FloatingChip
                         className="top-[300px] right-0 sm:-right-3.5"
                         icon={<Bell className="size-[18px]" />}
-                        title="Streak 12 hari"
+                        title={t.streakTitle}
                         delay={-2}
                     >
-                        baca setiap pagi
+                        {t.streakNote}
                     </FloatingChip>
                     <FloatingChip
                         className="-bottom-10 left-0 hidden sm:flex"
                         icon={<MessageSquare className="size-[18px]" />}
-                        title="Tanya Libbi"
+                        title={t.askTitle}
                         delay={-4}
                     >
-                        &ldquo;Apa inti bab 2?&rdquo;
+                        &ldquo;{t.askNote}&rdquo;
                     </FloatingChip>
                 </div>
             </div>
@@ -519,14 +510,15 @@ function FloatingChip({
 function Shelf({ books }: { books: ShelfBook[] }) {
     const half = Math.floor(books.length / 2);
     const rows = [books, books.slice(half).concat(books.slice(0, half))];
+    const t = useCopy(landingCopy).shelf;
 
     return (
         <section
-            aria-label="Contoh buku di Readora"
+            aria-label={t.ariaLabel}
             className="mk-pause-on-hover py-10 pb-6"
         >
             <p className="mb-6 text-center text-sm text-[#56665f]">
-                Pilih dari rak yang terus bertambah setiap minggu
+                {t.caption}
             </p>
             <div className="mk-fade-edges flex flex-col gap-[18px]">
                 {rows.map((row, rowIndex) => (
@@ -609,11 +601,13 @@ function categoryIcon(name: string): LucideIcon {
 }
 
 function Categories({ categories }: { categories: LandingCategory[] }) {
+    const t = useCopy(landingCopy).categories;
+    const locale = intlLocale(usePublicLocale());
+
     return (
         <section className="pt-14 sm:pt-20">
-            <SectionHead kicker="Kategori" title="Jelajahi rak sesuai minatmu">
-                Dari karier dan keuangan sampai kesehatan dan fiksi, pilih topik
-                yang sedang kamu butuhkan.
+            <SectionHead kicker={t.kicker} title={t.title}>
+                {t.body}
             </SectionHead>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {categories.map((category, index) => {
@@ -634,8 +628,12 @@ function Categories({ categories }: { categories: LandingCategory[] }) {
                                 </b>
                                 {category.count > 0 && (
                                     <span className="text-[13px] text-[#56665f]">
-                                        {category.count.toLocaleString('id-ID')}{' '}
-                                        ringkasan
+                                        {t.summaries(
+                                            category.count,
+                                            category.count.toLocaleString(
+                                                locale,
+                                            ),
+                                        )}
                                     </span>
                                 )}
                             </span>
@@ -648,69 +646,58 @@ function Categories({ categories }: { categories: LandingCategory[] }) {
 }
 
 const AUDIENCES: {
+    key: keyof LandingCopy['forWhom']['audiences'];
     icon: LucideIcon;
-    title: string;
-    body: string;
-    tag: string;
 }[] = [
-    {
-        icon: Briefcase,
-        title: 'Pekerja yang sering di jalan',
-        body: 'Dengarkan ringkasan di KRL, bus, atau ojek. Waktu perjalanan berubah jadi waktu belajar.',
-        tag: 'Audio 5 menit',
-    },
-    {
-        icon: GraduationCap,
-        title: 'Mahasiswa dan pelajar',
-        body: 'Pahami gagasan banyak buku dengan cepat, lalu simpan sorotan dan flashcard untuk diulang.',
-        tag: 'Sorotan & flashcard',
-    },
-    {
-        icon: Users,
-        title: 'Orang tua dan keluarga',
-        body: 'Satu paket Keluarga untuk 4 akun, dengan rak dan progres masing-masing.',
-        tag: 'Paket Keluarga',
-    },
+    { key: 'commuters', icon: Briefcase },
+    { key: 'students', icon: GraduationCap },
+    { key: 'families', icon: Users },
 ];
 
 function ForWhom() {
+    const t = useCopy(landingCopy).forWhom;
+
     return (
         <section className="pt-[72px] sm:pt-28">
-            <SectionHead
-                kicker="Untuk siapa"
-                title="Dibuat untuk yang ingin terus belajar, walau sibuk"
-            />
+            <SectionHead kicker={t.kicker} title={t.title} />
             <div className="grid gap-5 md:grid-cols-3">
-                {AUDIENCES.map((audience, index) => (
-                    <Reveal
-                        key={audience.title}
-                        delay={index * 0.08}
-                        className="flex flex-col gap-3 rounded-3xl bg-white p-7"
-                    >
-                        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-white">
-                            <audience.icon className="size-6" />
-                        </span>
-                        <h3 className="text-xl font-semibold">
-                            {audience.title}
-                        </h3>
-                        <p className="text-[15px] text-[#56665f]">
-                            {audience.body}
-                        </p>
-                        <span className="mt-auto self-start rounded-full bg-[#e6f2ed] px-3 py-1 text-xs font-semibold text-primary">
-                            {audience.tag}
-                        </span>
-                    </Reveal>
-                ))}
+                {AUDIENCES.map(({ key, icon: Icon }, index) => {
+                    const audience = t.audiences[key];
+
+                    return (
+                        <Reveal
+                            key={key}
+                            delay={index * 0.08}
+                            className="flex flex-col gap-3 rounded-3xl bg-white p-7"
+                        >
+                            <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-white">
+                                <Icon className="size-6" />
+                            </span>
+                            <h3 className="text-xl font-semibold">
+                                {audience.title}
+                            </h3>
+                            <p className="text-[15px] text-[#56665f]">
+                                {audience.body}
+                            </p>
+                            <span className="mt-auto self-start rounded-full bg-[#e6f2ed] px-3 py-1 text-xs font-semibold text-primary">
+                                {audience.tag}
+                            </span>
+                        </Reveal>
+                    );
+                })}
             </div>
         </section>
     );
 }
 
-const TRUST_POINTS: { icon: LucideIcon; label: string }[] = [
-    { icon: ShieldCheck, label: 'Garansi refund 7 hari' },
-    { icon: Lock, label: 'Pembayaran aman lewat SingaPay' },
-    { icon: RefreshCwOff, label: 'Tanpa perpanjangan otomatis' },
-    { icon: InfinityIcon, label: 'Token Libbi tanpa masa berlaku' },
+const TRUST_POINTS: {
+    key: keyof LandingCopy['pricing']['trustPoints'];
+    icon: LucideIcon;
+}[] = [
+    { key: 'refund', icon: ShieldCheck },
+    { key: 'payment', icon: Lock },
+    { key: 'noAutoRenew', icon: RefreshCwOff },
+    { key: 'tokens', icon: InfinityIcon },
 ];
 
 function Features({
@@ -720,6 +707,8 @@ function Features({
     minuteOptions: number[];
     wordsPerMinute: number;
 }) {
+    const t = useCopy(landingCopy).features;
+    const wordNumber = new Intl.NumberFormat(intlLocale(usePublicLocale()));
     const [minutes, setMinutes] = useState(
         minuteOptions[Math.floor(minuteOptions.length / 2)] ?? minuteOptions[0],
     );
@@ -730,25 +719,20 @@ function Features({
 
     return (
         <section id="fitur" className="scroll-mt-28 py-[72px] sm:py-28">
-            <SectionHead
-                kicker="Fitur"
-                title="Satu buku, tiga cara untuk memahaminya"
-            >
-                Readora menyesuaikan ringkasan dengan waktu yang kamu punya,
-                lalu membantu kamu mengingatnya.
+            <SectionHead kicker={t.kicker} title={t.title}>
+                {t.body}
             </SectionHead>
             <div className="grid gap-[18px] lg:grid-cols-6">
                 <BentoCard className="lg:col-span-3">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Pilih durasi sesuai waktumu
+                        {t.duration.title}
                     </h3>
                     <p className="text-[15px] text-[#56665f]">
-                        Versi singkat untuk gagasan utama, versi panjang untuk
-                        contoh di setiap bab.
+                        {t.duration.body}
                     </p>
                     <div
                         role="group"
-                        aria-label="Durasi ringkasan"
+                        aria-label={t.duration.groupLabel}
                         className="mt-2 inline-flex gap-1.5 self-start rounded-full bg-[#f7f8fd] p-1.5"
                     >
                         {minuteOptions.map((option) => (
@@ -764,7 +748,7 @@ function Features({
                                         : 'text-[#56665f] hover:text-[#0e1b16]',
                                 )}
                             >
-                                {option} menit
+                                {t.duration.option(option)}
                             </button>
                         ))}
                     </div>
@@ -776,7 +760,7 @@ function Features({
                             ± {wordNumber.format(minutes * wordsPerMinute)}
                         </b>
                         <span className="text-[#56665f]">
-                            kata untuk {minutes} menit
+                            {t.duration.wordsFor(minutes)}
                         </span>
                     </div>
                     <div
@@ -800,54 +784,46 @@ function Features({
 
                 <BentoCard className="lg:col-span-3">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Tanya Libbi tentang bukunya
+                        {t.libbi.title}
                     </h3>
-                    <p className="text-[15px] text-[#56665f]">
-                        Asisten AI yang menjawab dari isi ringkasan dan
-                        menunjukkan babnya.
-                    </p>
+                    <p className="text-[15px] text-[#56665f]">{t.libbi.body}</p>
                     <div
                         className="mt-2 flex flex-col gap-2.5"
-                        aria-label="Contoh percakapan dengan Libbi"
+                        aria-label={t.libbi.chatLabel}
                     >
                         <div className="mk-pop max-w-[88%] self-end rounded-[18px] rounded-br-md bg-primary px-4 py-3 text-sm text-white">
-                            Apa inti bab 2 buku ini?
+                            {t.libbi.question}
                         </div>
                         <div
                             className="mk-pop max-w-[88%] rounded-[18px] rounded-bl-md bg-[#f7f8fd] px-4 py-3 text-sm"
                             style={{ animationDelay: '0.9s' }}
                         >
-                            Bab 2 mengajak kamu memperlambat napas sebelum
-                            memutuskan sesuatu, supaya reaksi tidak mendahului
-                            pikiran.
+                            {t.libbi.answer}
                             <br />
                             <small className="mt-1.5 inline-block rounded-full bg-[#e6f2ed] px-2 py-0.5 text-[11px] font-semibold text-primary">
-                                Sumber: Bab 2
+                                {t.libbi.source}
                             </small>
                         </div>
                         <div
                             className="mk-pop max-w-[88%] self-end rounded-[18px] rounded-br-md bg-primary px-4 py-3 text-sm text-white"
                             style={{ animationDelay: '1.8s' }}
                         >
-                            Beri satu latihan untuk besok pagi.
+                            {t.libbi.followUp}
                         </div>
                     </div>
                 </BentoCard>
 
                 <BentoCard className="lg:col-span-2">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Dengarkan di perjalanan
+                        {t.audio.title}
                     </h3>
-                    <p className="text-[15px] text-[#56665f]">
-                        Setiap durasi punya narasi audio dengan suara yang
-                        berbeda tiap bahasa.
-                    </p>
+                    <p className="text-[15px] text-[#56665f]">{t.audio.body}</p>
                     <Waveform className="mt-auto pt-4" />
                 </BentoCard>
 
                 <BentoCard className="lg:col-span-2">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Tiga bahasa
+                        {t.languages.title}
                     </h3>
                     <div className="flex flex-wrap gap-2">
                         {LANGUAGES.map((language) => (
@@ -872,72 +848,74 @@ function Features({
 
                 <BentoCard className="lg:col-span-2">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Sorot yang penting
+                        {t.highlight.title}
                     </h3>
                     <p className="mt-1.5 text-[17px] leading-relaxed">
-                        &ldquo;Kebiasaan kecil yang diulang{' '}
+                        &ldquo;{t.highlight.quoteStart}{' '}
                         <span className="mk-mark">
-                            lebih kuat dari niat besar
+                            {t.highlight.quoteMarked}
                         </span>{' '}
-                        yang ditunda.&rdquo;
+                        {t.highlight.quoteEnd}&rdquo;
                     </p>
                     <p className="text-[13px] text-[#56665f]">
-                        Sorotan tersimpan sebagai catatan dan flashcard.
+                        {t.highlight.note}
                     </p>
                 </BentoCard>
 
                 <BentoCard className="lg:col-span-4">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Jaga ritme membaca
+                        {t.rhythm.title}
                     </h3>
                     <p className="text-[15px] text-[#56665f]">
-                        Streak harian, rencana baca, dan riwayat aktivitas
-                        membantu kamu kembali setiap hari.
+                        {t.rhythm.body}
                     </p>
                     <div
                         className="mt-2.5 grid grid-cols-7 gap-2"
-                        aria-label="Contoh streak 5 dari 7 hari"
+                        aria-label={t.rhythm.streakLabel}
                     >
-                        {WEEK.map((day) => (
-                            <div
-                                key={day.day}
-                                className="flex flex-col items-center gap-1.5 text-xs text-[#56665f]"
-                            >
-                                <span
-                                    className={cn(
-                                        'flex aspect-square w-full max-w-11 items-center justify-center rounded-xl',
-                                        day.read
-                                            ? 'mk-pulse bg-primary text-white'
-                                            : 'bg-[#f7f8fd]',
-                                    )}
+                        {t.rhythm.days.map((day, index) => {
+                            const read = WEEK_READ[index] === true;
+
+                            return (
+                                <div
+                                    key={day}
+                                    className="flex flex-col items-center gap-1.5 text-xs text-[#56665f]"
                                 >
-                                    {day.read && (
-                                        <Check
-                                            aria-hidden="true"
-                                            className="size-1/2"
-                                            strokeWidth={3}
-                                        />
-                                    )}
-                                </span>
-                                {day.day}
-                            </div>
-                        ))}
+                                    <span
+                                        className={cn(
+                                            'flex aspect-square w-full max-w-11 items-center justify-center rounded-xl',
+                                            read
+                                                ? 'mk-pulse bg-primary text-white'
+                                                : 'bg-[#f7f8fd]',
+                                        )}
+                                    >
+                                        {read && (
+                                            <Check
+                                                aria-hidden="true"
+                                                className="size-1/2"
+                                                strokeWidth={3}
+                                            />
+                                        )}
+                                    </span>
+                                    {day}
+                                </div>
+                            );
+                        })}
                     </div>
                 </BentoCard>
 
                 <BentoCard className="bg-primary text-white lg:col-span-2">
                     <h3 className="text-[22px] leading-tight font-semibold">
-                        Deep Dive
+                        {t.deepDive.title}
                     </h3>
                     <p className="text-[15px] text-white/80">
-                        Analisis lebih dalam untuk buku pilihan: konteks,
-                        kritik, dan cara menerapkannya.
+                        {t.deepDive.body}
                     </p>
                     <a
                         href="#harga"
                         className="mt-auto inline-flex h-11 items-center self-start rounded-full bg-white px-5 text-sm font-semibold text-primary"
                     >
-                        Khusus member
+                        {t.deepDive.cta}
                     </a>
                 </BentoCard>
             </div>
@@ -949,14 +927,12 @@ function Features({
  * Real screens of the app in phone frames, scrolling sideways when there are many.
  */
 function AppPreview({ screenshots }: { screenshots: PublicAppScreenshot[] }) {
+    const t = useCopy(landingCopy).appPreview;
+
     return (
         <section id="aplikasi" className="scroll-mt-28 pb-[72px] sm:pb-28">
-            <SectionHead
-                kicker="Lihat aplikasinya"
-                title="Begini rasanya membaca di Readora"
-            >
-                Tampilan asli aplikasi: dari memilih buku, mendengarkan, sampai
-                bertanya ke Libbi.
+            <SectionHead kicker={t.kicker} title={t.title}>
+                {t.body}
             </SectionHead>
             <div className="-mx-5 [scrollbar-width:none] overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
                 <ul
@@ -978,7 +954,9 @@ function AppPreview({ screenshots }: { screenshots: PublicAppScreenshot[] }) {
                                     <div className="rounded-[38px] bg-[#0e1b16] p-2 shadow-[0_30px_60px_-30px_rgba(14,27,22,0.55)]">
                                         <img
                                             src={screenshot.image_url}
-                                            alt={`Tampilan aplikasi Readora: ${screenshot.title}`}
+                                            alt={t.screenshotAlt(
+                                                screenshot.title,
+                                            )}
                                             loading="lazy"
                                             className="aspect-[9/19.5] w-full rounded-[30px] bg-white object-cover object-top"
                                         />
@@ -1004,12 +982,11 @@ function AppPreview({ screenshots }: { screenshots: PublicAppScreenshot[] }) {
 }
 
 function Steps() {
+    const t = useCopy(landingCopy).steps;
+
     return (
         <section id="cara" className="scroll-mt-28 pb-[72px] sm:pb-28">
-            <SectionHead
-                kicker="Cara kerja"
-                title="Dari judul buku ke gagasan yang menempel"
-            />
+            <SectionHead kicker={t.kicker} title={t.title} />
             <div className="relative grid gap-6 lg:grid-cols-3">
                 <div
                     aria-hidden="true"
@@ -1040,7 +1017,7 @@ function Steps() {
                         />
                     </svg>
                 </div>
-                {STEPS.map((step, index) => (
+                {t.items.map((step, index) => (
                     <Reveal
                         key={step.title}
                         delay={index * 0.1}
@@ -1063,29 +1040,30 @@ function Steps() {
 }
 
 function Pricing({ plans }: { plans: PublicPlan[] }) {
+    const t = useCopy(landingCopy).pricing;
+
     return (
         <section id="harga" className="scroll-mt-28 pb-[72px] sm:pb-28">
             <SectionHead
-                kicker="Paket member"
-                title="Pilih paket, bandingkan harganya"
+                kicker={t.kicker}
+                title={t.title}
                 className="mx-auto items-center text-center"
             >
-                Semua paket membuka ringkasan, audio, dan Libbi. Bedanya hanya
-                lama akses dan jumlah akun.
+                {t.body}
             </SectionHead>
             <Reveal>
                 <PlanPicker plans={plans} ctaHref="#unduh" />
             </Reveal>
             <ul className="mx-auto mt-6 grid max-w-[680px] gap-3 text-sm text-[#3d4a44] sm:grid-cols-2">
-                {TRUST_POINTS.map((point) => (
+                {TRUST_POINTS.map(({ key, icon: Icon }) => (
                     <li
-                        key={point.label}
+                        key={key}
                         className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-[#e3e8ee]"
                     >
                         <span className="flex size-9 flex-none items-center justify-center rounded-xl bg-[#e6f2ed] text-primary">
-                            <point.icon className="size-[18px]" />
+                            <Icon className="size-[18px]" />
                         </span>
-                        {point.label}
+                        {t.trustPoints[key]}
                     </li>
                 ))}
             </ul>
@@ -1181,6 +1159,7 @@ function TestimonialRow({
 }
 
 function Testimonials({ testimonials }: { testimonials: PublicTestimonial[] }) {
+    const t = useCopy(landingCopy).testimonials;
     const moving = testimonials.length >= 3;
     const half = Math.ceil(testimonials.length / 2);
     const rows =
@@ -1192,12 +1171,9 @@ function Testimonials({ testimonials }: { testimonials: PublicTestimonial[] }) {
               ];
 
     return (
-        <section aria-label="Testimoni pembaca" className="pb-[72px] sm:pb-28">
+        <section aria-label={t.ariaLabel} className="pb-[72px] sm:pb-28">
             <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-                <SectionHead
-                    kicker="Kata pembaca"
-                    title="Dibaca di sela rutinitas"
-                />
+                <SectionHead kicker={t.kicker} title={t.title} />
             </div>
             {moving ? (
                 <div className="mk-fade-edges mk-pause-on-hover flex flex-col gap-[18px]">
@@ -1223,25 +1199,28 @@ function Testimonials({ testimonials }: { testimonials: PublicTestimonial[] }) {
 }
 
 function LatestPosts({ posts }: { posts: PostCardData[] }) {
+    const t = useCopy(landingCopy).posts;
+    const locale = usePublicLocale();
+
     return (
         <section className="pb-[72px] sm:pb-28">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
                 <SectionHead
-                    kicker="Dari blog"
-                    title="Bacaan pendek tentang kebiasaan membaca"
+                    kicker={t.kicker}
+                    title={t.title}
                     className="mb-0"
                 />
                 <Link
                     href={blog.index()}
                     className="inline-flex h-[52px] items-center rounded-full bg-white px-7 text-[15px] font-semibold transition-colors hover:text-primary"
                 >
-                    Semua artikel
+                    {t.allArticles}
                 </Link>
             </div>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {posts.map((post, index) => (
                     <Reveal key={post.slug} delay={index * 0.08}>
-                        <PostCard post={post} index={index} locale="id" />
+                        <PostCard post={post} index={index} locale={locale} />
                     </Reveal>
                 ))}
             </div>
@@ -1250,6 +1229,7 @@ function LatestPosts({ posts }: { posts: PostCardData[] }) {
 }
 
 function Faqs({ faqs }: { faqs: PublicFaq[] }) {
+    const t = useCopy(landingCopy).faq;
     const [openId, setOpenId] = useState<number | null>(faqs[0]?.id ?? null);
 
     return (
@@ -1257,12 +1237,8 @@ function Faqs({ faqs }: { faqs: PublicFaq[] }) {
             id="faq"
             className="grid scroll-mt-28 items-start gap-8 pb-[72px] sm:pb-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14"
         >
-            <SectionHead
-                kicker="FAQ"
-                title="Yang sering ditanyakan"
-                className="mb-0"
-            >
-                Belum terjawab? Hubungi kami lewat kontak di aplikasi.
+            <SectionHead kicker={t.kicker} title={t.title} className="mb-0">
+                {t.body}
             </SectionHead>
             <div className="flex flex-col gap-3">
                 {faqs.map((faq) => (
@@ -1289,6 +1265,7 @@ function Faqs({ faqs }: { faqs: PublicFaq[] }) {
 }
 
 function FinalCta({ qrCodes }: { qrCodes: StoreQrCodes }) {
+    const t = useCopy(landingCopy).download;
     const codes = [
         { label: 'App Store', src: qrCodes.ios },
         { label: 'Google Play', src: qrCodes.android },
@@ -1300,19 +1277,19 @@ function FinalCta({ qrCodes }: { qrCodes: StoreQrCodes }) {
         <section id="unduh" className="scroll-mt-28">
             <Reveal className="mk-lamp relative flex flex-col items-center gap-5 overflow-hidden rounded-[28px] bg-[#01402b] px-6 py-14 text-center text-white sm:rounded-[36px] sm:px-16 sm:py-[88px]">
                 <span className="relative text-[13px] font-semibold tracking-[0.08em] text-[#8ee6bd] uppercase">
-                    Mulai hari ini
+                    {t.kicker}
                 </span>
                 <h2 className="relative max-w-[760px] text-[34px] leading-[1.08] font-bold tracking-[-0.03em] text-balance sm:text-[52px]">
-                    Satu buku baru, setiap perjalanan pulang
+                    {t.title}
                 </h2>
                 <p className="relative max-w-[560px] text-lg text-white/80">
-                    Unduh Readora dan baca ringkasan pertamamu gratis.
+                    {t.body}
                 </p>
                 <StoreBadges className="relative mt-2.5" />
                 {codes.length > 0 && (
                     <div className="relative mt-4 hidden flex-col items-center gap-3 lg:flex">
                         <span className="text-sm text-white/70">
-                            Buka dari laptop? Pindai dengan kamera HP.
+                            {t.qrHint}
                         </span>
                         <div className="flex gap-4">
                             {codes.map((code) => (
@@ -1322,7 +1299,7 @@ function FinalCta({ qrCodes }: { qrCodes: StoreQrCodes }) {
                                 >
                                     <img
                                         src={code.src}
-                                        alt={`Kode QR untuk mengunduh Readora di ${code.label}`}
+                                        alt={t.qrAlt(code.label)}
                                         className="size-28"
                                     />
                                     <figcaption className="text-xs font-semibold">
@@ -1338,36 +1315,31 @@ function FinalCta({ qrCodes }: { qrCodes: StoreQrCodes }) {
     );
 }
 
-const AFFILIATE_STEPS = [
-    'Daftar afiliasi dari menu Profil di aplikasi',
-    'Bagikan kode atau tautan referral kamu',
-    'Komisi bisa ditarik setelah 7 hari',
-];
-
 function AffiliateBand({ commission }: { commission: number }) {
+    const t = useCopy(landingCopy).affiliate;
+
     return (
         <section id="afiliasi" className="scroll-mt-28 pb-[72px] sm:pb-28">
             <Reveal className="grid items-center gap-8 overflow-hidden rounded-[28px] bg-gradient-to-br from-white to-[#e6f2ed] p-7 ring-1 ring-[#dbe7e1] sm:rounded-[32px] sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
                 <div>
                     <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
-                        Program afiliasi
+                        {t.kicker}
                     </span>
                     <h2 className="mt-3 text-[28px] leading-[1.12] font-bold tracking-tight text-balance sm:text-[38px]">
-                        Ajak teman membaca, dapat komisi {commission}%
+                        {t.title(commission)}
                     </h2>
                     <p className="mt-3 text-[#56665f] sm:text-lg">
-                        Setiap teman yang membeli paket lewat kodemu memberimu
-                        komisi {commission}% dari harga yang dibayar.
+                        {t.body(commission)}
                     </p>
                     <a
                         href="#unduh"
                         className="mt-6 inline-flex h-12 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#01402b]"
                     >
-                        Gabung dari aplikasi
+                        {t.cta}
                     </a>
                 </div>
                 <ol className="flex flex-col gap-3">
-                    {AFFILIATE_STEPS.map((step, index) => (
+                    {t.steps.map((step, index) => (
                         <li
                             key={step}
                             className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-[0_10px_30px_-24px_rgba(1,64,43,0.6)]"

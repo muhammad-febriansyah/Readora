@@ -1,6 +1,9 @@
 import { Check, Users } from 'lucide-react';
 import { useState } from 'react';
+import { pricingCopy } from '@/lang/public/pricing';
+import type { PricingCopy } from '@/lang/public/pricing';
 import { formatRupiah } from '@/lib/admin';
+import { useCopy } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import type { PublicPlan } from '@/types';
 
@@ -34,12 +37,14 @@ function defaultPlan(plans: PublicPlan[]): PublicPlan {
     return discounted[0] ?? plans[Math.floor((plans.length - 1) / 2)];
 }
 
-function periodLabel(plan: PublicPlan): string {
-    const period = plan.duration_days
-        ? `Per ${plan.duration_days} hari`
-        : 'Bayar sekali · akses selamanya';
+type PickerCopy = PricingCopy['picker'];
 
-    return `${period} · ${plan.seats > 1 ? `${plan.seats} akun` : '1 akun'}`;
+function periodLabel(plan: PublicPlan, copy: PickerCopy): string {
+    const period = plan.duration_days
+        ? copy.perDays(plan.duration_days)
+        : copy.oneTimeForever;
+
+    return `${period} · ${copy.accounts(Math.max(1, plan.seats))}`;
 }
 
 function roundToHundred(amount: number): number {
@@ -50,7 +55,11 @@ function roundToHundred(amount: number): number {
  * Comparisons worked out from the plans themselves: the monthly equivalent, the saving
  * against paying the shortest single-account plan repeatedly, and the price per account.
  */
-function comparisons(plan: PublicPlan, plans: PublicPlan[]): string[] {
+function comparisons(
+    plan: PublicPlan,
+    plans: PublicPlan[],
+    copy: PickerCopy,
+): string[] {
     const lines: string[] = [];
     const shortest = plans
         .filter(
@@ -63,7 +72,13 @@ function comparisons(plan: PublicPlan, plans: PublicPlan[]): string[] {
 
     if (plan.duration_days && plan.duration_days > DAYS_PER_MONTH) {
         lines.push(
-            `Setara ${formatRupiah(roundToHundred((plan.price / plan.duration_days) * DAYS_PER_MONTH))} per bulan`,
+            copy.perMonth(
+                formatRupiah(
+                    roundToHundred(
+                        (plan.price / plan.duration_days) * DAYS_PER_MONTH,
+                    ),
+                ),
+            ),
         );
     }
 
@@ -78,34 +93,34 @@ function comparisons(plan: PublicPlan, plans: PublicPlan[]): string[] {
 
         if (times > 1 && saving > 0) {
             lines.push(
-                `Hemat ${formatRupiah(saving)} dibanding ${times}× ${shortest.name}`,
+                copy.savingVersus(formatRupiah(saving), times, shortest.name),
             );
         }
     }
 
     if (plan.seats > 1) {
         lines.push(
-            `${formatRupiah(roundToHundred(plan.price / plan.seats))} per akun`,
+            copy.perAccount(
+                formatRupiah(roundToHundred(plan.price / plan.seats)),
+            ),
         );
     }
 
     return lines;
 }
 
-function planFeatures(plan: PublicPlan): string[] {
+function planFeatures(plan: PublicPlan, copy: PickerCopy): string[] {
+    const features = copy.features;
+
     return [
-        'Semua ringkasan teks dan audio',
-        'Tanya Libbi setiap hari',
-        'Sorotan, catatan, dan flashcard',
-        'Deep Dive untuk buku pilihan',
+        features.summaries,
+        features.askLibbi,
+        features.highlights,
+        features.deepDive,
         plan.duration_days
-            ? `Akses penuh selama ${plan.duration_days} hari`
-            : 'Bayar sekali, tanpa perpanjangan',
-        ...(plan.seats > 1
-            ? [
-                  `Undang ${plan.seats - 1} anggota, progres masing-masing terpisah`,
-              ]
-            : []),
+            ? features.fullAccess(plan.duration_days)
+            : features.noRenewal,
+        ...(plan.seats > 1 ? [features.inviteMembers(plan.seats - 1)] : []),
     ];
 }
 
@@ -174,6 +189,7 @@ export function PlanPicker({
     plans: PublicPlan[];
     ctaHref: string;
 }) {
+    const copy = useCopy(pricingCopy).picker;
     const [selectedId, setSelectedId] = useState(() => defaultPlan(plans).id);
     const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
     const bestDiscount = Math.max(
@@ -186,13 +202,13 @@ export function PlanPicker({
         <div className="relative mx-auto max-w-[680px] rounded-[32px] bg-white p-4 shadow-[0_30px_80px_-50px_rgba(1,64,43,0.45)] ring-1 ring-[#e3e8ee] sm:p-6">
             {bestDiscount > 0 && (
                 <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-[#f5a524] px-3.5 py-1 text-xs font-bold whitespace-nowrap text-[#3a2600] shadow-sm">
-                    Hemat sampai {bestDiscount}%
+                    {copy.saveUpTo(bestDiscount)}
                 </span>
             )}
 
             <div
                 role="radiogroup"
-                aria-label="Pilih paket"
+                aria-label={copy.choosePlan}
                 className={cn(
                     'grid gap-2.5',
                     plans.length >= 3
@@ -229,7 +245,7 @@ export function PlanPicker({
                                 >
                                     {discount !== null
                                         ? `-${discount}%`
-                                        : `${plan.seats} akun`}
+                                        : copy.accounts(plan.seats)}
                                 </span>
                             )}
                             <span className="text-[11px] font-semibold tracking-[0.06em] text-[#56665f] uppercase">
@@ -240,10 +256,10 @@ export function PlanPicker({
                             </span>
                             <span className="text-xs text-[#56665f]">
                                 {plan.duration_days
-                                    ? `${plan.duration_days} hari`
-                                    : 'Selamanya'}
+                                    ? copy.days(plan.duration_days)
+                                    : copy.forever}
                                 {' · '}
-                                {plan.seats} akun
+                                {copy.accounts(plan.seats)}
                             </span>
                         </button>
                     );
@@ -253,7 +269,7 @@ export function PlanPicker({
             {selected.seats > 1 && (
                 <p className="mt-3 flex items-center justify-end gap-1.5 text-xs text-[#56665f]">
                     <Users className="size-3.5" />
-                    Anggota diundang dari aplikasi setelah pembayaran.
+                    {copy.membersNote}
                 </p>
             )}
 
@@ -272,7 +288,7 @@ export function PlanPicker({
                                 {formatRupiah(selected.compare_at_price)}
                             </s>
                             <span className="rounded-full bg-[#fff1cc] px-2 py-0.5 text-xs font-bold text-[#6b4500]">
-                                Hemat {selectedDiscount}%
+                                {copy.save(selectedDiscount)}
                             </span>
                         </div>
                     )}
@@ -281,16 +297,16 @@ export function PlanPicker({
                         className="mt-1 text-[44px] font-bold tracking-tight sm:text-[52px]"
                     />
                     <p className="mt-2 text-sm text-[#56665f]">
-                        {periodLabel(selected)}
+                        {periodLabel(selected, copy)}
                     </p>
                 </div>
 
-                {comparisons(selected, plans).length > 0 && (
+                {comparisons(selected, plans, copy).length > 0 && (
                     <ul
-                        aria-label="Perbandingan harga"
+                        aria-label={copy.comparison}
                         className="mt-4 flex flex-wrap gap-2"
                     >
-                        {comparisons(selected, plans).map((line) => (
+                        {comparisons(selected, plans, copy).map((line) => (
                             <li
                                 key={line}
                                 className="rounded-full bg-[#e6f2ed] px-3 py-1.5 text-[13px] font-semibold text-primary"
@@ -302,7 +318,7 @@ export function PlanPicker({
                 )}
 
                 <ul className="mt-6 grid gap-3 border-t border-[#e3e8ee] pt-6 text-[15px] sm:grid-cols-2">
-                    {planFeatures(selected).map((feature) => (
+                    {planFeatures(selected, copy).map((feature) => (
                         <li key={feature} className="flex items-start gap-2.5">
                             <Check
                                 className="mt-1 size-[18px] flex-none text-primary"
@@ -317,11 +333,10 @@ export function PlanPicker({
                     href={ctaHref}
                     className="mk-shimmer mt-7 inline-flex h-[54px] w-full items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-white transition-colors hover:bg-[#01402b]"
                 >
-                    Pilih {selected.name}
+                    {copy.choose(selected.name)}
                 </a>
                 <p className="mt-3 text-center text-[13px] text-[#56665f]">
-                    Beli di aplikasi, pembayaran diproses lewat SingaPay. Token
-                    Libbi bisa diisi ulang kapan saja.
+                    {copy.footnote}
                 </p>
             </div>
         </div>

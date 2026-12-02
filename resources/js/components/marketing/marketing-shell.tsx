@@ -1,13 +1,11 @@
-import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { LocaleFlag } from '@/components/locale-flag';
 import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader, siteNavLinks } from '@/components/marketing/site-header';
 import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
-import { cn } from '@/lib/utils';
+import { shellCopy } from '@/lang/public/shell';
+import { usePublicLocale } from '@/lib/public-locale';
 import { home } from '@/routes';
-import type { LocaleOption } from '@/types';
 
 const DOWNLOAD_HREF = `${home.url()}#unduh`;
 
@@ -22,11 +20,13 @@ export function MarketingShell({
     children: ReactNode;
 }) {
     useSmoothAnchors();
+    const locale = usePublicLocale();
+    const copy = shellCopy[locale].band;
 
     return (
         <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
             <SiteHeader
-                links={siteNavLinks({ active })}
+                links={siteNavLinks({ active, locale })}
                 downloadHref={DOWNLOAD_HREF}
             />
             <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
@@ -34,86 +34,20 @@ export function MarketingShell({
                 <section className="mt-20 flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-[#01402b] px-6 py-8 text-white sm:rounded-[32px] sm:px-12 sm:py-10">
                     <div>
                         <h2 className="max-w-[540px] text-2xl leading-tight font-bold sm:text-[30px]">
-                            Selesai membaca? Lanjutkan di aplikasi.
+                            {copy.title}
                         </h2>
-                        <p className="mt-2 text-white/80">
-                            Ringkasan buku 3, 5, atau 10 menit, dalam teks dan
-                            audio.
-                        </p>
+                        <p className="mt-2 text-white/80">{copy.body}</p>
                     </div>
                     <a
                         href={DOWNLOAD_HREF}
                         className="inline-flex h-12 items-center rounded-full bg-white px-6 text-[15px] font-semibold text-[#01402b]"
                     >
-                        Unduh Readora
+                        {copy.cta}
                     </a>
                 </section>
             </div>
             <SiteFooter faqHref={`${home.url()}#faq`} />
             <FloatingActions />
-        </div>
-    );
-}
-
-/**
- * Language switcher for content written in several languages. Languages without a translation are disabled.
- */
-export function LocaleTabs({
-    locales,
-    current,
-    available,
-    hrefFor,
-    className,
-}: {
-    locales: LocaleOption[];
-    current: string;
-    available?: string[];
-    hrefFor: (locale: string) => string;
-    className?: string;
-}) {
-    return (
-        <div
-            role="group"
-            aria-label="Bahasa"
-            className={cn(
-                'inline-flex flex-wrap gap-1 rounded-full bg-white p-1.5',
-                className,
-            )}
-        >
-            {locales.map((locale) => {
-                const isCurrent = locale.value === current;
-                const isAvailable =
-                    available === undefined || available.includes(locale.value);
-                const classes = cn(
-                    'inline-flex h-[38px] items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
-                    isCurrent
-                        ? 'bg-primary text-white'
-                        : 'text-[#56665f] hover:text-[#0e1b16]',
-                    !isAvailable && 'pointer-events-none opacity-40',
-                );
-
-                return isAvailable && !isCurrent ? (
-                    <Link
-                        key={locale.value}
-                        href={hrefFor(locale.value)}
-                        preserveScroll
-                        className={classes}
-                    >
-                        <LocaleFlag locale={locale.value} />
-                        {locale.label}
-                    </Link>
-                ) : (
-                    <span
-                        key={locale.value}
-                        aria-current={isCurrent ? 'true' : undefined}
-                        aria-disabled={!isAvailable || undefined}
-                        className={classes}
-                    >
-                        <LocaleFlag locale={locale.value} />
-                        {locale.label}
-                    </span>
-                );
-            })}
         </div>
     );
 }

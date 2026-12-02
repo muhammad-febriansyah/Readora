@@ -35,11 +35,12 @@ class LandingController extends Controller
     private const int SHELF_SIZE = 24;
 
     /**
-     * The public landing page. Its copy is in Indonesian, so content from the admin is too.
+     * The public landing page in the visitor's language (see SetPublicLocale). Admin content with
+     * its own translations follows that language; plan names and the comparison go through lang/*.json.
      */
     public function __invoke(ContentPageRepository $pages, SettingRepository $settings, PublicSeo $seo, SampleSummary $sample, AffiliateCommission $commission, ReadableBooks $readableBooks): Response
     {
-        $locale = ContentLocale::Indonesian;
+        $locale = ContentLocale::from(app()->getLocale());
         $content = $settings->group(SettingGroup::Content);
         $plans = MembershipPlan::query()
             ->where('is_active', true)
@@ -51,7 +52,11 @@ class LandingController extends Controller
             'shelf' => $this->shelf(),
             'durations' => array_values(array_map('intval', (array) $content['summary_durations'])),
             'wordsPerMinute' => (int) $content['words_per_minute'],
-            'plans' => $plans->toArray(),
+            'plans' => $plans->map(fn (MembershipPlan $plan): array => [
+                ...$plan->toArray(),
+                'name' => $this->translate($plan->name),
+                'description' => $plan->description !== null ? $this->translate($plan->description) : null,
+            ])->values(),
             'comparison' => $this->comparison($plans),
             'testimonials' => Testimonial::query()
                 ->where('is_active', true)
@@ -93,7 +98,7 @@ class LandingController extends Controller
             'affiliateCommission' => $commission->default(),
             'storeQrCodes' => $this->storeQrCodes($settings->storeUrls()),
             'footer' => $settings->publicFooter(),
-            'seo' => $seo->page(jsonLd: [$seo->organization(), $seo->website()]),
+            'seo' => $seo->page(locale: $locale->value, jsonLd: [$seo->organization(), $seo->website()]),
         ]);
     }
 
@@ -119,7 +124,7 @@ class LandingController extends Controller
         return [
             'checked_at' => config('readora.price_comparison.checked_at'),
             'readora' => [
-                'plan' => $plan->name,
+                'plan' => $this->translate($plan->name),
                 'price' => $plan->price,
                 'period' => $this->periodName($plan->duration_days),
                 'features' => [
@@ -129,20 +134,48 @@ class LandingController extends Controller
                     'one_time' => $plans->contains(fn (MembershipPlan $plan): bool => $plan->duration_days === null),
                 ],
             ],
-            'competitors' => array_values($competitors),
+            'competitors' => $this->localizedCompetitors(array_values($competitors)),
         ];
     }
 
     /**
-     * "tahun", "bulan", or the number of days; null when the plan never ends.
+     * The competitors' periods and notes from config/readora.php in the visitor's language.
+     *
+     * @param  list<array{name: string, price: int, period: ?string, features: array<string, ?bool>, note: ?string}>  $competitors
+     * @return list<array{name: string, price: int, period: ?string, features: array<string, ?bool>, note: ?string}>
+     */
+    private function localizedCompetitors(array $competitors): array
+    {
+        return array_map(fn (array $competitor): array => [
+            ...$competitor,
+            'period' => $competitor['period'] !== null ? $this->translate($competitor['period']) : null,
+            'note' => $competitor['note'] !== null ? $this->translate($competitor['note']) : null,
+        ], $competitors);
+    }
+
+    /**
+     * Indonesian text from the admin or config in the visitor's language, through lang/*.json.
+     * Text without a translation stays as written.
+     *
+     * @param  array<string, string|int>  $replace
+     */
+    private function translate(string $text, array $replace = []): string
+    {
+        $translated = __($text, $replace);
+
+        return is_string($translated) ? $translated : $text;
+    }
+
+    /**
+     * "tahun", "bulan", or the number of days in the visitor's language; null when the plan never ends.
      */
     private function periodName(?int $days): ?string
     {
         return match (true) {
             $days === null => null,
-            $days >= 360 && $days <= 366 => 'tahun',
-            $days >= 28 && $days <= 31 => 'bulan',
-            default => $days.' hari',
+            $days >= 360 && $days <= 366 => $this->translate('tahun'),
+            $days >= 28 && $days <= 31 => $this->translate('bulan'),
+            default => $this->translate(':days hari', ['days' => $days]),
         };
     }
 

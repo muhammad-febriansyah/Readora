@@ -3,13 +3,12 @@ import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SiteBrand } from '@/components/marketing/site-header';
 import { SOCIAL_LABELS, SocialIcon } from '@/components/marketing/social-icon';
+import { shellCopy } from '@/lang/public/shell';
+import { usePublicLocale } from '@/lib/public-locale';
 import { home } from '@/routes';
 import blog from '@/routes/blog';
 import pages from '@/routes/pages';
 import type { PublicFooter } from '@/types';
-
-const DEFAULT_ABOUT =
-    'Ringkasan buku terbaik dalam teks dan audio, dengan Libbi untuk bertanya tentang isinya. Tersedia dalam bahasa Indonesia, English, dan Melayu.';
 
 type FooterLink = { label: string; href: string; internal?: boolean };
 
@@ -93,41 +92,45 @@ function ContactRow({
 }
 
 /**
- * Footer of the public website: about text, contact, social links, and the site's pages.
+ * Footer of the public website: about text, contact, social links, and the site's pages. The about
+ * text from the settings is written in Indonesian, so other languages show their own default.
  */
 export function SiteFooter({ faqHref }: { faqHref?: string }) {
     const footer = usePage<{ footer?: PublicFooter }>().props.footer;
+    const locale = usePublicLocale();
+    const copy = shellCopy[locale].footer;
+    const about = locale === 'id' ? (footer?.about ?? copy.about) : copy.about;
     const homeUrl = home.url();
     const productLinks: FooterLink[] = [
-        { label: 'Fitur', href: `${homeUrl}#fitur` },
-        { label: 'Cara kerja', href: `${homeUrl}#cara` },
-        { label: 'Harga', href: `${homeUrl}#harga` },
-        { label: 'Bandingkan', href: `${homeUrl}#banding` },
-        { label: 'Program afiliasi', href: `${homeUrl}#afiliasi` },
+        { label: copy.links.features, href: `${homeUrl}#fitur` },
+        { label: copy.links.how, href: `${homeUrl}#cara` },
+        { label: copy.links.pricing, href: `${homeUrl}#harga` },
+        { label: copy.links.compare, href: `${homeUrl}#banding` },
+        { label: copy.links.affiliate, href: `${homeUrl}#afiliasi` },
     ];
     const resourceLinks: FooterLink[] = [
         {
-            label: 'Tentang kami',
+            label: copy.links.about,
             href: pages.show.url('tentang'),
             internal: true,
         },
-        { label: 'Blog', href: blog.index.url(), internal: true },
-        ...(faqHref ? [{ label: 'FAQ', href: faqHref }] : []),
-        { label: 'Unduh aplikasi', href: `${homeUrl}#unduh` },
+        { label: copy.links.blog, href: blog.index.url(), internal: true },
+        ...(faqHref ? [{ label: copy.links.faq, href: faqHref }] : []),
+        { label: copy.links.download, href: `${homeUrl}#unduh` },
     ];
     const legalLinks: FooterLink[] = [
         {
-            label: 'Kebijakan privasi',
+            label: copy.links.privacy,
             href: pages.show.url('privacy'),
             internal: true,
         },
         {
-            label: 'Syarat layanan',
+            label: copy.links.terms,
             href: pages.show.url('terms'),
             internal: true,
         },
         {
-            label: 'Kebijakan refund',
+            label: copy.links.refund,
             href: pages.show.url('refund'),
             internal: true,
         },
@@ -156,13 +159,13 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                     <div className="flex flex-col gap-6">
                         <SiteBrand />
                         <p className="max-w-sm text-[15px] leading-relaxed text-[#56665f]">
-                            {footer?.about ?? DEFAULT_ABOUT}
+                            {about}
                         </p>
 
                         {footer && footer.social.length > 0 && (
                             <div>
                                 <h3 className="text-xs font-bold tracking-[0.14em] text-[#56665f] uppercase">
-                                    Ikuti kami
+                                    {copy.follow}
                                 </h3>
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     {footer.social.map((item) => (
@@ -188,13 +191,16 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                         )}
                     </div>
 
-                    <FooterColumn title="Produk" links={productLinks} />
-                    <FooterColumn title="Sumber" links={resourceLinks} />
-                    <FooterColumn title="Legal" links={legalLinks} />
+                    <FooterColumn title={copy.product} links={productLinks} />
+                    <FooterColumn
+                        title={copy.resources}
+                        links={resourceLinks}
+                    />
+                    <FooterColumn title={copy.legal} links={legalLinks} />
                     {footer && hasContact && (
                         <div>
                             <h3 className="text-xs font-bold tracking-[0.14em] text-[#0e1b16] uppercase">
-                                Kontak
+                                {copy.contact}
                             </h3>
                             <div className="mt-5 flex flex-col gap-3">
                                 {footer.contact_email && (
@@ -246,11 +252,8 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                 </p>
 
                 <div className="mt-2 flex flex-col gap-3 border-t border-[#dbe7e1] pt-6 text-[13px] text-[#56665f] sm:flex-row sm:items-center sm:justify-between">
-                    <span>
-                        © {new Date().getFullYear()} Readora. Semua hak
-                        dilindungi.
-                    </span>
-                    <span>Read more. Know more. Grow more.</span>
+                    <span>{copy.copyright(new Date().getFullYear())}</span>
+                    <span>{copy.tagline}</span>
                 </div>
             </div>
         </footer>

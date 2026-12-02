@@ -11,6 +11,8 @@ import {
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { shellCopy } from '@/lang/public/shell';
+import { useCopy } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 
 type ShareTarget = {
@@ -71,6 +73,7 @@ export function ShareButtons({
     className?: string;
 }) {
     const [copied, copy] = useClipboard();
+    const text = useCopy(shellCopy).share;
     const [url, setUrl] = useState('');
     const [canShareNatively, setCanShareNatively] = useState(false);
     const buttonSize = size === 'sm' ? 'size-9' : 'size-11';
@@ -92,8 +95,8 @@ export function ShareButtons({
                     href={url ? target.href(url, title) : '#'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Bagikan ke ${target.label}`}
-                    title={`Bagikan ke ${target.label}`}
+                    aria-label={text.shareTo(target.label)}
+                    title={text.shareTo(target.label)}
                     className={cn(
                         'flex items-center justify-center rounded-full bg-white text-[#3d4a44] ring-1 ring-[#e3e8ee] transition hover:-translate-y-0.5 hover:ring-transparent',
                         buttonSize,
@@ -106,8 +109,8 @@ export function ShareButtons({
             <button
                 type="button"
                 onClick={() => void copy(url)}
-                aria-label="Salin tautan"
-                title="Salin tautan"
+                aria-label={text.copyLink}
+                title={text.copyLink}
                 className={cn(
                     'flex items-center justify-center rounded-full ring-1 transition hover:-translate-y-0.5',
                     buttonSize,
@@ -132,11 +135,11 @@ export function ShareButtons({
                     )}
                 >
                     <Share2 className="size-4" />
-                    Bagikan
+                    {text.share}
                 </button>
             )}
             <span aria-live="polite" className="sr-only">
-                {copied ? 'Tautan disalin' : ''}
+                {copied ? text.copied : ''}
             </span>
         </div>
     );

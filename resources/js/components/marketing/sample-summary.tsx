@@ -1,9 +1,9 @@
 import { BookOpen, Check, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Reveal } from '@/components/marketing/reveal';
+import { sampleCopy } from '@/lang/public/sample';
+import { intlLocale, usePublicLocale, useCopy } from '@/lib/public-locale';
 import type { SampleSummary as SampleSummaryData } from '@/types';
-
-const wordNumber = new Intl.NumberFormat('id-ID');
 
 function clock(seconds: number): string {
     const whole = Math.max(0, Math.round(seconds));
@@ -21,6 +21,7 @@ function SamplePlayer({
     url: string;
     durationSeconds: number | null;
 }) {
+    const copy = useCopy(sampleCopy).player;
     const audioRef = useRef<HTMLAudioElement>(null);
     const [playing, setPlaying] = useState(false);
     const [current, setCurrent] = useState(0);
@@ -70,7 +71,7 @@ function SamplePlayer({
             <button
                 type="button"
                 onClick={toggle}
-                aria-label={playing ? 'Jeda audio' : 'Putar audio'}
+                aria-label={playing ? copy.pause : copy.play}
                 className="flex size-12 flex-none items-center justify-center rounded-full bg-primary text-white transition-transform hover:scale-105"
             >
                 {playing ? (
@@ -93,7 +94,7 @@ function SamplePlayer({
                             );
                         }
                     }}
-                    aria-label="Posisi audio"
+                    aria-label={copy.position}
                     className="w-full accent-[#016040]"
                 />
                 <div className="flex justify-between text-xs text-[#56665f] tabular-nums">
@@ -115,18 +116,21 @@ export function SampleSummarySection({
     sample: SampleSummaryData;
     ctaHref: string;
 }) {
+    const locale = usePublicLocale();
+    const copy = sampleCopy[locale];
+    const wordNumber = new Intl.NumberFormat(intlLocale(locale));
+
     return (
         <section id="contoh" className="scroll-mt-28 pb-[72px] sm:pb-28">
             <Reveal className="mb-12 flex max-w-2xl flex-col gap-3.5">
                 <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
-                    Coba gratis
+                    {copy.eyebrow}
                 </span>
                 <h2 className="text-[32px] leading-[1.12] font-bold tracking-tight text-balance sm:text-[44px]">
-                    Baca bab pertama sekarang, tanpa daftar
+                    {copy.title}
                 </h2>
                 <p className="text-base text-[#56665f] sm:text-lg">
-                    Begini rasanya membaca dan mendengarkan ringkasan di
-                    Readora.
+                    {copy.body}
                 </p>
             </Reveal>
             <Reveal className="grid gap-6 rounded-[32px] bg-white p-5 sm:p-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
@@ -134,7 +138,7 @@ export function SampleSummarySection({
                     {sample.book.cover_url ? (
                         <img
                             src={sample.book.cover_url}
-                            alt={`Sampul ${sample.book.title}`}
+                            alt={copy.coverAlt(sample.book.title)}
                             loading="lazy"
                             className="mx-auto aspect-[2/3] w-44 rounded-2xl object-cover shadow-[0_24px_48px_-24px_rgba(1,64,43,0.55)] lg:w-full"
                         />
@@ -151,9 +155,11 @@ export function SampleSummarySection({
                             </p>
                         )}
                         <p className="mt-2 text-[13px] text-[#56665f]">
-                            Ringkasan {sample.duration_minutes} menit ·{' '}
-                            {wordNumber.format(sample.word_count)} kata ·{' '}
-                            {sample.chapter_count} bab
+                            {copy.stats(
+                                sample.duration_minutes,
+                                wordNumber.format(sample.word_count),
+                                sample.chapter_count,
+                            )}
                         </p>
                     </div>
                     {sample.audio && (
@@ -166,7 +172,9 @@ export function SampleSummarySection({
                 <div className="min-w-0">
                     {sample.key_points.length > 0 && (
                         <div className="mb-6 rounded-2xl bg-[#e6f2ed] p-5">
-                            <b className="text-sm text-primary">Poin penting</b>
+                            <b className="text-sm text-primary">
+                                {copy.keyPoints}
+                            </b>
                             <ul className="mt-3 flex flex-col gap-2 text-[15px]">
                                 {sample.key_points.map((point) => (
                                     <li key={point} className="flex gap-2.5">
@@ -186,7 +194,7 @@ export function SampleSummarySection({
                     )}
                     <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-primary">
                         <BookOpen className="size-4" />
-                        Bab 1
+                        {copy.firstChapter}
                     </span>
                     <h3 className="mt-1 text-2xl font-bold">
                         {sample.chapter.title}
@@ -204,7 +212,7 @@ export function SampleSummarySection({
                         href={ctaHref}
                         className="mt-4 inline-flex h-12 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#01402b]"
                     >
-                        Lanjutkan bab berikutnya di aplikasi
+                        {copy.cta}
                     </a>
                 </div>
             </Reveal>

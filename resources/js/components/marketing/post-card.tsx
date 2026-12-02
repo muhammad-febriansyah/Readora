@@ -1,22 +1,14 @@
 import { Link } from '@inertiajs/react';
 import { Eye } from 'lucide-react';
+import { shellCopy } from '@/lang/public/shell';
+import { intlLocale, usePublicLocale } from '@/lib/public-locale';
+import type { PublicLocale } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type { PostCard as PostCardData } from '@/types';
 
-const shortDate = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-});
-
-const compactNumber = new Intl.NumberFormat('id-ID', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-});
-
 /**
- * Eye icon with how many readers opened the post, such as 1,2 rb.
+ * Eye icon with how many readers opened the post, such as 1,2 rb in Indonesian.
  */
 export function ViewCount({
     count,
@@ -25,20 +17,41 @@ export function ViewCount({
     count: number;
     className?: string;
 }) {
+    const locale = usePublicLocale();
+    const copy = shellCopy[locale].post;
+    const compactNumber = new Intl.NumberFormat(intlLocale(locale), {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+    });
+
     return (
         <span
             className={cn('inline-flex items-center gap-1.5', className)}
-            title={`${count.toLocaleString('id-ID')} kali dibaca`}
+            title={copy.timesReadTitle(
+                count.toLocaleString(intlLocale(locale)),
+            )}
         >
             <Eye aria-hidden="true" className="size-4" />
             <span className="tabular-nums">{compactNumber.format(count)}</span>
-            <span className="sr-only">kali dibaca</span>
+            <span className="sr-only">{copy.timesRead}</span>
         </span>
     );
 }
 
-export function formatPostDate(value: string | null): string | null {
-    return value ? shortDate.format(new Date(value)) : null;
+/**
+ * A short publish date such as "2 Des 2026", in the given language (Indonesian when none is given).
+ */
+export function formatPostDate(
+    value: string | null,
+    locale: PublicLocale = 'id',
+): string | null {
+    return value
+        ? new Intl.DateTimeFormat(intlLocale(locale), {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          }).format(new Date(value))
+        : null;
 }
 
 /**
@@ -90,7 +103,8 @@ export function PostMeta({
         Partial<Pick<PostCardData, 'views_count'>>;
     className?: string;
 }) {
-    const date = formatPostDate(post.published_at);
+    const locale = usePublicLocale();
+    const date = formatPostDate(post.published_at, locale);
 
     return (
         <div
@@ -105,7 +119,9 @@ export function PostMeta({
                     <span aria-hidden="true">·</span>
                 </>
             )}
-            <span>{post.reading_minutes} menit baca</span>
+            <span>
+                {shellCopy[locale].post.readingMinutes(post.reading_minutes)}
+            </span>
             {post.views_count !== undefined && (
                 <>
                     <span aria-hidden="true">·</span>

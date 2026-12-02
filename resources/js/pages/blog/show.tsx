@@ -1,24 +1,25 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { Languages } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-    LocaleTabs,
-    MarketingShell,
-} from '@/components/marketing/marketing-shell';
-import {
-    formatPostDate,
-    PostCover,
-    ViewCount,
-} from '@/components/marketing/post-card';
+import { MarketingShell } from '@/components/marketing/marketing-shell';
+import { PostCover, ViewCount } from '@/components/marketing/post-card';
 import { Reveal } from '@/components/marketing/reveal';
 import { ShareButtons } from '@/components/marketing/share-buttons';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { blogCopy } from '@/lang/public/blog';
+import {
+    formatLongDate,
+    intlLocale,
+    isPublicLocale,
+    usePublicLocale,
+} from '@/lib/public-locale';
+import type { PublicLocale } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import blog from '@/routes/blog';
 import type {
     ArticleHeading,
     BlogPost,
-    LocaleOption,
     PostCard as PostCardData,
 } from '@/types';
 
@@ -26,8 +27,23 @@ type BlogShowProps = {
     post: BlogPost;
     headings: ArticleHeading[];
     related: PostCardData[];
-    locales: LocaleOption[];
 };
+
+/**
+ * A short date such as "2 Des 2026" in the page's language.
+ */
+function formatShortDate(
+    value: string | null,
+    locale: PublicLocale,
+): string | null {
+    return value
+        ? new Intl.DateTimeFormat(intlLocale(locale), {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          }).format(new Date(value))
+        : null;
+}
 
 /**
  * The id of the section heading the reader is currently in.
@@ -73,15 +89,14 @@ function useActiveHeading(headings: ArticleHeading[]): string | null {
     return active;
 }
 
-export default function BlogShow({
-    post,
-    headings,
-    related,
-    locales,
-}: BlogShowProps) {
+export default function BlogShow({ post, headings, related }: BlogShowProps) {
     const { name, site } = usePage().props;
+    const locale = usePublicLocale();
+    const copy = blogCopy[locale].show;
     const activeHeading = useActiveHeading(headings);
-    const date = formatPostDate(post.published_at);
+    const date = post.published_at
+        ? formatLongDate(post.published_at, locale)
+        : null;
 
     return (
         <MarketingShell active="blog">
@@ -91,18 +106,15 @@ export default function BlogShow({
             </div>
 
             <nav
-                aria-label="Breadcrumb"
+                aria-label={copy.breadcrumb}
                 className="mt-8 flex flex-wrap items-center gap-2 text-sm text-[#56665f] sm:mt-14"
             >
                 <Link href={home()} className="hover:text-primary">
-                    Beranda
+                    {copy.home}
                 </Link>
                 <span aria-hidden="true">/</span>
-                <Link
-                    href={blog.index({ query: { locale: post.locale } })}
-                    className="hover:text-primary"
-                >
-                    Blog
+                <Link href={blog.index()} className="hover:text-primary">
+                    {copy.blog}
                 </Link>
             </nav>
 
@@ -131,7 +143,7 @@ export default function BlogShow({
                         )}
                     </span>
                     <div>
-                        <b>Tim {name}</b>
+                        <b>{copy.team(name)}</b>
                         <span className="flex flex-wrap items-center gap-x-2 text-[#56665f]">
                             {date && (
                                 <>
@@ -139,26 +151,27 @@ export default function BlogShow({
                                     <span aria-hidden="true">·</span>
                                 </>
                             )}
-                            <span>{post.reading_minutes} menit baca</span>
+                            <span>
+                                {copy.readingTime(post.reading_minutes)}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <ViewCount count={post.views_count} />
                         </span>
                     </div>
                 </div>
-                {post.locales.length > 1 && (
-                    <LocaleTabs
-                        locales={locales}
-                        current={post.locale}
-                        available={post.locales}
-                        hrefFor={(locale) =>
-                            blog.show.url(post.slug, { query: { locale } })
-                        }
-                    />
+                {post.locale !== locale && isPublicLocale(post.locale) && (
+                    <p className="flex items-center gap-2 rounded-full bg-[#e6f2ed] px-3.5 py-1.5 text-[13px] text-[#0e1b16]">
+                        <Languages
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-primary"
+                        />
+                        {copy.fallback(locale, post.locale)}
+                    </p>
                 )}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-[#56665f]">
-                <span>Bagikan</span>
+                <span>{copy.share}</span>
                 <ShareButtons title={post.title} size="sm" />
             </div>
 
@@ -192,11 +205,10 @@ export default function BlogShow({
                     <div className="mt-12 flex flex-col gap-4 rounded-3xl bg-white p-6 ring-1 ring-[#e3e8ee]">
                         <div>
                             <b className="block text-[17px] text-[#0e1b16]">
-                                Bermanfaat? Bagikan artikel ini
+                                {copy.shareTitle}
                             </b>
                             <span className="text-sm text-[#56665f]">
-                                Ke teman yang juga sedang membangun kebiasaan
-                                membaca.
+                                {copy.shareBody}
                             </span>
                         </div>
                         <ShareButtons title={post.title} />
@@ -204,11 +216,11 @@ export default function BlogShow({
                 </article>
                 {headings.length > 0 && (
                     <aside
-                        aria-label="Daftar isi"
+                        aria-label={copy.tableOfContents}
                         className="sticky top-32 hidden flex-col gap-1 rounded-3xl bg-white p-6 xl:flex"
                     >
                         <span className="mb-2 text-[13px] font-semibold tracking-[0.06em] text-[#56665f] uppercase">
-                            Di artikel ini
+                            {copy.inThisArticle}
                         </span>
                         {headings.map((heading) => (
                             <a
@@ -236,23 +248,28 @@ export default function BlogShow({
             {related.length > 0 && (
                 <section className="mt-24">
                     <h2 className="mb-6 text-[26px] font-bold tracking-tight sm:text-[30px]">
-                        Artikel lain
+                        {copy.related}
                     </h2>
                     <div className="grid gap-5 md:grid-cols-3">
                         {related.map((item, index) => (
                             <Reveal key={item.slug} delay={index * 0.08}>
                                 <Link
-                                    href={blog.show(item.slug, {
-                                        query: { locale: post.locale },
-                                    })}
+                                    href={blog.show(item.slug)}
                                     className="flex h-full flex-col gap-3 rounded-3xl bg-white p-3.5 pb-[22px] transition-transform duration-300 hover:-translate-y-1"
                                 >
                                     <PostCover post={item} index={index + 1} />
                                     <span className="px-2 text-[13px] text-[#56665f]">
-                                        {formatPostDate(item.published_at)
-                                            ? `${formatPostDate(item.published_at)} · `
-                                            : ''}
-                                        {item.reading_minutes} menit baca
+                                        {[
+                                            formatShortDate(
+                                                item.published_at,
+                                                locale,
+                                            ),
+                                            copy.readingTime(
+                                                item.reading_minutes,
+                                            ),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     </span>
                                     <h3 className="px-2 text-lg leading-snug font-semibold">
                                         {item.title}

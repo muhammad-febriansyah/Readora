@@ -2,41 +2,58 @@ import { Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { LanguageSwitcher } from '@/components/marketing/language-switcher';
+import { shellCopy } from '@/lang/public/shell';
+import type { ShellCopy } from '@/lang/public/shell';
+import { useCopy } from '@/lib/public-locale';
+import type { PublicLocale } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import { dashboard, home } from '@/routes';
 import blog from '@/routes/blog';
+
+export type SiteNavKey = keyof ShellCopy['nav'];
 
 export type SiteNavLink = {
     label: string;
     href: string;
     active?: boolean;
+    /** Which menu item this is, so the header can show its label in the page's language. */
+    key?: SiteNavKey;
 };
 
 /**
  * The one main menu of the public website, so every page shows the same links. On the landing page
  * the links scroll to its sections; elsewhere they lead back to them. Pricing and FAQ drop out when
- * the landing page has none to show.
+ * the landing page has none to show. The header shows each label in the page's language by its key.
  */
 export function siteNavLinks({
     onLanding = false,
     active,
     hasPlans = true,
     hasFaqs = true,
+    locale = 'id',
 }: {
     onLanding?: boolean;
     active?: 'blog';
     hasPlans?: boolean;
     hasFaqs?: boolean;
+    locale?: PublicLocale;
 } = {}): SiteNavLink[] {
+    const labels = shellCopy[locale].nav;
     const section = (id: string) =>
         onLanding ? `#${id}` : `${home.url()}#${id}`;
+    const link = (
+        key: SiteNavKey,
+        href: string,
+        active?: boolean,
+    ): SiteNavLink => ({ key, label: labels[key], href, active });
 
     return [
-        { label: 'Fitur', href: section('fitur') },
-        { label: 'Cara kerja', href: section('cara') },
-        ...(hasPlans ? [{ label: 'Harga', href: section('harga') }] : []),
-        { label: 'Blog', href: blog.index.url(), active: active === 'blog' },
-        ...(hasFaqs ? [{ label: 'FAQ', href: section('faq') }] : []),
+        link('features', section('fitur')),
+        link('how', section('cara')),
+        ...(hasPlans ? [link('pricing', section('harga'))] : []),
+        link('blog', blog.index.url(), active === 'blog'),
+        ...(hasFaqs ? [link('faq', section('faq'))] : []),
     ];
 }
 
@@ -52,12 +69,13 @@ export function SiteBrand({
     className?: string;
 }) {
     const { name, site } = usePage().props;
+    const copy = useCopy(shellCopy).header;
     const showLogoOnly = logoOnly && site.logo_url !== null;
 
     return (
         <Link
             href={home()}
-            aria-label={showLogoOnly ? `${name}, beranda` : undefined}
+            aria-label={showLogoOnly ? copy.home(name) : undefined}
             className={cn(
                 'flex items-center gap-2.5 text-xl font-bold text-[#0e1b16]',
                 className,
@@ -112,6 +130,7 @@ export function SiteHeader({
     downloadHref: string;
 }) {
     const { auth } = usePage().props;
+    const copy = useCopy(shellCopy);
     const scrolled = useScrolledPast(24);
 
     return (
@@ -138,10 +157,10 @@ export function SiteHeader({
                                 : 'h-[72px] max-w-[1200px] px-5 sm:h-20 sm:px-8',
                         )}
                     >
-                        <SiteBrand logoOnly />
+                        <SiteBrand logoOnly className="shrink-0" />
                         <nav
-                            aria-label="Menu utama"
-                            className="hidden items-center gap-8 text-[15px] font-medium lg:flex"
+                            aria-label={copy.header.mainMenu}
+                            className="hidden items-center gap-6 text-[15px] font-medium lg:flex xl:gap-8"
                         >
                             {links.map((link) => (
                                 <a
@@ -151,31 +170,37 @@ export function SiteHeader({
                                         link.active ? 'page' : undefined
                                     }
                                     className={cn(
-                                        'transition-colors hover:text-primary',
+                                        'whitespace-nowrap transition-colors hover:text-primary',
                                         link.active
                                             ? 'text-primary'
                                             : 'text-[#0e1b16]',
                                     )}
                                 >
-                                    {link.label}
+                                    {link.key ? copy.nav[link.key] : link.label}
                                 </a>
                             ))}
                         </nav>
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
+                            <LanguageSwitcher />
                             {auth.user && (
                                 <Link
                                     href={dashboard()}
-                                    className="hidden h-12 items-center rounded-full bg-[#f7f8fd] px-6 text-[15px] font-semibold text-[#0e1b16] transition-colors hover:text-primary sm:inline-flex"
+                                    className="hidden h-12 items-center rounded-full bg-[#f7f8fd] px-6 text-[15px] font-semibold text-[#0e1b16] transition-colors hover:text-primary xl:inline-flex"
                                 >
-                                    Dashboard
+                                    {copy.header.dashboard}
                                 </Link>
                             )}
                             <a
                                 href={downloadHref}
-                                className="mk-shimmer inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
+                                className="mk-shimmer inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
                             >
                                 <Download className="size-4" />
-                                Unduh aplikasi
+                                <span className="sm:hidden">
+                                    {copy.header.downloadShort}
+                                </span>
+                                <span className="hidden sm:inline">
+                                    {copy.header.download}
+                                </span>
                             </a>
                         </div>
                     </div>
