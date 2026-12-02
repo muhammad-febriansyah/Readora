@@ -85,19 +85,7 @@ export default function BlogShow({
 
     return (
         <MarketingShell active="blog">
-            <Head title={post.title}>
-                {post.excerpt && (
-                    <meta name="description" content={post.excerpt} />
-                )}
-                <meta property="og:title" content={post.title} />
-                {post.excerpt && (
-                    <meta property="og:description" content={post.excerpt} />
-                )}
-                {post.cover_url && (
-                    <meta property="og:image" content={post.cover_url} />
-                )}
-                <meta property="og:type" content="article" />
-            </Head>
+            <Head title={post.title} />
             <div aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-1">
                 <i className="mk-scroll-progress block h-full w-full rounded-r bg-gradient-to-r from-primary to-[#4fb58c]" />
             </div>

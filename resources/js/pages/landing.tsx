@@ -1,14 +1,34 @@
 import { Head, Link } from '@inertiajs/react';
 import {
     Bell,
+    BookOpen,
+    Brain,
+    Check,
+    Briefcase,
     Clock,
+    Coins,
     Download,
+    FlaskConical,
+    GraduationCap,
+    HeartPulse,
+    Infinity as InfinityIcon,
+    Landmark,
+    Leaf,
+    Library,
+    Lock,
     MessageSquare,
     Pause,
     Plus,
+    RefreshCwOff,
+    ShieldCheck,
     SkipBack,
     SkipForward,
+    Sparkles,
+    UserRound,
+    Users,
+    Wallet,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -21,6 +41,7 @@ import { PlanPicker } from '@/components/marketing/plan-picker';
 import { PriceComparison } from '@/components/marketing/price-comparison';
 import { PostCard } from '@/components/marketing/post-card';
 import { Reveal } from '@/components/marketing/reveal';
+import { SampleSummarySection } from '@/components/marketing/sample-summary';
 import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader } from '@/components/marketing/site-header';
@@ -29,12 +50,15 @@ import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type {
+    LandingCategory,
     PostCard as PostCardData,
     PriceComparison as PriceComparisonData,
     PublicFaq,
     PublicPlan,
     PublicTestimonial,
+    SampleSummary,
     ShelfBook,
+    StoreQrCodes,
 } from '@/types';
 
 type LandingProps = {
@@ -46,6 +70,10 @@ type LandingProps = {
     testimonials: PublicTestimonial[];
     faqs: PublicFaq[];
     posts: PostCardData[];
+    categories: LandingCategory[];
+    sample: SampleSummary | null;
+    affiliateCommission: number;
+    storeQrCodes: StoreQrCodes;
 };
 
 /** Heights of the audio bars, in percent, so the waveform looks the same on every render. */
@@ -105,6 +133,10 @@ export default function Landing({
     testimonials,
     faqs,
     posts,
+    categories,
+    sample,
+    affiliateCommission,
+    storeQrCodes,
 }: LandingProps) {
     useSmoothAnchors();
     const minuteOptions = durations.length > 0 ? durations : [3, 5, 10];
@@ -119,12 +151,7 @@ export default function Landing({
 
     return (
         <>
-            <Head title="Ringkasan buku dalam teks dan audio">
-                <meta
-                    name="description"
-                    content="Readora merangkum buku terbaik dalam 3, 5, atau 10 menit. Baca teksnya, dengarkan narasinya, dan tanya Libbi tentang isinya."
-                />
-            </Head>
+            <Head title="Ringkasan buku dalam teks dan audio" />
             <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
                 <SiteHeader links={links} downloadHref="#unduh" />
                 <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
@@ -138,15 +165,18 @@ export default function Landing({
                 {shelf.length >= 6 && <Shelf books={shelf} />}
 
                 <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+                    {categories.length > 0 && (
+                        <Categories categories={categories} />
+                    )}
+                    <ForWhom />
                     <Features
                         minuteOptions={minuteOptions}
                         wordsPerMinute={wordsPerMinute}
                     />
                     <Steps />
-                    {plans.length > 0 && <Pricing plans={plans} />}
-                    {comparison && (
-                        <PriceComparison
-                            comparison={comparison}
+                    {sample && (
+                        <SampleSummarySection
+                            sample={sample}
                             ctaHref="#unduh"
                         />
                     )}
@@ -157,9 +187,17 @@ export default function Landing({
                 )}
 
                 <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-                    {posts.length > 0 && <LatestPosts posts={posts} />}
+                    {plans.length > 0 && <Pricing plans={plans} />}
+                    {comparison && (
+                        <PriceComparison
+                            comparison={comparison}
+                            ctaHref="#unduh"
+                        />
+                    )}
                     {faqs.length > 0 && <Faqs faqs={faqs} />}
-                    <FinalCta />
+                    {posts.length > 0 && <LatestPosts posts={posts} />}
+                    <AffiliateBand commission={affiliateCommission} />
+                    <FinalCta qrCodes={storeQrCodes} />
                 </div>
                 <SiteFooter faqHref={faqs.length > 0 ? '#faq' : undefined} />
                 <FloatingActions />
@@ -539,6 +577,137 @@ function BentoCard({
     );
 }
 
+/**
+ * An icon for a category name, matched on keywords so new categories still get one.
+ */
+function categoryIcon(name: string): LucideIcon {
+    const lower = name.toLowerCase();
+    const icons: [string, LucideIcon][] = [
+        ['finance', Wallet],
+        ['money', Coins],
+        ['career', Briefcase],
+        ['business', Briefcase],
+        ['mindset', Brain],
+        ['meditation', Leaf],
+        ['health', HeartPulse],
+        ['relationship', Users],
+        ['family', Users],
+        ['science', FlaskConical],
+        ['technology', FlaskConical],
+        ['biography', UserRound],
+        ['memoir', UserRound],
+        ['inspiration', Sparkles],
+        ['culture', Landmark],
+        ['classic', Library],
+    ];
+
+    return icons.find(([keyword]) => lower.includes(keyword))?.[1] ?? BookOpen;
+}
+
+function Categories({ categories }: { categories: LandingCategory[] }) {
+    return (
+        <section className="pt-14 sm:pt-20">
+            <SectionHead kicker="Kategori" title="Jelajahi rak sesuai minatmu">
+                Dari karier dan keuangan sampai kesehatan dan fiksi, pilih topik
+                yang sedang kamu butuhkan.
+            </SectionHead>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {categories.map((category, index) => {
+                    const Icon = categoryIcon(category.name);
+
+                    return (
+                        <Reveal
+                            key={category.name}
+                            delay={(index % 4) * 0.05}
+                            className="flex items-center gap-3 rounded-2xl bg-white p-4 transition-shadow hover:shadow-[inset_0_0_0_2px_#016040]"
+                        >
+                            <span className="flex size-11 flex-none items-center justify-center rounded-xl bg-[#e6f2ed] text-primary">
+                                <Icon className="size-5" />
+                            </span>
+                            <span className="min-w-0">
+                                <b className="block text-[15px] leading-snug">
+                                    {category.name}
+                                </b>
+                                <span className="text-[13px] text-[#56665f]">
+                                    {category.count > 0
+                                        ? `${category.count} ringkasan`
+                                        : 'Segera hadir'}
+                                </span>
+                            </span>
+                        </Reveal>
+                    );
+                })}
+            </div>
+        </section>
+    );
+}
+
+const AUDIENCES: {
+    icon: LucideIcon;
+    title: string;
+    body: string;
+    tag: string;
+}[] = [
+    {
+        icon: Briefcase,
+        title: 'Pekerja yang sering di jalan',
+        body: 'Dengarkan ringkasan di KRL, bus, atau ojek. Waktu perjalanan berubah jadi waktu belajar.',
+        tag: 'Audio 5 menit',
+    },
+    {
+        icon: GraduationCap,
+        title: 'Mahasiswa dan pelajar',
+        body: 'Pahami gagasan banyak buku dengan cepat, lalu simpan sorotan dan flashcard untuk diulang.',
+        tag: 'Sorotan & flashcard',
+    },
+    {
+        icon: Users,
+        title: 'Orang tua dan keluarga',
+        body: 'Satu paket Keluarga untuk 4 akun, dengan rak dan progres masing-masing.',
+        tag: 'Paket Keluarga',
+    },
+];
+
+function ForWhom() {
+    return (
+        <section className="pt-[72px] sm:pt-28">
+            <SectionHead
+                kicker="Untuk siapa"
+                title="Dibuat untuk yang ingin terus belajar, walau sibuk"
+            />
+            <div className="grid gap-5 md:grid-cols-3">
+                {AUDIENCES.map((audience, index) => (
+                    <Reveal
+                        key={audience.title}
+                        delay={index * 0.08}
+                        className="flex flex-col gap-3 rounded-3xl bg-white p-7"
+                    >
+                        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-white">
+                            <audience.icon className="size-6" />
+                        </span>
+                        <h3 className="text-xl font-semibold">
+                            {audience.title}
+                        </h3>
+                        <p className="text-[15px] text-[#56665f]">
+                            {audience.body}
+                        </p>
+                        <span className="mt-auto self-start rounded-full bg-[#e6f2ed] px-3 py-1 text-xs font-semibold text-primary">
+                            {audience.tag}
+                        </span>
+                    </Reveal>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+const TRUST_POINTS: { icon: LucideIcon; label: string }[] = [
+    { icon: ShieldCheck, label: 'Garansi refund 7 hari' },
+    { icon: Lock, label: 'Pembayaran aman lewat SingaPay' },
+    { icon: RefreshCwOff, label: 'Tanpa perpanjangan otomatis' },
+    { icon: InfinityIcon, label: 'Token Libbi tanpa masa berlaku' },
+];
+
 function Features({
     minuteOptions,
     wordsPerMinute,
@@ -729,14 +898,22 @@ function Features({
                                 key={day.day}
                                 className="flex flex-col items-center gap-1.5 text-xs text-[#56665f]"
                             >
-                                <i
+                                <span
                                     className={cn(
-                                        'aspect-square w-full max-w-11 rounded-xl',
+                                        'flex aspect-square w-full max-w-11 items-center justify-center rounded-xl',
                                         day.read
-                                            ? 'mk-pulse bg-primary'
+                                            ? 'mk-pulse bg-primary text-white'
                                             : 'bg-[#f7f8fd]',
                                     )}
-                                />
+                                >
+                                    {day.read && (
+                                        <Check
+                                            aria-hidden="true"
+                                            className="size-1/2"
+                                            strokeWidth={3}
+                                        />
+                                    )}
+                                </span>
                                 {day.day}
                             </div>
                         ))}
@@ -836,6 +1013,19 @@ function Pricing({ plans }: { plans: PublicPlan[] }) {
             <Reveal>
                 <PlanPicker plans={plans} ctaHref="#unduh" />
             </Reveal>
+            <ul className="mx-auto mt-6 grid max-w-[680px] gap-3 text-sm text-[#3d4a44] sm:grid-cols-2">
+                {TRUST_POINTS.map((point) => (
+                    <li
+                        key={point.label}
+                        className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-[#e3e8ee]"
+                    >
+                        <span className="flex size-9 flex-none items-center justify-center rounded-xl bg-[#e6f2ed] text-primary">
+                            <point.icon className="size-[18px]" />
+                        </span>
+                        {point.label}
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 }
@@ -880,8 +1070,63 @@ function TestimonialCard({
     );
 }
 
+/**
+ * Enough cards to fill a wide screen, so a marquee row never shows a gap before it loops.
+ */
+function fillRow(items: PublicTestimonial[], minimum = 6): PublicTestimonial[] {
+    const row = [...items];
+
+    while (row.length > 0 && row.length < minimum) {
+        row.push(...items);
+    }
+
+    return row;
+}
+
+function TestimonialRow({
+    testimonials,
+    reverse = false,
+    duplicate = false,
+}: {
+    testimonials: PublicTestimonial[];
+    reverse?: boolean;
+    duplicate?: boolean;
+}) {
+    const row = fillRow(testimonials);
+
+    return (
+        <div
+            className={cn(
+                'mk-marquee gap-[18px]',
+                reverse && 'mk-marquee-reverse',
+            )}
+            style={
+                {
+                    '--mk-duration': `${row.length * (reverse ? 9 : 8)}s`,
+                } as CSSProperties
+            }
+        >
+            {[...row, ...row].map((testimonial, index) => (
+                <TestimonialCard
+                    key={`${testimonial.id}-${index}`}
+                    testimonial={testimonial}
+                    hidden={duplicate || index >= testimonials.length}
+                />
+            ))}
+        </div>
+    );
+}
+
 function Testimonials({ testimonials }: { testimonials: PublicTestimonial[] }) {
     const moving = testimonials.length >= 3;
+    const half = Math.ceil(testimonials.length / 2);
+    const rows =
+        testimonials.length >= 6
+            ? [testimonials.slice(0, half), testimonials.slice(half)]
+            : [
+                  testimonials,
+                  [...testimonials.slice(half), ...testimonials.slice(0, half)],
+              ];
 
     return (
         <section aria-label="Testimoni pembaca" className="pb-[72px] sm:pb-28">
@@ -892,25 +1137,13 @@ function Testimonials({ testimonials }: { testimonials: PublicTestimonial[] }) {
                 />
             </div>
             {moving ? (
-                <div className="mk-fade-edges mk-pause-on-hover">
-                    <div
-                        className="mk-marquee gap-[18px]"
-                        style={
-                            {
-                                '--mk-duration': `${testimonials.length * 8}s`,
-                            } as CSSProperties
-                        }
-                    >
-                        {[...testimonials, ...testimonials].map(
-                            (testimonial, index) => (
-                                <TestimonialCard
-                                    key={`${testimonial.id}-${index}`}
-                                    testimonial={testimonial}
-                                    hidden={index >= testimonials.length}
-                                />
-                            ),
-                        )}
-                    </div>
+                <div className="mk-fade-edges mk-pause-on-hover flex flex-col gap-[18px]">
+                    <TestimonialRow testimonials={rows[0]} />
+                    <TestimonialRow
+                        testimonials={rows[1]}
+                        reverse
+                        duplicate={testimonials.length < 6}
+                    />
                 </div>
             ) : (
                 <div className="mx-auto flex max-w-[1200px] flex-wrap gap-[18px] px-5 sm:px-8">
@@ -992,7 +1225,14 @@ function Faqs({ faqs }: { faqs: PublicFaq[] }) {
     );
 }
 
-function FinalCta() {
+function FinalCta({ qrCodes }: { qrCodes: StoreQrCodes }) {
+    const codes = [
+        { label: 'App Store', src: qrCodes.ios },
+        { label: 'Google Play', src: qrCodes.android },
+    ].filter(
+        (code): code is { label: string; src: string } => code.src !== null,
+    );
+
     return (
         <section id="unduh" className="scroll-mt-28">
             <Reveal className="mk-lamp relative flex flex-col items-center gap-5 overflow-hidden rounded-[28px] bg-[#01402b] px-6 py-14 text-center text-white sm:rounded-[36px] sm:px-16 sm:py-[88px]">
@@ -1006,6 +1246,78 @@ function FinalCta() {
                     Unduh Readora dan baca ringkasan pertamamu gratis.
                 </p>
                 <StoreBadges className="relative mt-2.5" />
+                {codes.length > 0 && (
+                    <div className="relative mt-4 hidden flex-col items-center gap-3 lg:flex">
+                        <span className="text-sm text-white/70">
+                            Buka dari laptop? Pindai dengan kamera HP.
+                        </span>
+                        <div className="flex gap-4">
+                            {codes.map((code) => (
+                                <figure
+                                    key={code.label}
+                                    className="m-0 flex flex-col items-center gap-2 rounded-2xl bg-white p-3 text-[#01402b]"
+                                >
+                                    <img
+                                        src={code.src}
+                                        alt={`Kode QR untuk mengunduh Readora di ${code.label}`}
+                                        className="size-28"
+                                    />
+                                    <figcaption className="text-xs font-semibold">
+                                        {code.label}
+                                    </figcaption>
+                                </figure>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </Reveal>
+        </section>
+    );
+}
+
+const AFFILIATE_STEPS = [
+    'Daftar afiliasi dari menu Profil di aplikasi',
+    'Bagikan kode atau tautan referral kamu',
+    'Komisi bisa ditarik setelah 7 hari',
+];
+
+function AffiliateBand({ commission }: { commission: number }) {
+    return (
+        <section id="afiliasi" className="scroll-mt-28 pb-[72px] sm:pb-28">
+            <Reveal className="grid items-center gap-8 overflow-hidden rounded-[28px] bg-gradient-to-br from-white to-[#e6f2ed] p-7 ring-1 ring-[#dbe7e1] sm:rounded-[32px] sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
+                <div>
+                    <span className="text-[13px] font-semibold tracking-[0.08em] text-primary uppercase">
+                        Program afiliasi
+                    </span>
+                    <h2 className="mt-3 text-[28px] leading-tight font-bold tracking-tight text-balance sm:text-[38px]">
+                        Ajak teman membaca, dapat komisi {commission}%
+                    </h2>
+                    <p className="mt-3 text-[#56665f] sm:text-lg">
+                        Setiap teman yang membeli paket lewat kodemu memberimu
+                        komisi {commission}% dari harga yang dibayar.
+                    </p>
+                    <a
+                        href="#unduh"
+                        className="mt-6 inline-flex h-12 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#01402b]"
+                    >
+                        Gabung dari aplikasi
+                    </a>
+                </div>
+                <ol className="flex flex-col gap-3">
+                    {AFFILIATE_STEPS.map((step, index) => (
+                        <li
+                            key={step}
+                            className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-[0_10px_30px_-24px_rgba(1,64,43,0.6)]"
+                        >
+                            <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-primary font-bold text-white">
+                                {index + 1}
+                            </span>
+                            <span className="text-[15px] font-medium">
+                                {step}
+                            </span>
+                        </li>
+                    ))}
+                </ol>
             </Reveal>
         </section>
     );

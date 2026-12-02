@@ -128,8 +128,9 @@ test('the price comparison is hidden without other services or plans', function 
 
 test('the footer shows the contact and only the social links the admin filled in', function () {
     $settings = app(SettingRepository::class);
-    $settings->save(SettingGroup::General, ['contact_email' => 'halo@readora.id', 'footer_text' => 'Ringkasan buku untuk semua.']);
-    $settings->save(SettingGroup::Social, ['instagram' => 'https://instagram.com/readora', 'tiktok' => '', 'whatsapp' => '+6281234567890']);
+    $settings->save(SettingGroup::General, ['footer_text' => 'Ringkasan buku untuk semua.']);
+    $settings->save(SettingGroup::Contact, ['email' => 'halo@readora.id', 'whatsapp' => '+6281234567890']);
+    $settings->save(SettingGroup::Social, ['instagram' => 'https://instagram.com/readora', 'tiktok' => '']);
 
     $this->get(route('blog.index'))->assertInertia(fn (Assert $page) => $page
         ->where('footer.about', 'Ringkasan buku untuk semua.')

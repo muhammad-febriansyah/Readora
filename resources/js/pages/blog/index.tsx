@@ -89,12 +89,7 @@ export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
 
     return (
         <MarketingShell active="blog">
-            <Head title="Blog">
-                <meta
-                    name="description"
-                    content="Tips membangun kebiasaan membaca, cara memilih buku, dan kabar fitur terbaru Readora."
-                />
-            </Head>
+            <Head title="Blog" />
 
             <section className="grid items-end gap-6 pt-11 pb-7 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-10 lg:pt-[72px] lg:pb-10">
                 <div>

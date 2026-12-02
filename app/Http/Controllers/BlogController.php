@@ -9,13 +9,14 @@ use App\Repositories\ContentPageRepository;
 use App\Repositories\SettingRepository;
 use App\Services\ArticleOutline;
 use App\Services\ContentLocaleResolver;
+use App\Services\PublicSeo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class BlogController extends Controller
 {
-    public function __construct(private ContentPageRepository $pages, private ContentLocaleResolver $locales, private SettingRepository $settings) {}
+    public function __construct(private ContentPageRepository $pages, private ContentLocaleResolver $locales, private SettingRepository $settings, private PublicSeo $seo) {}
 
     /**
      * Published posts in one language, seven to a page.
@@ -34,6 +35,7 @@ class BlogController extends Controller
             'filters' => ['search' => $search, 'locale' => $locale->value],
             'locales' => $this->localeOptions(),
             'footer' => $this->settings->publicFooter(),
+            'seo' => $this->seo->page('Blog', 'Tips membangun kebiasaan membaca, cara memilih buku, dan kabar fitur terbaru Readora.', locale: $locale->value),
         ]);
     }
 
@@ -68,6 +70,9 @@ class BlogController extends Controller
             'related' => $this->pages->latestPosts($translation->locale, 3, $post->id),
             'locales' => $this->localeOptions(),
             'footer' => $this->settings->publicFooter(),
+            'seo' => $this->seo->page($translation->title, $translation->excerpt, $post->cover_url, 'article', $translation->locale->value, [
+                $this->seo->article($translation->title, $translation->excerpt, $post->cover_url, $post->published_at?->toIso8601String(), $post->updated_at?->toIso8601String(), $translation->locale->value),
+            ]),
         ]);
     }
 

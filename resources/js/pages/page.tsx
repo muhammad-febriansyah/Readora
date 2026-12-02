@@ -21,11 +21,7 @@ const longDate = new Intl.DateTimeFormat('id-ID', {
 export default function Page({ page, locales }: PageProps) {
     return (
         <MarketingShell>
-            <Head title={page.title}>
-                {page.excerpt && (
-                    <meta name="description" content={page.excerpt} />
-                )}
-            </Head>
+            <Head title={page.title} />
 
             <nav
                 aria-label="Breadcrumb"

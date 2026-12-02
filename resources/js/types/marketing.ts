@@ -92,6 +92,28 @@ export type PublicFooter = {
     about: string | null;
     contact_email: string | null;
     whatsapp: string | null;
+    phone: string | null;
+    address: string | null;
     social: { network: string; url: string }[];
     stores: { android: string | null; ios: string | null };
+};
+
+export type LandingCategory = {
+    name: string;
+    count: number;
+};
+
+export type StoreQrCodes = {
+    android: string | null;
+    ios: string | null;
+};
+
+export type SampleSummary = {
+    book: { title: string; author: string | null; cover_url: string | null };
+    duration_minutes: number;
+    word_count: number;
+    key_points: string[];
+    chapter_count: number;
+    chapter: { title: string; content: string };
+    audio: { url: string; duration_seconds: number | null } | null;
 };

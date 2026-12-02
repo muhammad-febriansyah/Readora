@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Mail, MessageCircle } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SiteBrand } from '@/components/marketing/site-header';
 import { SOCIAL_LABELS, SocialIcon } from '@/components/marketing/social-icon';
@@ -103,8 +103,14 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
         { label: 'Cara kerja', href: `${homeUrl}#cara` },
         { label: 'Harga', href: `${homeUrl}#harga` },
         { label: 'Bandingkan', href: `${homeUrl}#banding` },
+        { label: 'Program afiliasi', href: `${homeUrl}#afiliasi` },
     ];
     const resourceLinks: FooterLink[] = [
+        {
+            label: 'Tentang kami',
+            href: pages.show.url('tentang'),
+            internal: true,
+        },
         { label: 'Blog', href: blog.index.url(), internal: true },
         ...(faqHref ? [{ label: 'FAQ', href: faqHref }] : []),
         { label: 'Unduh aplikasi', href: `${homeUrl}#unduh` },
@@ -146,7 +152,10 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                             {footer?.about ?? DEFAULT_ABOUT}
                         </p>
 
-                        {(footer?.contact_email || footer?.whatsapp) && (
+                        {(footer?.contact_email ||
+                            footer?.whatsapp ||
+                            footer?.phone ||
+                            footer?.address) && (
                             <div className="flex flex-col gap-3">
                                 {footer.contact_email && (
                                     <ContactRow
@@ -165,6 +174,25 @@ export function SiteFooter({ faqHref }: { faqHref?: string }) {
                                         external
                                     >
                                         {formatWhatsApp(footer.whatsapp)}
+                                    </ContactRow>
+                                )}
+                                {footer.phone && (
+                                    <ContactRow
+                                        href={`tel:${footer.phone.replace(/[^0-9+]/g, '')}`}
+                                        icon={<Phone className="size-4" />}
+                                    >
+                                        {footer.phone}
+                                    </ContactRow>
+                                )}
+                                {footer.address && (
+                                    <ContactRow
+                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(footer.address)}`}
+                                        icon={<MapPin className="size-4" />}
+                                        external
+                                    >
+                                        <span className="max-w-xs">
+                                            {footer.address}
+                                        </span>
                                     </ContactRow>
                                 )}
                             </div>

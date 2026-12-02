@@ -8,6 +8,7 @@ use App\Repositories\ContentPageRepository;
 use App\Repositories\SettingRepository;
 use App\Services\ArticleOutline;
 use App\Services\ContentLocaleResolver;
+use App\Services\PublicSeo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,7 +18,7 @@ class PageController extends Controller
     /**
      * A published static page such as the privacy policy.
      */
-    public function __invoke(Request $request, string $slug, ContentPageRepository $pages, ContentLocaleResolver $locales, ArticleOutline $outline, SettingRepository $settings): Response
+    public function __invoke(Request $request, string $slug, ContentPageRepository $pages, ContentLocaleResolver $locales, ArticleOutline $outline, SettingRepository $settings, PublicSeo $seo): Response
     {
         $page = $pages->findPublished(ContentPageType::Page, $slug);
         abort_if($page === null, 404);
@@ -37,6 +38,7 @@ class PageController extends Controller
             ],
             'locales' => array_map(fn (ContentLocale $locale): array => ['value' => $locale->value, 'label' => $locale->label()], ContentLocale::cases()),
             'footer' => $settings->publicFooter(),
+            'seo' => $seo->page($translation->title, $translation->excerpt, locale: $translation->locale->value),
         ]);
     }
 }

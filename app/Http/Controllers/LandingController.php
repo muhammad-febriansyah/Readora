@@ -6,11 +6,21 @@ use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Enums\SettingGroup;
 use App\Models\Book;
+use App\Models\Category;
 use App\Models\Faq;
 use App\Models\MembershipPlan;
 use App\Models\Testimonial;
 use App\Repositories\ContentPageRepository;
 use App\Repositories\SettingRepository;
+use App\Services\AffiliateCommission;
+use App\Services\PublicSeo;
+use App\Services\SampleSummary;
+use BaconQrCode\Renderer\Color\Rgb;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\Fill;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +35,7 @@ class LandingController extends Controller
     /**
      * The public landing page. Its copy is in Indonesian, so content from the admin is too.
      */
-    public function __invoke(ContentPageRepository $pages, SettingRepository $settings): Response
+    public function __invoke(ContentPageRepository $pages, SettingRepository $settings, PublicSeo $seo, SampleSummary $sample, AffiliateCommission $commission): Response
     {
         $locale = ContentLocale::Indonesian;
         $content = $settings->group(SettingGroup::Content);
@@ -69,7 +79,12 @@ class LandingController extends Controller
                 ->filter(fn (array $faq): bool => filled($faq['question']) && filled($faq['answer']))
                 ->values(),
             'posts' => $pages->latestPosts($locale, 3),
+            'categories' => $this->categories(),
+            'sample' => $sample->find($locale),
+            'affiliateCommission' => $commission->default(),
+            'storeQrCodes' => $this->storeQrCodes($settings->storeUrls()),
             'footer' => $settings->publicFooter(),
+            'seo' => $seo->page(jsonLd: [$seo->organization(), $seo->website()]),
         ]);
     }
 
@@ -120,6 +135,46 @@ class LandingController extends Controller
             $days >= 28 && $days <= 31 => 'bulan',
             default => $days.' hari',
         };
+    }
+
+    /**
+     * Every category with how many published books it holds, the fullest first.
+     *
+     * @return list<array{name: string, count: int}>
+     */
+    private function categories(): array
+    {
+        $counts = Book::query()
+            ->where('status', BookStatus::Published)
+            ->selectRaw('category_id, count(*) as aggregate')
+            ->groupBy('category_id')
+            ->pluck('aggregate', 'category_id');
+
+        return array_values(Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Category $category): array => ['name' => $category->name, 'count' => (int) ($counts[$category->id] ?? 0)])
+            ->sortByDesc('count')
+            ->all());
+    }
+
+    /**
+     * QR codes that open the store pages, for visitors on a computer. Only stores with a link get one.
+     *
+     * @param  array{android: ?string, ios: ?string}  $stores
+     * @return array{android: ?string, ios: ?string}
+     */
+    private function storeQrCodes(array $stores): array
+    {
+        $writer = new Writer(new ImageRenderer(
+            new RendererStyle(160, 1, null, null, Fill::uniformColor(new Rgb(255, 255, 255), new Rgb(1, 64, 43))),
+            new SvgImageBackEnd,
+        ));
+
+        return array_map(
+            fn (?string $url): ?string => $url === null ? null : 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($url)),
+            $stores,
+        );
     }
 
     /**
