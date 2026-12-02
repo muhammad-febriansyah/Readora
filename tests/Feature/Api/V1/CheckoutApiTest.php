@@ -107,6 +107,8 @@ test('checkout creates an order and a single-use payment link', function () {
         && $request['reff_no'] === $order->order_number
         && $request['total_amount'] === 99500
         && $request['max_usage'] === 1
+        && $request['success_redirect_url'] === route('payment.return', ['order' => $order->id, 'hasil' => 'berhasil'])
+        && $request['expired_redirect_url'] === route('payment.return', ['order' => $order->id, 'hasil' => 'kedaluwarsa'])
         && $request->hasHeader('X-PARTNER-ID', 'partner-uji'));
 });
 
@@ -317,4 +319,17 @@ test('the access token is requested with a signature dated in Jakarta time', fun
         && $request->hasHeader('X-CLIENT-ID', 'client-uji')
         && $request->hasHeader('X-Signature', hash_hmac('sha512', 'client-uji_'.SINGAPAY_TEST_SECRET.'_20261203', SINGAPAY_TEST_SECRET))
         && ! $request->hasHeader('Authorization'));
+});
+
+test('the page singapay returns to leads back into the app', function () {
+    $this->get(route('payment.return', ['order' => 42, 'hasil' => 'berhasil']))
+        ->assertOk()
+        ->assertSee('Pembayaran diterima')
+        ->assertSee('readora://payment-status/42', false);
+
+    $this->get(route('payment.return', ['order' => 42, 'hasil' => 'kedaluwarsa']))
+        ->assertOk()
+        ->assertSee('Waktu pembayaran habis');
+
+    $this->get('/bayar/selesai/bukan-angka')->assertNotFound();
 });

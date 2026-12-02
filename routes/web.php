@@ -38,10 +38,13 @@ use App\Http\Controllers\Admin\UserMembershipController;
 use App\Http\Controllers\BookContentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PaymentReturnController;
 use App\Http\Middleware\LogAdminActivity;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+// SingaPay sends the payer here after paying; the page only leads back to the app.
+Route::get('bayar/selesai/{order}', PaymentReturnController::class)->whereNumber('order')->name('payment.return');
 Route::get('books/{slug}/content', BookContentController::class)->name('books.content');
 
 Route::middleware(['auth', 'verified'])->group(function () {

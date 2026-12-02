@@ -45,6 +45,9 @@ class SingaPayGateway implements PaymentGateway
                     'total_amount' => $order->total,
                     'max_usage' => 1,
                     'expired_at' => $order->expires_at?->toIso8601String(),
+                    // Back to readora.id, which offers a button into the app. Custom schemes are not accepted here.
+                    'success_redirect_url' => route('payment.return', ['order' => $order->id, 'hasil' => 'berhasil']),
+                    'expired_redirect_url' => route('payment.return', ['order' => $order->id, 'hasil' => 'kedaluwarsa']),
                 ]);
         } catch (ConnectionException) {
             throw new PaymentGatewayException('SingaPay could not be reached.');
