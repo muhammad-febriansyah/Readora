@@ -23,7 +23,6 @@ use App\Models\Banner;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Coupon;
-use App\Models\Faq;
 use App\Models\MembershipPlan;
 use App\Models\RefundRequest;
 use App\Models\SummaryTranslation;
@@ -956,12 +955,7 @@ class RealisticDemoSeeder extends Seeder
      */
     private function seedMarketing(): void
     {
-        Faq::query()->whereJsonContains('question->id', 'Pertanyaan contoh?')->delete();
-
-        foreach (self::FAQS as $index => $faq) {
-            $existing = Faq::query()->get()->first(fn (Faq $saved): bool => ($saved->question['id'] ?? null) === $faq['question']['id']);
-            ($existing ?? new Faq)->fill([...$faq, 'is_active' => true, 'sort_order' => $index + 1])->save();
-        }
+        $this->call(FaqSeeder::class, silent: true);
 
         Testimonial::query()->where('name', 'Pembaca Contoh')->delete();
 

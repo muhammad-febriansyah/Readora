@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->app->detectEnvironment(fn (): string => 'production');
 });
 
-test('the site content seeder fills a live site with pages, posts, and screenshots but no demo data', function () {
+test('the site content seeder fills a live site with pages, FAQs, posts, and screenshots but no demo data', function () {
     seedSiteContent($this);
 
     $pages = ContentPage::query()->where('type', ContentPageType::Page)->withCount('translations')->get();
@@ -40,7 +40,7 @@ test('the site content seeder fills a live site with pages, posts, and screensho
         ->and($screenshots->first()->title)->toBe('Rekomendasi untukmu')
         ->and(User::query()->count())->toBe(0)
         ->and(Testimonial::query()->count())->toBe(0)
-        ->and(Faq::query()->count())->toBe(0);
+        ->and(Faq::query()->count())->toBe(10);
     $screenshots->each(fn (AppScreenshot $screenshot) => Storage::disk('public')->assertExists($screenshot->image_path));
 });
 

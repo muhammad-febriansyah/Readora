@@ -5,9 +5,9 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 
 /**
- * Website content that may go to production: the static pages, the blog posts, and the app
- * screenshots. It only fills in what is missing, so running it on a live site never overwrites
- * what an admin wrote. Contact details, testimonials, FAQs, and readers are not part of it.
+ * Website content that may go to production: the static pages, the FAQs, the blog posts, and the
+ * app screenshots. It only fills in what is missing, so running it on a live site never overwrites
+ * what an admin wrote. Contact details, testimonials, and readers are not part of it.
  *
  * php artisan db:seed --class=SiteContentSeeder --force
  */
@@ -16,6 +16,7 @@ class SiteContentSeeder extends Seeder
     public function run(): void
     {
         $this->call(StaticPageSeeder::class);
+        $this->call(FaqSeeder::class);
         $this->callWith(BlogPostSeeder::class, ['onlyMissing' => true]);
         $this->call(AppScreenshotSeeder::class);
     }

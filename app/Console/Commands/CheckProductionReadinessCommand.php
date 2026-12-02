@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\ContentPageType;
 use App\Models\Book;
 use App\Models\ContentPage;
+use App\Models\Coupon;
 use App\Models\MembershipPlan;
 use App\Models\Testimonial;
 use App\Models\User;
@@ -38,6 +39,7 @@ class CheckProductionReadinessCommand extends Command
             'RingkasPaham sync is off' => ! config('services.ringkaspaham.enabled'),
             'No crawled books remain' => ! Book::query()->whereNull('managed_at')->exists(),
             'No demo accounts remain' => ! User::query()->where('email', 'like', '%@readora.test')->exists(),
+            'No demo coupons remain' => ! Coupon::query()->whereIn('code', ['CONTOH10', 'CONTOH100'])->exists(),
             'No demo readers remain' => ! User::query()->whereIn('email', array_column(RealisticDemoSeeder::people(), 'email'))->exists(),
             'No demo testimonials remain' => ! Testimonial::query()->whereIn('name', RealisticDemoSeeder::testimonialNames())->exists(),
             'No demo books remain' => ! Book::query()->where('slug', 'like', 'contoh-%')->exists(),
