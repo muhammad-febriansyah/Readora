@@ -15,6 +15,7 @@ use App\Repositories\ContentPageRepository;
 use App\Repositories\SettingRepository;
 use App\Services\AffiliateCommission;
 use App\Services\PublicSeo;
+use App\Services\ReadableBooks;
 use App\Services\SampleSummary;
 use BaconQrCode\Renderer\Color\Rgb;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -36,7 +37,7 @@ class LandingController extends Controller
     /**
      * The public landing page. Its copy is in Indonesian, so content from the admin is too.
      */
-    public function __invoke(ContentPageRepository $pages, SettingRepository $settings, PublicSeo $seo, SampleSummary $sample, AffiliateCommission $commission): Response
+    public function __invoke(ContentPageRepository $pages, SettingRepository $settings, PublicSeo $seo, SampleSummary $sample, AffiliateCommission $commission, ReadableBooks $readableBooks): Response
     {
         $locale = ContentLocale::Indonesian;
         $content = $settings->group(SettingGroup::Content);
@@ -80,7 +81,7 @@ class LandingController extends Controller
                 ->filter(fn (array $faq): bool => filled($faq['question']) && filled($faq['answer']))
                 ->values(),
             'posts' => $pages->latestPosts($locale, 3),
-            'categories' => $this->categories(),
+            'categories' => $this->categories($readableBooks, $locale),
             'screenshots' => AppScreenshot::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
@@ -146,14 +147,14 @@ class LandingController extends Controller
     }
 
     /**
-     * Every category with how many published books it holds, the fullest first.
+     * Every category with how many books readers can open in it, the fullest first. These are the
+     * books the app lists in the language, so the website never promises more than the app shows.
      *
      * @return list<array{name: string, count: int}>
      */
-    private function categories(): array
+    private function categories(ReadableBooks $readableBooks, ContentLocale $locale): array
     {
-        $counts = Book::query()
-            ->where('status', BookStatus::Published)
+        $counts = $readableBooks->onlyReadable(Book::query(), $locale)
             ->selectRaw('category_id, count(*) as aggregate')
             ->groupBy('category_id')
             ->pluck('aggregate', 'category_id');

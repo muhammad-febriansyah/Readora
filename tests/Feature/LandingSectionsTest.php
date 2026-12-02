@@ -47,15 +47,26 @@ test('the landing page has no sample when no free summary is published', functio
     $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('sample', null));
 });
 
-test('categories list how many published books they hold, the fullest first', function () {
+test('categories count only the books readers can open, the fullest first', function () {
     $finance = Category::factory()->create(['name' => 'Finance & Investing']);
     $fiction = Category::factory()->create(['name' => 'Fiction']);
-    Book::factory()->count(2)->for($finance)->create(['status' => BookStatus::Published]);
+    publishedSummary(BookAccessLevel::Free, 'Buku Keuangan 1')->summary->book->update(['category_id' => $finance->id]);
+    publishedSummary(BookAccessLevel::Premium, 'Buku Keuangan 2')->summary->book->update(['category_id' => $finance->id]);
+    Book::factory()->for($finance)->create(['status' => BookStatus::Published]);
     Book::factory()->for($fiction)->create(['status' => BookStatus::Draft]);
 
     $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
         ->where('categories.0', ['name' => 'Finance & Investing', 'count' => 2])
         ->where('categories.1', ['name' => 'Fiction', 'count' => 0]));
+});
+
+test('the preview catalog of local development counts every book in a category', function () {
+    config(['readora.preview_catalog' => true]);
+    $fiction = Category::factory()->create(['name' => 'Fiction']);
+    Book::factory()->count(3)->for($fiction)->create(['status' => BookStatus::Draft]);
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+        ->where('categories.0', ['name' => 'Fiction', 'count' => 3]));
 });
 
 test('store QR codes only exist for stores with a link', function () {

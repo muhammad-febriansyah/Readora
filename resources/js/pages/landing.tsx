@@ -632,11 +632,12 @@ function Categories({ categories }: { categories: LandingCategory[] }) {
                                 <b className="block text-[15px] leading-snug">
                                     {category.name}
                                 </b>
-                                <span className="text-[13px] text-[#56665f]">
-                                    {category.count > 0
-                                        ? `${category.count} ringkasan`
-                                        : 'Segera hadir'}
-                                </span>
+                                {category.count > 0 && (
+                                    <span className="text-[13px] text-[#56665f]">
+                                        {category.count.toLocaleString('id-ID')}{' '}
+                                        ringkasan
+                                    </span>
+                                )}
                             </span>
                         </Reveal>
                     );
