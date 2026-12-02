@@ -5,7 +5,12 @@ name: readora
 # Building it from several services at once makes them race for the same image name.
 x-app: &app
   image: readora-app
+  # Every artisan command, including docker compose exec and run, writes files as the web server user.
+  user: www-data
   env_file: ${ENV_FILE:-.env}
+  environment:
+    # Tinker keeps its history here; the home folder of www-data is read-only.
+    XDG_CONFIG_HOME: /tmp
   restart: unless-stopped
   volumes:
     - storage:/var/www/html/storage
@@ -25,7 +30,6 @@ services:
     <<: *app
     # Never pull "readora-app" from Docker Hub; it must be the image built here.
     pull_policy: never
-    user: www-data
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=1", "--timeout=1850", "--max-time=3600"]
     # A voice job can run up to 30 minutes; give it time to finish when the stack restarts.
     stop_grace_period: 1900s
@@ -33,7 +37,6 @@ services:
   scheduler:
     <<: *app
     pull_policy: never
-    user: www-data
     command: ["php", "artisan", "schedule:work"]
 
   web:
