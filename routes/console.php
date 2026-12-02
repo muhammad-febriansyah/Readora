@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('readora:expire-orders')->hourly()->withoutOverlapping();
+Schedule::command('readora:remind-expiring-memberships')->dailyAt('09:00')->withoutOverlapping();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();

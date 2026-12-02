@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -19,7 +19,7 @@ test('members can register and receive a token and verification email', function
     ])->assertCreated()->assertJsonPath('user.email', 'budi@example.test');
 
     expect($response->json('token'))->toBeString();
-    Notification::assertSentTo(User::query()->where('email', 'budi@example.test')->firstOrFail(), VerifyEmail::class);
+    Notification::assertSentTo(User::query()->where('email', 'budi@example.test')->firstOrFail(), VerifyEmailNotification::class);
 });
 
 test('members can log in, use the token, and log out', function () {
@@ -122,7 +122,7 @@ test('forgot password does not reveal whether an email exists', function () {
     $unknown = $this->postJson(route('api.v1.auth.forgot-password'), ['email' => 'tidak-ada@example.test'])->assertOk()->json('message');
 
     expect($known)->toBe($unknown);
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($user, ResetPasswordNotification::class);
 });
 
 test('members verify their email from a signed link without a session', function () {

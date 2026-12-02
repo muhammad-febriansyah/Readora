@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Services\ContentLocaleResolver;
 use Closure;
 use Illuminate\Http\Request;
@@ -19,8 +20,28 @@ class SetApiLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        app()->setLocale($this->locales->resolve($request)->value);
+        $locale = $this->locales->resolve($request)->value;
+        app()->setLocale($locale);
 
-        return $next($request);
+        $response = $next($request);
+
+        $this->rememberLocale($request, $locale);
+
+        return $response;
+    }
+
+    /**
+     * Keep the language the reader's app asked for, so emails sent later arrive in it. Only a language
+     * the app sent counts, never the site default. A query update, so an account deleted by this
+     * request is not saved again.
+     */
+    private function rememberLocale(Request $request, string $locale): void
+    {
+        $user = $request->user();
+        $isAsked = $request->query('locale') !== null || $request->headers->has('Accept-Language');
+
+        if ($user instanceof User && $isAsked && $user->locale !== $locale) {
+            User::query()->whereKey($user->id)->update(['locale' => $locale]);
+        }
     }
 }

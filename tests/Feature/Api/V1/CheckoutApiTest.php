@@ -10,10 +10,13 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
 use App\Models\User;
+use App\Notifications\PaymentFailedNotification;
+use App\Notifications\PaymentSucceededNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 
 const SINGAPAY_TEST_SECRET = 'rahasia-uji-singapay';
@@ -333,3 +336,28 @@ test('the page singapay returns to leads back into the app', function () {
 
     $this->get('/bayar/selesai/bukan-angka')->assertNotFound();
 });
+
+test('a paid webhook emails the receipt to the payer once', function () {
+    Notification::fake();
+    [$user, $order] = pendingOrder();
+
+    postSignedWebhook(paymentLinkPayload($order->order_number))->assertOk();
+    postSignedWebhook(paymentLinkPayload($order->order_number))->assertOk();
+
+    Notification::assertSentToTimes($user, PaymentSucceededNotification::class, 1);
+    Notification::assertNotSentTo($user, PaymentFailedNotification::class);
+});
+
+test('a failed or expired webhook tells the payer the payment did not go through', function (string $status, OrderStatus $orderStatus) {
+    Notification::fake();
+    [$user, $order] = pendingOrder();
+
+    postSignedWebhook(paymentLinkPayload($order->order_number, status: $status))->assertOk();
+
+    expect($order->refresh()->status)->toBe($orderStatus);
+    Notification::assertSentTo($user, PaymentFailedNotification::class, fn (PaymentFailedNotification $notification): bool => $notification->order->is($order));
+    Notification::assertNotSentTo($user, PaymentSucceededNotification::class);
+})->with([
+    'expired' => ['expired', OrderStatus::Expired],
+    'failed' => ['failed', OrderStatus::Failed],
+]);

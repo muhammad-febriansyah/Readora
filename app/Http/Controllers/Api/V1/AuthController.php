@@ -7,6 +7,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
+use App\Notifications\NewDeviceSignInNotification;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -196,8 +197,24 @@ class AuthController extends Controller
         return $user->tokens()->exists();
     }
 
+    /**
+     * Remember the app language and the device of this sign-in, and warn the reader by email when the
+     * account signs in on a device it has not used before. Apps that send no device id are not compared.
+     */
+    private function rememberDevice(User $user, string $deviceName, ?string $deviceId): void
+    {
+        $isNewDevice = $deviceId !== null && $user->last_device_id !== null && $user->last_device_id !== $deviceId;
+
+        $user->forceFill(['locale' => app()->getLocale(), 'last_device_id' => $deviceId ?? $user->last_device_id])->save();
+
+        if ($isNewDevice) {
+            $user->notify(new NewDeviceSignInNotification($deviceName, now()));
+        }
+    }
+
     private function tokenResponse(User $user, string $deviceName, ?string $deviceId, int $status = 200): JsonResponse
     {
+        $this->rememberDevice($user, $deviceName, $deviceId);
         $token = $user->createToken($deviceName, ['*'], now()->addDays(self::TOKEN_LIFETIME_DAYS));
         $token->accessToken->forceFill(['device_id' => $deviceId])->save();
 

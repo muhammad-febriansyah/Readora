@@ -1,0 +1,92 @@
+<?php
+
+return [
+    'footer' => [
+        'tagline' => 'Read more. Know more. Grow more.',
+        'help' => 'Bantuan',
+        'privacy' => 'Dasar privasi',
+        'orders' => 'Sejarah pesanan',
+        'refund' => 'Dasar bayaran balik',
+        'button_fallback' => 'Jika butang tidak berfungsi, salin pautan ini ke pelayar:',
+    ],
+
+    'verify' => [
+        'subject' => 'Sahkan e-mel anda',
+        'title' => 'Satu langkah lagi, :name',
+        'intro' => 'Terima kasih kerana menyertai kami. Sahkan alamat e-mel ini supaya akaun anda selamat dan boleh dipulihkan bila-bila masa.',
+        'button' => 'Sahkan e-mel',
+        'note' => 'Butang ini sah selama :minutes minit. Jika anda tidak membuat akaun Readora, abaikan e-mel ini.',
+        'reason' => 'Anda menerima e-mel ini kerana mendaftar di Readora.',
+    ],
+
+    'reset' => [
+        'subject' => 'Tetapkan semula kata laluan Readora',
+        'title' => 'Tetapkan semula kata laluan anda',
+        'intro' => 'Kami menerima permintaan untuk menetapkan semula kata laluan akaun ini. Selepas kata laluan baharu disimpan, semua peranti akan dilog keluar.',
+        'button' => 'Tetapkan semula kata laluan',
+        'note' => 'Butang ini sah selama :minutes minit. Jika anda tidak memintanya, abaikan e-mel ini. Kata laluan anda tidak berubah.',
+        'reason' => 'Anda menerima e-mel ini kerana ada permintaan menetapkan semula kata laluan akaun anda.',
+    ],
+
+    'payment_succeeded' => [
+        'subject_membership' => 'Pembayaran diterima, pelan :plan aktif',
+        'subject_tokens' => 'Pembayaran diterima, :tokens token Libbi ditambah',
+        'badge' => 'Pembayaran diterima',
+        'title_membership' => 'Pelan :plan anda sudah aktif',
+        'title_tokens' => ':tokens token Libbi sudah masuk',
+        'intro_until' => 'Semua ringkasan teks dan audio terbuka sehingga :date. Selamat membaca!',
+        'intro_forever' => 'Semua ringkasan teks dan audio terbuka tanpa had masa. Selamat membaca!',
+        'intro_tokens' => 'Token sudah ada dalam baki anda dan boleh terus digunakan untuk bertanya kepada Libbi.',
+        'order_number' => 'Nombor pesanan',
+        'item' => 'Pembelian',
+        'price' => 'Harga',
+        'coupon' => 'Kupon :code',
+        'discount' => 'Diskaun',
+        'total' => 'Jumlah dibayar',
+        'days' => ':days hari',
+        'button' => 'Buka Readora',
+        'note' => 'Simpan e-mel ini sebagai bukti pembayaran. Ada masalah? Balas e-mel ini.',
+        'reason' => 'Anda menerima e-mel ini kerana membuat pembayaran di Readora.',
+    ],
+
+    'payment_failed' => [
+        'subject' => 'Pembayaran :item belum berjaya',
+        'badge' => 'Pembayaran gagal',
+        'title' => 'Pembayaran anda belum berjaya',
+        'intro' => 'Pesanan ini dibatalkan dan tiada wang ditolak. Anda boleh cuba lagi bila-bila masa melalui aplikasi.',
+        'reason_label' => 'Sebab',
+        'reason_expired' => 'Melebihi had masa pembayaran',
+        'reason_failed' => 'Pembayaran ditolak oleh bank atau e-dompet',
+        'total' => 'Jumlah',
+        'button' => 'Cuba bayar lagi',
+        'note' => 'Wang sudah ditolak tetapi pesanan belum aktif? Balas e-mel ini dengan bukti pindahan dan pasukan kami akan membantu.',
+        'reason' => 'Anda menerima e-mel ini kerana membuat pesanan di Readora.',
+    ],
+
+    'membership_ending' => [
+        'subject' => '{1} Pelan anda tamat esok|[2,*] Pelan anda tamat dalam :days hari',
+        'badge' => '{1} Tamat esok|[2,*] Tamat dalam :days hari',
+        'title' => 'Jangan putuskan rentak bacaan anda',
+        'plan_label' => 'Pelan aktif',
+        'plan_until' => 'Tamat :date',
+        'days_left' => '{1} hari lagi|[2,*] hari lagi',
+        'stat_streak' => 'hari berturut-turut',
+        'stat_finished' => 'buku selesai',
+        'stat_highlights' => 'sorotan',
+        'button' => 'Perbaharui sekarang',
+        'note' => 'Pelan tidak diperbaharui secara automatik. Sorotan, nota dan kemajuan anda tetap disimpan.',
+        'reason' => 'Anda menerima e-mel ini kerana mempunyai pelan aktif di Readora.',
+    ],
+
+    'new_device' => [
+        'subject' => 'Log masuk baharu ke akaun Readora anda',
+        'badge' => 'Keselamatan akaun',
+        'title' => 'Ada log masuk baharu ke akaun anda',
+        'intro' => 'Akaun anda baru sahaja log masuk pada peranti yang belum pernah digunakan sebelum ini.',
+        'signed_in_at' => ':date, :time',
+        'its_you' => 'Itu anda? Tiada apa-apa yang perlu dibuat.',
+        'button' => 'Bukan saya, lindungi akaun',
+        'note' => 'Menetapkan semula kata laluan akan melog keluar semua peranti. Kami tidak pernah meminta kata laluan atau kod melalui e-mel.',
+        'reason' => 'E-mel keselamatan ini sentiasa dihantar untuk melindungi akaun anda.',
+    ],
+];

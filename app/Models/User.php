@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\AffiliateStatus;
 use App\Enums\UserRole;
+use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -29,6 +32,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $email
  * @property string|null $phone
  * @property string|null $address
+ * @property string|null $locale
+ * @property string|null $last_device_id
  * @property string|null $avatar
  * @property-read string|null $avatar_url
  * @property UserRole $role
@@ -48,7 +53,7 @@ use Laravel\Sanctum\HasApiTokens;
 #[Fillable(['name', 'email', 'password', 'phone', 'address'])]
 #[Hidden(['password', 'phone', 'address', 'avatar', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 #[Appends(['avatar_url'])]
-class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
@@ -79,6 +84,32 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 DB::afterCommit(fn () => Storage::disk('public')->delete($avatar));
             }
         });
+    }
+
+    /**
+     * The language of the reader's app, so emails arrive in it.
+     */
+    public function preferredLocale(): string
+    {
+        return $this->locale ?? (string) config('app.locale');
+    }
+
+    /**
+     * Send the branded verification email through the queue.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
+    }
+
+    /**
+     * Send the branded password reset email through the queue.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function isAdmin(): bool

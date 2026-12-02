@@ -1,0 +1,92 @@
+<?php
+
+return [
+    'footer' => [
+        'tagline' => 'Read more. Know more. Grow more.',
+        'help' => 'Bantuan',
+        'privacy' => 'Kebijakan privasi',
+        'orders' => 'Riwayat pesanan',
+        'refund' => 'Kebijakan refund',
+        'button_fallback' => 'Kalau tombol tidak berfungsi, salin tautan ini ke browser:',
+    ],
+
+    'verify' => [
+        'subject' => 'Verifikasi email kamu',
+        'title' => 'Satu langkah lagi, :name',
+        'intro' => 'Terima kasih sudah bergabung. Konfirmasi alamat email ini supaya akunmu aman dan kamu bisa memulihkannya kapan saja.',
+        'button' => 'Verifikasi email',
+        'note' => 'Tombol ini berlaku :minutes menit. Kalau kamu tidak membuat akun Readora, abaikan email ini.',
+        'reason' => 'Kamu menerima email ini karena mendaftar di Readora.',
+    ],
+
+    'reset' => [
+        'subject' => 'Atur ulang kata sandi Readora',
+        'title' => 'Atur ulang kata sandimu',
+        'intro' => 'Kami menerima permintaan untuk mengatur ulang kata sandi akun ini. Setelah kata sandi baru disimpan, semua perangkat akan keluar.',
+        'button' => 'Atur ulang kata sandi',
+        'note' => 'Tombol ini berlaku :minutes menit. Kalau kamu tidak memintanya, abaikan email ini. Kata sandimu tidak berubah.',
+        'reason' => 'Kamu menerima email ini karena ada permintaan atur ulang kata sandi untuk akunmu.',
+    ],
+
+    'payment_succeeded' => [
+        'subject_membership' => 'Pembayaran diterima, paket :plan aktif',
+        'subject_tokens' => 'Pembayaran diterima, :tokens token Libbi masuk',
+        'badge' => 'Pembayaran diterima',
+        'title_membership' => 'Paket :plan kamu sudah aktif',
+        'title_tokens' => ':tokens token Libbi sudah masuk',
+        'intro_until' => 'Semua ringkasan teks dan audio terbuka sampai :date. Selamat membaca!',
+        'intro_forever' => 'Semua ringkasan teks dan audio terbuka tanpa batas waktu. Selamat membaca!',
+        'intro_tokens' => 'Token sudah ada di saldomu dan bisa langsung dipakai untuk bertanya ke Libbi.',
+        'order_number' => 'Nomor pesanan',
+        'item' => 'Pembelian',
+        'price' => 'Harga',
+        'coupon' => 'Kupon :code',
+        'discount' => 'Diskon',
+        'total' => 'Total dibayar',
+        'days' => ':days hari',
+        'button' => 'Buka Readora',
+        'note' => 'Simpan email ini sebagai bukti pembayaran. Ada kendala? Balas email ini.',
+        'reason' => 'Kamu menerima email ini karena melakukan pembayaran di Readora.',
+    ],
+
+    'payment_failed' => [
+        'subject' => 'Pembayaran :item belum berhasil',
+        'badge' => 'Pembayaran gagal',
+        'title' => 'Pembayaranmu belum berhasil',
+        'intro' => 'Pesanan ini dibatalkan dan tidak ada dana yang terpotong. Kamu bisa mencoba lagi kapan saja dari aplikasi.',
+        'reason_label' => 'Alasan',
+        'reason_expired' => 'Melewati batas waktu pembayaran',
+        'reason_failed' => 'Pembayaran ditolak oleh bank atau e-wallet',
+        'total' => 'Total',
+        'button' => 'Coba bayar lagi',
+        'note' => 'Saldo atau rekeningmu terpotong tapi pesanan belum aktif? Balas email ini dengan bukti transfer, tim kami akan membantu.',
+        'reason' => 'Kamu menerima email ini karena membuat pesanan di Readora.',
+    ],
+
+    'membership_ending' => [
+        'subject' => '{1} Paket kamu berakhir besok|[2,*] Paket kamu berakhir :days hari lagi',
+        'badge' => '{1} Berakhir besok|[2,*] Berakhir :days hari lagi',
+        'title' => 'Jangan putuskan ritme bacamu',
+        'plan_label' => 'Paket aktif',
+        'plan_until' => 'Berakhir :date',
+        'days_left' => '{1} hari lagi|[2,*] hari lagi',
+        'stat_streak' => 'hari streak',
+        'stat_finished' => 'buku selesai',
+        'stat_highlights' => 'sorotan',
+        'button' => 'Perpanjang sekarang',
+        'note' => 'Paket tidak diperpanjang otomatis. Sorotan, catatan, dan progresmu tetap tersimpan.',
+        'reason' => 'Kamu menerima email ini karena punya paket aktif di Readora.',
+    ],
+
+    'new_device' => [
+        'subject' => 'Ada login baru ke akun Readora kamu',
+        'badge' => 'Keamanan akun',
+        'title' => 'Ada login baru ke akunmu',
+        'intro' => 'Akunmu baru saja masuk di perangkat yang belum pernah dipakai sebelumnya.',
+        'signed_in_at' => ':date, :time',
+        'its_you' => 'Itu kamu? Tidak perlu melakukan apa-apa.',
+        'button' => 'Bukan saya, amankan akun',
+        'note' => 'Mengatur ulang kata sandi akan mengeluarkan semua perangkat. Kami tidak pernah meminta kata sandi atau kode lewat email.',
+        'reason' => 'Email keamanan ini selalu dikirim untuk melindungi akunmu.',
+    ],
+];

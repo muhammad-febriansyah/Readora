@@ -11,6 +11,8 @@ use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
+use App\Models\User;
+use App\Notifications\PaymentSucceededNotification;
 use App\Services\Ai\AiTokenWallet;
 use Illuminate\Support\Facades\DB;
 
@@ -51,9 +53,22 @@ class CompleteOrderAction
             }
 
             $this->recordReferral($lockedOrder);
+            $this->sendReceipt($lockedOrder);
 
             return $lockedOrder;
         });
+    }
+
+    /**
+     * Email the receipt once the order is saved, so a rolled back payment never sends one.
+     */
+    private function sendReceipt(Order $order): void
+    {
+        if ($order->user_id === null) {
+            return;
+        }
+
+        User::query()->find($order->user_id)?->notify((new PaymentSucceededNotification($order))->afterCommit());
     }
 
     private function recordReferral(Order $order): void
