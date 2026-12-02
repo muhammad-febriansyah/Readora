@@ -67,6 +67,14 @@ const id = {
         appStore: 'Unduh di',
         googlePlay: 'Dapatkan di',
     },
+    downloadMenu: {
+        title: 'Unduh Readora',
+        subtitle: 'Gratis untuk iPhone dan Android.',
+        iosDevices: 'iPhone dan iPad',
+        androidDevices: 'Ponsel dan tablet Android',
+        comingSoon: 'Segera hadir',
+        qr: 'Pakai komputer? Pindai kode QR',
+    },
     share: {
         shareTo: (network: string) => `Bagikan ke ${network}`,
         copyLink: 'Salin tautan',
@@ -148,6 +156,14 @@ export const shellCopy: Record<PublicLocale, ShellCopy> = {
             appStore: 'Download on the',
             googlePlay: 'Get it on',
         },
+        downloadMenu: {
+            title: 'Get Readora',
+            subtitle: 'Free for iPhone and Android.',
+            iosDevices: 'iPhone and iPad',
+            androidDevices: 'Android phones and tablets',
+            comingSoon: 'Coming soon',
+            qr: 'On a computer? Scan the QR code',
+        },
         share: {
             shareTo: (network: string) => `Share on ${network}`,
             copyLink: 'Copy link',
@@ -223,6 +239,14 @@ export const shellCopy: Record<PublicLocale, ShellCopy> = {
             comingSoon: 'Akan datang di',
             appStore: 'Muat turun di',
             googlePlay: 'Dapatkan di',
+        },
+        downloadMenu: {
+            title: 'Muat turun Readora',
+            subtitle: 'Percuma untuk iPhone dan Android.',
+            iosDevices: 'iPhone dan iPad',
+            androidDevices: 'Telefon dan tablet Android',
+            comingSoon: 'Akan datang',
+            qr: 'Guna komputer? Imbas kod QR',
         },
         share: {
             shareTo: (network: string) => `Kongsi ke ${network}`,

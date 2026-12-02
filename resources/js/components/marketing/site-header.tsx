@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { DownloadMenu } from '@/components/marketing/download-menu';
 import { LanguageSwitcher } from '@/components/marketing/language-switcher';
 import { shellCopy } from '@/lang/public/shell';
 import type { ShellCopy } from '@/lang/public/shell';
@@ -190,18 +191,20 @@ export function SiteHeader({
                                     {copy.header.dashboard}
                                 </Link>
                             )}
-                            <a
-                                href={downloadHref}
-                                className="mk-shimmer inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
-                            >
-                                <Download className="size-4" />
-                                <span className="sm:hidden">
-                                    {copy.header.downloadShort}
-                                </span>
-                                <span className="hidden sm:inline">
-                                    {copy.header.download}
-                                </span>
-                            </a>
+                            <DownloadMenu qrHref={downloadHref}>
+                                <button
+                                    type="button"
+                                    className="mk-shimmer inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
+                                >
+                                    <Download className="size-4" />
+                                    <span className="sm:hidden">
+                                        {copy.header.downloadShort}
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        {copy.header.download}
+                                    </span>
+                                </button>
+                            </DownloadMenu>
                         </div>
                     </div>
                 </div>

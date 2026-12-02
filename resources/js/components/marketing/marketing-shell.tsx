@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DownloadMenu } from '@/components/marketing/download-menu';
 import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader, siteNavLinks } from '@/components/marketing/site-header';
@@ -38,12 +39,14 @@ export function MarketingShell({
                         </h2>
                         <p className="mt-2 text-white/80">{copy.body}</p>
                     </div>
-                    <a
-                        href={DOWNLOAD_HREF}
-                        className="inline-flex h-12 items-center rounded-full bg-white px-6 text-[15px] font-semibold text-[#01402b]"
-                    >
-                        {copy.cta}
-                    </a>
+                    <DownloadMenu qrHref={DOWNLOAD_HREF}>
+                        <button
+                            type="button"
+                            className="inline-flex h-12 cursor-pointer items-center rounded-full bg-white px-6 text-[15px] font-semibold text-[#01402b]"
+                        >
+                            {copy.cta}
+                        </button>
+                    </DownloadMenu>
                 </section>
             </div>
             <SiteFooter faqHref={`${home.url()}#faq`} />

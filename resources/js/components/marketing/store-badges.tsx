@@ -5,7 +5,7 @@ import { useCopy } from '@/lib/public-locale';
 import { cn } from '@/lib/utils';
 import type { PublicFooter } from '@/types';
 
-const APPLE_ICON = (
+export const APPLE_ICON = (
     <svg
         width="26"
         height="26"
@@ -18,7 +18,7 @@ const APPLE_ICON = (
 );
 
 /** The Google Play mark in its own four colors. */
-const PLAY_ICON = (
+export const PLAY_ICON = (
     <svg width="24" height="26" viewBox="0 0 24 26" aria-hidden="true">
         <path
             d="M1.1.6 13.4 13 1.1 25.4c-.4-.3-.6-.8-.6-1.4V2c0-.6.2-1.1.6-1.4Z"

@@ -37,6 +37,7 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { LocaleFlag } from '@/components/locale-flag';
+import { DownloadMenu } from '@/components/marketing/download-menu';
 import { PlanPicker } from '@/components/marketing/plan-picker';
 import { PriceComparison } from '@/components/marketing/price-comparison';
 import { PostCard } from '@/components/marketing/post-card';
@@ -304,13 +305,15 @@ function Hero({
                         )}
                     </p>
                     <div className="mt-8 flex flex-wrap gap-3">
-                        <a
-                            href="#unduh"
-                            className="mk-shimmer inline-flex h-[52px] grow items-center justify-center gap-2.5 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:flex-none"
-                        >
-                            <Download className="size-[18px]" />
-                            {t.download}
-                        </a>
+                        <DownloadMenu qrHref="#unduh" align="start">
+                            <button
+                                type="button"
+                                className="mk-shimmer inline-flex h-[52px] grow cursor-pointer items-center justify-center gap-2.5 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#01402b] sm:flex-none"
+                            >
+                                <Download className="size-[18px]" />
+                                {t.download}
+                            </button>
+                        </DownloadMenu>
                         <a
                             href="#harga"
                             className="inline-flex h-[52px] grow items-center justify-center rounded-full bg-white px-7 text-[15px] font-semibold whitespace-nowrap transition-colors hover:text-primary sm:flex-none"
