@@ -11,6 +11,8 @@ use App\Models\Summary;
 use App\Models\SummaryAudio;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\Fluent\AssertableJson;
 
 beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
@@ -100,4 +102,38 @@ test('authors can be searched and have readable books', function () {
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.slug', $author->slug);
+});
+
+test('authors come with the covers of their most popular readable books', function () {
+    $author = Author::factory()->create(['name' => 'Walter Contoh']);
+    $books = [
+        exploreBook(['cover_image_path' => 'covers/ketiga.webp', 'rating_count' => 10]),
+        exploreBook(['cover_image_path' => 'covers/pertama.webp', 'rating_count' => 900]),
+        exploreBook(['cover_image_path' => 'covers/kedua.webp', 'rating_count' => 50]),
+        exploreBook(['cover_image_path' => 'covers/keempat.webp', 'rating_count' => 1]),
+        exploreBook(['cover_image_path' => null, 'rating_count' => 5000]),
+        Book::factory()->create(['cover_image_path' => 'covers/draf.webp', 'rating_count' => 9000]),
+    ];
+    $author->books()->attach(collect($books)->mapWithKeys(fn (Book $book): array => [$book->id => ['position' => 0]])->all());
+    $expected = collect(['pertama', 'kedua', 'ketiga'])->map(fn (string $name): string => Storage::disk('public')->url("covers/{$name}.webp"))->all();
+
+    $this->getJson(route('api.v1.authors.index'))->assertOk()->assertJsonPath('data.0.covers', $expected);
+    $this->getJson(route('api.v1.authors.show', $author))->assertOk()->assertJsonPath('data.covers', $expected);
+    $this->getJson(route('api.v1.explore'))->assertOk()->assertJsonPath('data.authors.0.covers', $expected);
+});
+
+test('explore keeps book authors when it is served from the cache', function () {
+    // Production caches serialize values and refuse to restore objects.
+    config(['cache.stores.array.serialize' => true]);
+    Cache::forgetDriver('array');
+    $book = exploreBook();
+    $book->authors()->attach(Author::factory()->create(['name' => 'Rani Penulis']), ['position' => 0]);
+    $user = User::factory()->create();
+
+    foreach (range(1, 2) as $visit) {
+        $this->actingAs($user, 'sanctum')
+            ->getJson(route('api.v1.explore'))
+            ->assertOk()
+            ->assertJsonPath('data.popular.0.authors.0.name', 'Rani Penulis');
+    }
 });

@@ -150,6 +150,7 @@ class BookController extends Controller
         $user = $request->user('sanctum');
         $canReadFull = $access->canReadFull($user, $book);
         $progressRecords = $this->progressRecords($user, $book);
+        $authorCovers = $this->readableBooks->authorCovers($book->authors->modelKeys(), $locale);
 
         return response()->json(['data' => [
             ...(new BookResource($book))->toArray($request),
@@ -164,6 +165,7 @@ class BookController extends Controller
                 'slug' => $author->slug,
                 'name' => $author->name,
                 'photo_url' => $author->photo_url,
+                'covers' => $authorCovers[$author->id] ?? [],
                 'bio' => $author->translations->first()?->bio,
             ])->values(),
             'can_read_full' => $canReadFull,

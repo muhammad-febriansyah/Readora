@@ -118,15 +118,18 @@ class CatalogController extends Controller
     {
         $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
 
-        $authors = $this->readableBooks->authors($locales->resolve($request))
+        $locale = $locales->resolve($request);
+        $authors = $this->readableBooks->authors($locale)
             ->when($validated['search'] ?? null, fn ($query, string $search) => $query->whereLike('name', '%'.addcslashes(trim($search), '%_\\').'%'))
             ->paginate(self::AUTHORS_PER_PAGE);
+        $covers = $this->readableBooks->authorCovers($authors->getCollection()->modelKeys(), $locale);
 
         return response()->json([
             'data' => $authors->getCollection()->map(fn (Author $author): array => [
                 'slug' => $author->slug,
                 'name' => $author->name,
                 'photo_url' => $author->photo_url,
+                'covers' => $covers[$author->id] ?? [],
                 'books_count' => (int) $author->getAttribute('books_count'),
             ])->values(),
             'meta' => ['current_page' => $authors->currentPage(), 'last_page' => $authors->lastPage(), 'total' => $authors->total()],
@@ -147,6 +150,7 @@ class CatalogController extends Controller
             'slug' => $author->slug,
             'name' => $author->name,
             'photo_url' => $author->photo_url,
+            'covers' => $this->readableBooks->authorCovers([$author->id], $locale)[$author->id] ?? [],
             'bio' => $author->translations->first()?->bio,
             'books_count' => (int) $author->getAttribute('books_count'),
         ]]);

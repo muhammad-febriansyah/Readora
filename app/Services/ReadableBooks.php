@@ -136,6 +136,34 @@ class ReadableBooks
     }
 
     /**
+     * Covers of each author's readable books, the most popular first, for the
+     * author tiles of the app. Authors without a readable cover are left out.
+     *
+     * @param  array<int, int|string>  $authorIds
+     * @return array<int, list<string>>
+     */
+    public function authorCovers(array $authorIds, ContentLocale $locale, int $limit = 3): array
+    {
+        if ($authorIds === []) {
+            return [];
+        }
+
+        return Book::query()
+            ->select(['books.id', 'books.cover_image_path', 'author_book.author_id'])
+            ->join('author_book', 'author_book.book_id', '=', 'books.id')
+            ->whereIn('author_book.author_id', $authorIds)
+            ->whereNotNull('books.cover_image_path')
+            ->tap(fn (Builder $query) => $this->onlyReadable($query, $locale))
+            ->orderByDesc('books.is_popular')
+            ->orderByDesc('books.rating_count')
+            ->orderBy('books.id')
+            ->get()
+            ->groupBy(fn (Book $book): int => (int) $book->getAttribute('author_id'))
+            ->map(fn (Collection $books): array => array_values($books->take($limit)->map(fn (Book $book): string => (string) $book->cover_url)->all()))
+            ->all();
+    }
+
+    /**
      * Readable books the member has not finished in any duration or language.
      *
      * @return Builder<Book>

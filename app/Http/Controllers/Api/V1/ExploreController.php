@@ -99,13 +99,15 @@ class ExploreController extends Controller
      */
     private function authors(ContentLocale $locale): array
     {
-        return array_values($this->readableBooks->authors($locale)
-            ->limit(self::AUTHORS_LIMIT)
-            ->get()
+        $authors = $this->readableBooks->authors($locale)->limit(self::AUTHORS_LIMIT)->get();
+        $covers = $this->readableBooks->authorCovers($authors->modelKeys(), $locale);
+
+        return array_values($authors
             ->map(fn (Author $author): array => [
                 'slug' => $author->slug,
                 'name' => $author->name,
                 'photo_url' => $author->photo_url,
+                'covers' => $covers[$author->id] ?? [],
                 'books_count' => (int) $author->getAttribute('books_count'),
             ])
             ->all());
