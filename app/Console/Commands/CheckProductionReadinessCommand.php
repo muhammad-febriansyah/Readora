@@ -40,6 +40,8 @@ class CheckProductionReadinessCommand extends Command
             'Queue is not sync' => config('queue.default') !== 'sync',
             'SingaPay is configured' => collect(['partner_id', 'client_id', 'client_secret', 'account_id'])->every(fn (string $key): bool => filled(config("services.singapay.{$key}"))),
             'SingaPay uses production' => ! str_contains((string) config('services.singapay.base_url'), 'sandbox'),
+            // Without it, readers on an iPhone below the minimum version cannot reach the update.
+            'iOS App Store link is set' => filled(config('readora.app.ios.store_url')),
             'A membership plan is active' => MembershipPlan::query()->where('is_active', true)->exists(),
             'Legal pages are published' => $legalPublished,
             'OpenAI voice is configured' => $settings->isVoiceConfigured(),

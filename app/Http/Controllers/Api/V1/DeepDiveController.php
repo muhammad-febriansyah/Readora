@@ -16,6 +16,7 @@ use App\Services\Ai\InsufficientAiTokensException;
 use App\Services\ContentLocaleResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class DeepDiveController extends Controller
 {
@@ -91,6 +92,8 @@ class DeepDiveController extends Controller
             'book_slug' => $book->slug,
             'locale' => $report->locale->value,
             'content' => $report->content,
+            // Written in Markdown. Raw HTML in it is dropped, so the app can show it safely.
+            'content_html' => Str::markdown($report->content, ['html_input' => 'strip', 'allow_unsafe_links' => false]),
             'is_ai_generated' => true,
             'published_at' => $report->published_at?->toIso8601String(),
         ]]);

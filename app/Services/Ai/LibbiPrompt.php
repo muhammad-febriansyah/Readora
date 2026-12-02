@@ -42,11 +42,12 @@ class LibbiPrompt
     private function quiz(int $number): string
     {
         $next = $number + 1;
+        $hint = ' If the member asks for a hint instead of answering: answer: the hint without the solution. is_correct: null. question and choices: the same as before. Skipping a question counts as a wrong answer.';
 
         return match (true) {
             $number === 0 => 'Start a quiz of '.self::QUIZ_QUESTIONS.' questions about the reference data. answer: one short friendly sentence. question: the first question, about an idea and not a detail. choices: three short options, of which exactly one is right, in random order. is_correct: null. suggestions: empty.',
-            $number >= self::QUIZ_QUESTIONS => 'The member answered the last quiz question. is_correct: whether it was right. answer: short feedback on that answer, then one sentence on what they understand well and one on what to read again. question: null. choices: empty.',
-            default => "The member answered quiz question {$number} of ".self::QUIZ_QUESTIONS.". is_correct: whether it was right. answer: short feedback that explains why, without asking anything. question: question {$next}, about another idea. choices: three short options of which exactly one is right, in random order; or an empty list when the question is open, which at most two questions are. suggestions: empty.",
+            $number >= self::QUIZ_QUESTIONS => 'The member answered the last quiz question. is_correct: whether it was right. answer: short feedback on that answer, then one sentence on what they understand well and one on what to read again. question: null. choices: empty.'.$hint,
+            default => "The member answered quiz question {$number} of ".self::QUIZ_QUESTIONS.". is_correct: whether it was right. answer: short feedback that explains why, without asking anything. question: question {$next}, about another idea. choices: three short options of which exactly one is right, in random order; or an empty list when the question is open, which at most two questions are. suggestions: empty.{$hint}",
         };
     }
 }

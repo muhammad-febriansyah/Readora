@@ -169,7 +169,7 @@ test('suspended affiliate codes are rejected at checkout', function () {
 
 test('members can apply and start as pending', function () {
     $this->actingAs(User::factory()->create(), 'sanctum')
-        ->postJson(route('api.v1.affiliate.apply'))
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
         ->assertCreated()
         ->assertJsonPath('data.status', 'pending');
 });
@@ -346,3 +346,68 @@ test('the minimum withdrawal is written in rupiah in the language of the app', f
     ['en', 'The minimum withdrawal is Rp 50.000.'],
     ['ms', 'Pengeluaran minimum ialah Rp 50.000.'],
 ]);
+
+test('joining needs the rules accepted and records when', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'))
+        ->assertJsonValidationErrors('accept_terms');
+
+    $this->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated()
+        ->assertJsonPath('data.status', 'pending');
+
+    expect(Affiliate::query()->where('user_id', $user->id)->value('terms_accepted_at'))->not->toBeNull();
+});
+
+test('affiliates see what they sold and when it can be withdrawn, never who bought it', function () {
+    $this->freezeTime();
+    $affiliate = activeAffiliate();
+    $plan = MembershipPlan::factory()->create(['name' => 'Tahunan']);
+    $this->travelTo(now()->subDays(2), fn () => earnCommission($affiliate, 5000)->update(['status' => 'reversed']));
+    $this->travelTo(now()->subDay(), fn () => earnCommission($affiliate, 70000));
+    $waiting = earnCommission($affiliate, 30000, now()->addDays(3)->toDateTimeString());
+    $waiting->order->update(['membership_plan_id' => $plan->id]);
+    $affiliate->withdrawals()->create([...withdrawalPayload(50000), 'status' => WithdrawalStatus::Paid]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->getJson(route('api.v1.affiliate.show'))
+        ->assertOk()
+        ->assertJsonPath('data.available_balance', 20000)
+        ->assertJsonPath('data.pending_balance', 30000)
+        ->assertJsonPath('data.withdrawn_total', 50000)
+        ->assertJsonPath('data.next_release_at', now()->addDays(3)->toIso8601String())
+        ->assertJsonCount(3, 'data.sales')
+        ->assertJsonPath('data.sales.0.product', 'Tahunan')
+        ->assertJsonPath('data.sales.0.status', 'waiting')
+        ->assertJsonPath('data.sales.2.status', 'reversed')
+        ->assertJsonMissingPath('data.sales.0.buyer')
+        ->assertJsonMissingPath('data.withdrawals.0.account_number');
+});
+
+test('a commission is held, not lost, while its refund is decided', function () {
+    $affiliate = activeAffiliate();
+    $held = earnCommission($affiliate, 30000);
+    earnCommission($affiliate, 70000);
+    RefundRequest::factory()->create(['order_id' => $held->order_id, 'status' => RefundStatus::Pending]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->getJson(route('api.v1.affiliate.show'))
+        ->assertOk()
+        ->assertJsonPath('data.available_balance', 70000)
+        ->assertJsonPath('data.pending_balance', 30000)
+        ->assertJsonPath('data.sales.1.status', 'on_hold')
+        ->assertJsonPath('data.sales.0.status', 'available');
+});
+
+test('affiliates from before the rules agree to them when they apply again', function () {
+    $affiliate = activeAffiliate();
+    $affiliate->update(['terms_accepted_at' => null]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated();
+
+    expect($affiliate->refresh()->terms_accepted_at)->not->toBeNull();
+});

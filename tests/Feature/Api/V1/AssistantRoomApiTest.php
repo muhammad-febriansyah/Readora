@@ -172,6 +172,20 @@ test('a quiz counts its questions and ends', function () {
         ->assertJsonPath('data.message.quiz.choices', []);
 });
 
+test('a hint does not use up the quiz question', function () {
+    $question = ['question' => 'Apa?', 'choices' => ['A', 'B', 'C']];
+    fakeLibbi($question, $question, [...$question, 'is_correct' => false]);
+    $book = roomBook();
+
+    sendToLibbi(['book' => $book->slug, 'mode' => 'quiz']);
+    sendToLibbi(['book' => $book->slug, 'mode' => 'quiz', 'message' => 'Beri petunjuk'])
+        ->assertJsonPath('data.message.quiz.number', 1)
+        ->assertJsonPath('data.message.quiz.question', 'Apa?');
+    sendToLibbi(['book' => $book->slug, 'mode' => 'quiz', 'message' => 'A'])
+        ->assertJsonPath('data.message.quiz.number', 2)
+        ->assertJsonPath('data.message.quiz.is_correct', false);
+});
+
 test('the mode changes the instructions and never carries the text of the member', function (string $mode, string $expected) {
     fakeLibbi([]);
 

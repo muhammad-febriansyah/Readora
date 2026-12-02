@@ -298,3 +298,24 @@ test('a published deep dive is readable by members only', function () {
         ->assertJsonPath('data.content', 'Isi final')
         ->assertJsonPath('data.is_ai_generated', true);
 });
+
+test('the deep dive comes as safe html for the app', function () {
+    $book = bookWithPublishedSummary();
+    DeepDiveReport::query()->create([
+        'book_id' => $book->id,
+        'locale' => 'id',
+        'status' => DeepDiveStatus::Published,
+        'content' => "## Inti gagasan\n\nTeks **tebal**.\n\n<script>alert(1)</script>\n\n[tautan](javascript:alert(1))",
+    ]);
+
+    $html = $this->actingAs(assistantMember(), 'sanctum')
+        ->getJson(route('api.v1.books.deep-dive', $book))
+        ->assertOk()
+        ->json('data.content_html');
+
+    expect($html)
+        ->toContain('<h2>Inti gagasan</h2>')
+        ->toContain('<strong>tebal</strong>')
+        ->not->toContain('<script>')
+        ->not->toContain('javascript:');
+});

@@ -136,10 +136,12 @@ class AskAssistantAction
      */
     private function quiz(LibbiReply $reply, int $answered): array
     {
-        $isOver = $answered >= LibbiPrompt::QUIZ_QUESTIONS;
+        // A hint repeats the question instead of judging an answer.
+        $isHint = $answered > 0 && $reply->isCorrect === null && $reply->question !== null;
+        $isOver = ! $isHint && $answered >= LibbiPrompt::QUIZ_QUESTIONS;
 
         return [
-            'number' => min($answered + 1, LibbiPrompt::QUIZ_QUESTIONS),
+            'number' => $isHint ? $answered : min($answered + 1, LibbiPrompt::QUIZ_QUESTIONS),
             'total' => LibbiPrompt::QUIZ_QUESTIONS,
             'is_correct' => $answered === 0 ? null : $reply->isCorrect,
             'question' => $isOver ? null : $reply->question,

@@ -23,7 +23,7 @@ class ContentPageController extends Controller
             ->where('type', ContentPageType::Blog)
             ->where('is_published', true)
             ->whereHas('translations', fn ($query) => $query->where('locale', $locale))
-            ->with(['translations' => fn ($query) => $query->select(['id', 'content_page_id', 'locale', 'title', 'excerpt'])->where('locale', $locale)])
+            ->with(['translations' => fn ($query) => $query->select(['id', 'content_page_id', 'locale', 'title', 'excerpt', 'reading_minutes'])->where('locale', $locale)])
             ->latest('published_at')
             ->latest('id')
             ->paginate(20);
@@ -33,6 +33,7 @@ class ContentPageController extends Controller
                 'slug' => $post->slug,
                 'title' => $post->translations->first()->title,
                 'excerpt' => $post->translations->first()->excerpt,
+                'reading_minutes' => $post->translations->first()->reading_minutes,
                 'cover_url' => $post->cover_url,
                 'published_at' => $post->published_at?->toIso8601String(),
             ])->values(),
@@ -73,6 +74,7 @@ class ContentPageController extends Controller
             'title' => $translation->title,
             'excerpt' => $translation->excerpt,
             'body' => $translation->body,
+            'reading_minutes' => $translation->reading_minutes,
             'cover_url' => $page->cover_url,
             'locale' => $locale->value,
             'published_at' => $page->published_at?->toIso8601String(),

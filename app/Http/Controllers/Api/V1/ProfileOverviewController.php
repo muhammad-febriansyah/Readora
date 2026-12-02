@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\RefundStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Models\Highlight;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Order;
@@ -38,6 +39,7 @@ class ProfileOverviewController extends Controller
                 ->whereBetween('activity_date', [$today->startOfMonth()->toDateString(), $today->endOfMonth()->toDateString()])
                 ->sum('seconds'),
             'interests_count' => $user->interests()->count(),
+            'highlights_count' => Highlight::query()->where('user_id', $user->id)->count(),
             'unread_notifications' => Announcement::query()
                 ->whereNotNull('published_at')
                 ->where('published_at', '<=', now())

@@ -6,15 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\AiTokenTransaction;
 use App\Services\Ai\AiTokenCosts;
 use App\Services\Ai\AiTokenWallet;
+use App\Services\Ai\AssistantQuota;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AiTokenController extends Controller
 {
     /**
-     * The member's token balance and its history, newest first.
+     * The member's token balance, today's free messages, and the history, newest first.
      */
-    public function __invoke(Request $request, AiTokenWallet $wallet, AiTokenCosts $tokenCosts): JsonResponse
+    public function __invoke(Request $request, AiTokenWallet $wallet, AiTokenCosts $tokenCosts, AssistantQuota $quota): JsonResponse
     {
         $transactions = AiTokenTransaction::query()
             ->where('user_id', $request->user()->id)
@@ -25,6 +26,8 @@ class AiTokenController extends Controller
             'data' => [
                 'balance' => $wallet->balance($request->user()->id),
                 'token_costs' => $tokenCosts->all(),
+                'daily_limit' => $quota->dailyLimit(),
+                'remaining_today' => $quota->remaining($request->user()),
                 'transactions' => $transactions->getCollection()->map(fn (AiTokenTransaction $transaction): array => [
                     'id' => $transaction->id,
                     'type' => $transaction->type->value,

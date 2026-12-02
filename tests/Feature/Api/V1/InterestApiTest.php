@@ -150,3 +150,31 @@ test('recommendations are capped and their query count does not grow', function 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual($baseline);
     DB::disableQueryLog();
 });
+
+test('the interest preview takes turns between the chosen categories', function () {
+    $growth = Category::factory()->create();
+    $business = Category::factory()->create();
+    $growthTop = recommendableBook($growth, 90);
+    $growthNext = recommendableBook($growth, 80);
+    recommendableBook($growth, 70);
+    $businessTop = recommendableBook($business, 10);
+    recommendableBook(Category::factory()->create(), 999);
+    recommendableBook($business, 999, status: BookStatus::Draft);
+
+    $response = $this->actingAs(User::factory()->create(), 'sanctum')
+        ->getJson(route('api.v1.me.interests.preview', ['category_ids' => [$growth->id, $business->id]]))
+        ->assertOk();
+
+    expect(array_slice(array_column($response->json('data'), 'slug'), 0, 3))
+        ->toBe([$growthTop->slug, $businessTop->slug, $growthNext->slug])
+        ->and($response->json('data'))->toHaveCount(4);
+});
+
+test('the interest preview needs categories and a session', function () {
+    $this->getJson(route('api.v1.me.interests.preview', ['category_ids' => [1]]))->assertUnauthorized();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->getJson(route('api.v1.me.interests.preview'))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('category_ids');
+});

@@ -376,3 +376,17 @@ test('the order list mixes memberships and top-ups', function () {
         ->assertJsonPath('data.*.type', ['ai_top_up', 'membership'])
         ->assertJsonPath('data.1.top_up', null);
 });
+
+test('the balance shows how many free messages are left today', function () {
+    setTokenRules(dailyLimit: 3, messageCost: 1);
+    fakeTopUpServices();
+    $this->actingAs($this->member, 'sanctum');
+
+    $this->postJson(route('api.v1.assistant.messages.store'), ['message' => 'Halo'])->assertCreated();
+
+    $this->getJson(route('api.v1.me.ai-tokens'))
+        ->assertOk()
+        ->assertJsonPath('data.daily_limit', 3)
+        ->assertJsonPath('data.remaining_today', 2)
+        ->assertJsonPath('data.token_costs.assistant_message', 1);
+});

@@ -19,6 +19,8 @@ class AnnotationController extends Controller
 {
     private const int PER_PAGE = 30;
 
+    private const int MAX_BOOK_HIGHLIGHTS = 500;
+
     private const array HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'];
 
     /**
@@ -70,6 +72,32 @@ class AnnotationController extends Controller
     }
 
     /**
+     * Every highlight of the member in one book, in reading order, with its chapter.
+     */
+    public function bookHighlights(Request $request, Book $book): JsonResponse
+    {
+        $highlights = Highlight::query()
+            ->where('user_id', $request->user()->id)
+            ->whereHas('chapter.translation.summary', fn ($query) => $query->where('book_id', $book->id))
+            ->with(['chapter:id,summary_translation_id,position,title', 'chapter.translation:id,summary_id'])
+            ->limit(self::MAX_BOOK_HIGHLIGHTS)
+            ->get()
+            ->sortBy([
+                fn (Highlight $first, Highlight $second): int => $first->chapter->position <=> $second->chapter->position,
+                fn (Highlight $first, Highlight $second): int => $first->start_offset <=> $second->start_offset,
+            ]);
+
+        return response()->json(['data' => $highlights->map(fn (Highlight $highlight): array => [
+            ...$this->highlightData($highlight),
+            'chapter' => [
+                'position' => $highlight->chapter->position,
+                'title' => $highlight->chapter->title,
+                'summary_id' => $highlight->chapter->translation->summary_id,
+            ],
+        ])->values()]);
+    }
+
+    /**
      * Highlight a passage in a chapter the member can read.
      */
     public function storeHighlight(Request $request, ContentAccess $access): JsonResponse
@@ -90,14 +118,16 @@ class AnnotationController extends Controller
             throw ValidationException::withMessages(['end_offset' => __('Rentang teks tidak valid.')]);
         }
 
-        $highlight = Highlight::query()->create([
+        // The same passage again only changes its color, so a request sent twice never doubles it.
+        $highlight = Highlight::query()->updateOrCreate([
             'user_id' => $request->user()->id,
             'summary_chapter_id' => $chapter->id,
             'start_offset' => $validated['start_offset'],
             'end_offset' => $validated['end_offset'],
+        ], [
             'quote' => $quote,
             'color' => $validated['color'] ?? 'yellow',
-            'note' => $validated['note'] ?? null,
+            ...(array_key_exists('note', $validated) ? ['note' => $validated['note']] : []),
         ]);
 
         return response()->json(['data' => $this->highlightData($highlight)], 201);

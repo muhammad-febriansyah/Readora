@@ -71,6 +71,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('home', HomeController::class)->name('home');
             Route::get('me/interests', [InterestController::class, 'index'])->name('me.interests.index');
             Route::put('me/interests', [InterestController::class, 'update'])->middleware('throttle:30,1')->name('me.interests.update');
+            Route::get('me/interests/preview', [InterestController::class, 'preview'])->middleware('throttle:60,1')->name('me.interests.preview');
             Route::get('me/recommendations', [BookController::class, 'recommendations'])->name('me.recommendations');
             Route::get('me/overview', ProfileOverviewController::class)->name('me.overview');
             Route::get('me', [ProfileController::class, 'show'])->name('me.show');
@@ -107,6 +108,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('activity/month', [ActivityController::class, 'month'])->name('activity.month');
             Route::delete('activity', [ActivityController::class, 'destroy'])->name('activity.destroy');
 
+            Route::get('books/{book:slug}/highlights', [AnnotationController::class, 'bookHighlights'])->name('books.highlights');
             Route::get('highlights', [AnnotationController::class, 'highlights'])->name('highlights.index');
             Route::post('highlights', [AnnotationController::class, 'storeHighlight'])->name('highlights.store');
             Route::patch('highlights/{highlight}', [AnnotationController::class, 'updateHighlight'])->name('highlights.update');

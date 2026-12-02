@@ -2,10 +2,12 @@
 
 use App\Enums\OrderStatus;
 use App\Enums\RefundStatus;
+use App\Models\Highlight;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\RefundRequest;
+use App\Models\SummaryChapter;
 use App\Models\User;
 
 beforeEach(function () {
@@ -69,4 +71,20 @@ test('the refund window closes and guests see nothing', function () {
     $this->actingAs(User::query()->findOrFail($order->user_id), 'sanctum')
         ->getJson(route('api.v1.me.overview'))
         ->assertJsonPath('data.last_order.refundable_until', null);
+});
+
+test('readers see how many highlights they keep', function () {
+    $reader = User::factory()->create();
+    $chapter = SummaryChapter::factory()->create();
+
+    foreach ([0, 10] as $start) {
+        Highlight::query()->create(['user_id' => $reader->id, 'summary_chapter_id' => $chapter->id, 'start_offset' => $start, 'end_offset' => $start + 4, 'quote' => 'Kata']);
+    }
+
+    Highlight::query()->create(['user_id' => User::factory()->create()->id, 'summary_chapter_id' => $chapter->id, 'start_offset' => 0, 'end_offset' => 4, 'quote' => 'Kata']);
+
+    $this->actingAs($reader, 'sanctum')
+        ->getJson(route('api.v1.me.overview'))
+        ->assertOk()
+        ->assertJsonPath('data.highlights_count', 2);
 });
