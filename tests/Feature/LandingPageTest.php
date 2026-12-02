@@ -4,12 +4,14 @@ use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
 use App\Enums\ContentPageType;
 use App\Enums\FaqCategory;
+use App\Enums\SettingGroup;
 use App\Models\Book;
 use App\Models\ContentPage;
 use App\Models\ContentPageTranslation;
 use App\Models\Faq;
 use App\Models\MembershipPlan;
 use App\Models\Testimonial;
+use App\Repositories\SettingRepository;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function landingPost(string $slug, bool $published = true, ?string $publishedAt = null): ContentPage
@@ -122,4 +124,16 @@ test('the price comparison is hidden without other services or plans', function 
     MembershipPlan::query()->delete();
 
     $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('comparison', null));
+});
+
+test('the footer shows the contact and only the social links the admin filled in', function () {
+    $settings = app(SettingRepository::class);
+    $settings->save(SettingGroup::General, ['contact_email' => 'halo@readora.id', 'footer_text' => 'Ringkasan buku untuk semua.']);
+    $settings->save(SettingGroup::Social, ['instagram' => 'https://instagram.com/readora', 'tiktok' => '', 'whatsapp' => '+6281234567890']);
+
+    $this->get(route('blog.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('footer.about', 'Ringkasan buku untuk semua.')
+        ->where('footer.contact_email', 'halo@readora.id')
+        ->where('footer.whatsapp', '6281234567890')
+        ->where('footer.social', [['network' => 'instagram', 'url' => 'https://instagram.com/readora']]));
 });

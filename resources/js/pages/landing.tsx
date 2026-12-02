@@ -21,9 +21,11 @@ import { PlanPicker } from '@/components/marketing/plan-picker';
 import { PriceComparison } from '@/components/marketing/price-comparison';
 import { PostCard } from '@/components/marketing/post-card';
 import { Reveal } from '@/components/marketing/reveal';
+import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader } from '@/components/marketing/site-header';
 import { StoreBadges } from '@/components/marketing/store-badges';
+import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type {
@@ -104,6 +106,7 @@ export default function Landing({
     faqs,
     posts,
 }: LandingProps) {
+    useSmoothAnchors();
     const minuteOptions = durations.length > 0 ? durations : [3, 5, 10];
     const nowPlaying = shelf[0] ?? null;
     const links = [
@@ -123,8 +126,8 @@ export default function Landing({
                 />
             </Head>
             <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
+                <SiteHeader links={links} downloadHref="#unduh" />
                 <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-                    <SiteHeader links={links} downloadHref="#unduh" />
                     <Hero
                         minuteOptions={minuteOptions}
                         wordsPerMinute={wordsPerMinute}
@@ -157,10 +160,9 @@ export default function Landing({
                     {posts.length > 0 && <LatestPosts posts={posts} />}
                     {faqs.length > 0 && <Faqs faqs={faqs} />}
                     <FinalCta />
-                    <SiteFooter
-                        faqHref={faqs.length > 0 ? '#faq' : undefined}
-                    />
                 </div>
+                <SiteFooter faqHref={faqs.length > 0 ? '#faq' : undefined} />
+                <FloatingActions />
             </div>
         </>
     );

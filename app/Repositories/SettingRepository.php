@@ -86,6 +86,33 @@ class SettingRepository
     }
 
     /**
+     * What the public website footer shows: the about text, contact, filled social links, and store links.
+     *
+     * @return array{about: ?string, contact_email: ?string, whatsapp: ?string, social: list<array{network: string, url: string}>, stores: array{android: ?string, ios: ?string}}
+     */
+    public function publicFooter(): array
+    {
+        $general = $this->group(SettingGroup::General);
+        $social = $this->group(SettingGroup::Social);
+        $networks = ['instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'telegram'];
+        $whatsapp = filled($social['whatsapp'] ?? null) ? preg_replace('/\D/', '', (string) $social['whatsapp']) : null;
+
+        return [
+            'about' => $general['footer_text'] ?: $general['description'] ?: null,
+            'contact_email' => $general['contact_email'] ?: null,
+            'whatsapp' => $whatsapp ?: null,
+            'social' => array_values(array_map(
+                fn (string $network): array => ['network' => $network, 'url' => (string) $social[$network]],
+                array_filter($networks, fn (string $network): bool => filled($social[$network] ?? null)),
+            )),
+            'stores' => [
+                'android' => config('readora.app.android.store_url') ?: null,
+                'ios' => config('readora.app.ios.store_url') ?: null,
+            ],
+        ];
+    }
+
+    /**
      * Whether AI voice can be generated. The OpenAI key in .env is the only switch.
      */
     public function isVoiceConfigured(): bool

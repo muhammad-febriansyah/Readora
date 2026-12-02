@@ -1,5 +1,5 @@
-import { Head, InfiniteScroll, Link, router } from '@inertiajs/react';
-import { Loader2, Search } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
     LocaleTabs,
@@ -12,24 +12,50 @@ import {
 } from '@/components/marketing/post-card';
 import { Reveal } from '@/components/marketing/reveal';
 import { LocaleFlag } from '@/components/locale-flag';
+import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
-import type { LocaleOption, PostCard as PostCardData } from '@/types';
+import type {
+    LocaleOption,
+    Paginated,
+    PostCard as PostCardData,
+} from '@/types';
 
 type BlogIndexProps = {
-    posts: { data: PostCardData[] };
+    posts: Paginated<PostCardData>;
     filters: { search: string | null; locale: string };
     locales: LocaleOption[];
 };
 
-function indexUrl(search: string | null, locale: string): string {
-    return blog.index.url({ query: { ...(search ? { search } : {}), locale } });
+function indexUrl(search: string | null, locale: string, page = 1): string {
+    return blog.index.url({
+        query: {
+            ...(search ? { search } : {}),
+            locale,
+            ...(page > 1 ? { page } : {}),
+        },
+    });
+}
+
+/**
+ * Page numbers to show: the first, the last, and the ones around the current page, with gaps as null.
+ */
+function pageWindow(current: number, last: number): (number | null)[] {
+    const pages = new Set([1, last, current - 1, current, current + 1]);
+    const sorted = [...pages]
+        .filter((page) => page >= 1 && page <= last)
+        .sort((a, b) => a - b);
+
+    return sorted.flatMap((page, index) =>
+        index > 0 && page - sorted[index - 1] > 1 ? [null, page] : [page],
+    );
 }
 
 export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
     const [search, setSearch] = useState(filters.search ?? '');
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [featured, ...rest] = posts.data;
-    const showFeatured = featured !== undefined && !filters.search;
+    const showFeatured =
+        featured !== undefined && !filters.search && posts.current_page === 1;
     const gridPosts = showFeatured ? rest : posts.data;
 
     useEffect(
@@ -56,7 +82,6 @@ export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,
-                    reset: ['posts'],
                 },
             );
         }, 300);
@@ -106,7 +131,6 @@ export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
                         locales={locales}
                         current={filters.locale}
                         hrefFor={(locale) => indexUrl(filters.search, locale)}
-                        reset={['posts']}
                         className="self-start"
                     />
                 </div>
@@ -130,28 +154,7 @@ export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
                     {showFeatured && (
                         <FeaturedPost post={featured} locale={filters.locale} />
                     )}
-                    <InfiniteScroll
-                        data="posts"
-                        manual
-                        className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3"
-                        next={({ loading, fetch, hasMore }) =>
-                            hasMore && (
-                                <div className="mt-10 flex justify-center">
-                                    <button
-                                        type="button"
-                                        onClick={fetch}
-                                        disabled={loading}
-                                        className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold transition-colors hover:text-primary disabled:opacity-60"
-                                    >
-                                        {loading && (
-                                            <Loader2 className="size-4 animate-spin" />
-                                        )}
-                                        Muat artikel lain
-                                    </button>
-                                </div>
-                            )
-                        }
-                    >
+                    <div className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                         {gridPosts.map((post, index) => (
                             <Reveal key={post.slug} delay={(index % 3) * 0.08}>
                                 <PostCard
@@ -161,10 +164,98 @@ export default function BlogIndex({ posts, filters, locales }: BlogIndexProps) {
                                 />
                             </Reveal>
                         ))}
-                    </InfiniteScroll>
+                    </div>
+                    {posts.last_page > 1 && (
+                        <Pagination
+                            current={posts.current_page}
+                            last={posts.last_page}
+                            hrefFor={(page) =>
+                                indexUrl(filters.search, filters.locale, page)
+                            }
+                        />
+                    )}
                 </>
             )}
         </MarketingShell>
+    );
+}
+
+function Pagination({
+    current,
+    last,
+    hrefFor,
+}: {
+    current: number;
+    last: number;
+    hrefFor: (page: number) => string;
+}) {
+    const arrowClass =
+        'flex size-11 items-center justify-center rounded-full bg-white transition-colors hover:text-primary';
+
+    return (
+        <nav
+            aria-label="Halaman artikel"
+            className="mt-12 flex items-center justify-center gap-2"
+        >
+            {current > 1 ? (
+                <Link
+                    href={hrefFor(current - 1)}
+                    aria-label="Halaman sebelumnya"
+                    className={arrowClass}
+                >
+                    <ChevronLeft className="size-5" />
+                </Link>
+            ) : (
+                <span
+                    aria-hidden="true"
+                    className={cn(arrowClass, 'opacity-40')}
+                >
+                    <ChevronLeft className="size-5" />
+                </span>
+            )}
+            {pageWindow(current, last).map((page, index) =>
+                page === null ? (
+                    <span
+                        key={`gap-${index}`}
+                        aria-hidden="true"
+                        className="px-1 text-[#56665f]"
+                    >
+                        …
+                    </span>
+                ) : (
+                    <Link
+                        key={page}
+                        href={hrefFor(page)}
+                        aria-label={`Halaman ${page}`}
+                        aria-current={page === current ? 'page' : undefined}
+                        className={cn(
+                            'flex size-11 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums transition-colors',
+                            page === current
+                                ? 'bg-primary text-white'
+                                : 'bg-white text-[#0e1b16] hover:text-primary',
+                        )}
+                    >
+                        {page}
+                    </Link>
+                ),
+            )}
+            {current < last ? (
+                <Link
+                    href={hrefFor(current + 1)}
+                    aria-label="Halaman berikutnya"
+                    className={arrowClass}
+                >
+                    <ChevronRight className="size-5" />
+                </Link>
+            ) : (
+                <span
+                    aria-hidden="true"
+                    className={cn(arrowClass, 'opacity-40')}
+                >
+                    <ChevronRight className="size-5" />
+                </span>
+            )}
+        </nav>
     );
 }
 

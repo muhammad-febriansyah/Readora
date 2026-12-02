@@ -69,6 +69,7 @@ class LandingController extends Controller
                 ->filter(fn (array $faq): bool => filled($faq['question']) && filled($faq['answer']))
                 ->values(),
             'posts' => $pages->latestPosts($locale, 3),
+            'footer' => $settings->publicFooter(),
         ]);
     }
 

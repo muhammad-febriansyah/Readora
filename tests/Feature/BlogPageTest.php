@@ -119,3 +119,50 @@ test('static pages are shown at their own address and blog posts are not', funct
 
     $this->get(route('pages.show', 'artikel'))->assertNotFound();
 });
+
+test('the blog shows seven posts a page', function () {
+    foreach (range(1, 8) as $day) {
+        websitePost("post-{$day}", publishedAt: now()->subDays($day)->toDateTimeString());
+    }
+
+    $this->get(route('blog.index', ['locale' => 'id']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('posts.data', 7)
+            ->where('posts.current_page', 1)
+            ->where('posts.last_page', 2));
+
+    $this->get(route('blog.index', ['locale' => 'id', 'page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('posts.data', 1)
+            ->where('posts.data.0.slug', 'post-8'));
+});
+
+test('a post counts each reader once per session without changing its last update', function () {
+    $post = websitePost('dibaca');
+    $post->forceFill(['updated_at' => now()->subWeek()])->saveQuietly();
+    $updatedAt = $post->fresh()->updated_at;
+
+    $this->get(route('blog.show', 'dibaca'))
+        ->assertInertia(fn (Assert $page) => $page->where('post.views_count', 1));
+    $this->get(route('blog.show', ['slug' => 'dibaca', 'locale' => 'id']))
+        ->assertInertia(fn (Assert $page) => $page->where('post.views_count', 1));
+
+    expect($post->fresh())
+        ->views_count->toBe(1)
+        ->updated_at->toEqual($updatedAt);
+
+    $this->flushSession();
+    $this->get(route('blog.show', 'dibaca'));
+
+    expect($post->fresh()->views_count)->toBe(2);
+});
+
+test('the blog list starts in the site language instead of the browser language', function () {
+    websitePost('indonesia');
+
+    $this->withHeader('Accept-Language', 'en')
+        ->get(route('blog.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.locale', 'id')
+            ->has('posts.data', 1));
+});

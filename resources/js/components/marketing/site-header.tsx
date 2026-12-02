@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { cn } from '@/lib/utils';
 import { dashboard, home } from '@/routes';
@@ -41,7 +42,26 @@ export function SiteBrand({ className }: { className?: string }) {
 }
 
 /**
- * Floating, blurred navigation bar of the landing page and blog.
+ * Whether the page has scrolled past the top, checked on load and on every scroll.
+ */
+function useScrolledPast(offset: number): boolean {
+    const [scrolled, setScrolled] = useState(false);
+
+    useEffect(() => {
+        const update = () => setScrolled(window.scrollY > offset);
+
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+
+        return () => window.removeEventListener('scroll', update);
+    }, [offset]);
+
+    return scrolled;
+}
+
+/**
+ * Navigation bar of the landing page and blog: a full-width bar at the top of the page
+ * that shrinks into a floating, blurred pill once the visitor scrolls.
  */
 export function SiteHeader({
     links,
@@ -51,45 +71,73 @@ export function SiteHeader({
     downloadHref: string;
 }) {
     const { auth } = usePage().props;
+    const scrolled = useScrolledPast(24);
 
     return (
-        <header className="sticky top-3 z-40 mt-3 sm:top-5 sm:mt-5">
-            <div className="flex h-16 items-center justify-between gap-6 rounded-full bg-white/80 pr-2 pl-5 shadow-[0_10px_40px_-24px_rgba(14,27,22,0.35)] backdrop-blur-md sm:h-[76px] sm:pr-3 sm:pl-6">
-                <SiteBrand />
-                <nav
-                    aria-label="Menu utama"
-                    className="hidden items-center gap-8 text-[15px] font-medium lg:flex"
-                >
-                    {links.map((link) => (
-                        <a
-                            key={link.label}
-                            href={link.href}
-                            aria-current={link.active ? 'page' : undefined}
-                            className={cn(
-                                'transition-colors hover:text-primary',
-                                link.active ? 'text-primary' : 'text-[#0e1b16]',
-                            )}
-                        >
-                            {link.label}
-                        </a>
-                    ))}
-                </nav>
-                <div className="flex items-center gap-2">
-                    {auth.user && (
-                        <Link
-                            href={dashboard()}
-                            className="hidden h-12 items-center rounded-full bg-[#f7f8fd] px-6 text-[15px] font-semibold text-[#0e1b16] transition-colors hover:text-primary sm:inline-flex"
-                        >
-                            Dashboard
-                        </Link>
+        <header
+            className={cn(
+                'pointer-events-none sticky top-0 z-40 transition-[padding] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]',
+                scrolled ? 'pt-3 sm:pt-5' : 'pt-0',
+            )}
+        >
+            <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+                <div
+                    className={cn(
+                        'pointer-events-auto backdrop-blur-md transition-all duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]',
+                        scrolled
+                            ? 'ml-[calc((100%_-_min(100%,1000px))/2)] w-[min(100%,1000px)] rounded-full bg-white/80 shadow-[0_10px_40px_-24px_rgba(14,27,22,0.35)]'
+                            : 'ml-[calc(50%-50vw)] w-screen rounded-none bg-white/70',
                     )}
-                    <a
-                        href={downloadHref}
-                        className="mk-shimmer inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
+                >
+                    <div
+                        className={cn(
+                            'mx-auto flex items-center justify-between gap-6 transition-all duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]',
+                            scrolled
+                                ? 'h-16 max-w-full pr-2 pl-5 sm:h-[76px] sm:pr-3 sm:pl-6'
+                                : 'h-[72px] max-w-[1200px] px-5 sm:h-20 sm:px-8',
+                        )}
                     >
-                        <Download className="size-4" />
-                        Unduh aplikasi
-                    </a>
+                        <SiteBrand />
+                        <nav
+                            aria-label="Menu utama"
+                            className="hidden items-center gap-8 text-[15px] font-medium lg:flex"
+                        >
+                            {links.map((link) => (
+                                <a
+                                    key={link.label}
+                                    href={link.href}
+                                    aria-current={
+                                        link.active ? 'page' : undefined
+                                    }
+                                    className={cn(
+                                        'transition-colors hover:text-primary',
+                                        link.active
+                                            ? 'text-primary'
+                                            : 'text-[#0e1b16]',
+                                    )}
+                                >
+                                    {link.label}
+                                </a>
+                            ))}
+                        </nav>
+                        <div className="flex items-center gap-2">
+                            {auth.user && (
+                                <Link
+                                    href={dashboard()}
+                                    className="hidden h-12 items-center rounded-full bg-[#f7f8fd] px-6 text-[15px] font-semibold text-[#0e1b16] transition-colors hover:text-primary sm:inline-flex"
+                                >
+                                    Dashboard
+                                </Link>
+                            )}
+                            <a
+                                href={downloadHref}
+                                className="mk-shimmer inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-[#01402b] sm:h-12 sm:px-6 sm:text-[15px]"
+                            >
+                                <Download className="size-4" />
+                                Unduh aplikasi
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </header>

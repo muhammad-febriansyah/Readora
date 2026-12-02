@@ -1,14 +1,17 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     LocaleTabs,
     MarketingShell,
 } from '@/components/marketing/marketing-shell';
-import { formatPostDate, PostCover } from '@/components/marketing/post-card';
+import {
+    formatPostDate,
+    PostCover,
+    ViewCount,
+} from '@/components/marketing/post-card';
 import { Reveal } from '@/components/marketing/reveal';
+import { ShareButtons } from '@/components/marketing/share-buttons';
 import AppLogoIcon from '@/components/app-logo-icon';
-import { useClipboard } from '@/hooks/use-clipboard';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import blog from '@/routes/blog';
@@ -141,9 +144,16 @@ export default function BlogShow({
                     </span>
                     <div>
                         <b>Tim {name}</b>
-                        <span className="block text-[#56665f]">
-                            {date ? `${date} · ` : ''}
-                            {post.reading_minutes} menit baca
+                        <span className="flex flex-wrap items-center gap-x-2 text-[#56665f]">
+                            {date && (
+                                <>
+                                    <span>{date}</span>
+                                    <span aria-hidden="true">·</span>
+                                </>
+                            )}
+                            <span>{post.reading_minutes} menit baca</span>
+                            <span aria-hidden="true">·</span>
+                            <ViewCount count={post.views_count} />
                         </span>
                     </div>
                 </div>
@@ -157,6 +167,11 @@ export default function BlogShow({
                         }
                     />
                 )}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-[#56665f]">
+                <span>Bagikan</span>
+                <ShareButtons title={post.title} size="sm" />
             </div>
 
             <PostCover
@@ -186,7 +201,18 @@ export default function BlogShow({
                         className="article-body"
                         dangerouslySetInnerHTML={{ __html: post.body }}
                     />
-                    <ShareBar title={post.title} />
+                    <div className="mt-12 flex flex-col gap-4 rounded-3xl bg-white p-6 ring-1 ring-[#e3e8ee]">
+                        <div>
+                            <b className="block text-[17px] text-[#0e1b16]">
+                                Bermanfaat? Bagikan artikel ini
+                            </b>
+                            <span className="text-sm text-[#56665f]">
+                                Ke teman yang juga sedang membangun kebiasaan
+                                membaca.
+                            </span>
+                        </div>
+                        <ShareButtons title={post.title} />
+                    </div>
                 </article>
                 {headings.length > 0 && (
                     <aside
@@ -250,51 +276,5 @@ export default function BlogShow({
                 </section>
             )}
         </MarketingShell>
-    );
-}
-
-function ShareBar({ title }: { title: string }) {
-    const [copied, copy] = useClipboard();
-    const [url, setUrl] = useState('');
-
-    useEffect(() => {
-        setUrl(window.location.href.split('#')[0]);
-    }, []);
-
-    const buttonClass =
-        'inline-flex h-[42px] items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#0e1b16] transition-colors hover:text-primary';
-
-    return (
-        <div className="mt-10 flex flex-wrap items-center gap-2.5 border-t border-[#e3e8ee] pt-7 text-sm text-[#56665f]">
-            <span>Bagikan artikel</span>
-            <button
-                type="button"
-                onClick={() => void copy(url)}
-                className={buttonClass}
-            >
-                {copied ? (
-                    <Check className="size-4" />
-                ) : (
-                    <Copy className="size-4" />
-                )}
-                {copied ? 'Tautan disalin' : 'Salin tautan'}
-            </button>
-            <a
-                href={`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClass}
-            >
-                WhatsApp
-            </a>
-            <a
-                href={`https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClass}
-            >
-                X
-            </a>
-        </div>
     );
 }

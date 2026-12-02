@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import blog from '@/routes/blog';
 import type { PostCard as PostCardData } from '@/types';
@@ -8,6 +9,33 @@ const shortDate = new Intl.DateTimeFormat('id-ID', {
     month: 'short',
     year: 'numeric',
 });
+
+const compactNumber = new Intl.NumberFormat('id-ID', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+});
+
+/**
+ * Eye icon with how many readers opened the post, such as 1,2 rb.
+ */
+export function ViewCount({
+    count,
+    className,
+}: {
+    count: number;
+    className?: string;
+}) {
+    return (
+        <span
+            className={cn('inline-flex items-center gap-1.5', className)}
+            title={`${count.toLocaleString('id-ID')} kali dibaca`}
+        >
+            <Eye aria-hidden="true" className="size-4" />
+            <span className="tabular-nums">{compactNumber.format(count)}</span>
+            <span className="sr-only">kali dibaca</span>
+        </span>
+    );
+}
 
 export function formatPostDate(value: string | null): string | null {
     return value ? shortDate.format(new Date(value)) : null;
@@ -58,7 +86,8 @@ export function PostMeta({
     post,
     className,
 }: {
-    post: Pick<PostCardData, 'published_at' | 'reading_minutes'>;
+    post: Pick<PostCardData, 'published_at' | 'reading_minutes'> &
+        Partial<Pick<PostCardData, 'views_count'>>;
     className?: string;
 }) {
     const date = formatPostDate(post.published_at);
@@ -77,6 +106,12 @@ export function PostMeta({
                 </>
             )}
             <span>{post.reading_minutes} menit baca</span>
+            {post.views_count !== undefined && (
+                <>
+                    <span aria-hidden="true">·</span>
+                    <ViewCount count={post.views_count} />
+                </>
+            )}
         </div>
     );
 }

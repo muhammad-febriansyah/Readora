@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ContentLocale;
 use App\Enums\ContentPageType;
 use App\Repositories\ContentPageRepository;
+use App\Repositories\SettingRepository;
 use App\Services\ArticleOutline;
 use App\Services\ContentLocaleResolver;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class PageController extends Controller
     /**
      * A published static page such as the privacy policy.
      */
-    public function __invoke(Request $request, string $slug, ContentPageRepository $pages, ContentLocaleResolver $locales, ArticleOutline $outline): Response
+    public function __invoke(Request $request, string $slug, ContentPageRepository $pages, ContentLocaleResolver $locales, ArticleOutline $outline, SettingRepository $settings): Response
     {
         $page = $pages->findPublished(ContentPageType::Page, $slug);
         abort_if($page === null, 404);
@@ -35,6 +36,7 @@ class PageController extends Controller
                 'updated_at' => $page->updated_at?->toIso8601String(),
             ],
             'locales' => array_map(fn (ContentLocale $locale): array => ['value' => $locale->value, 'label' => $locale->label()], ContentLocale::cases()),
+            'footer' => $settings->publicFooter(),
         ]);
     }
 }

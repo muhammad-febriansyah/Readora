@@ -1,8 +1,10 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { LocaleFlag } from '@/components/locale-flag';
+import { FloatingActions } from '@/components/marketing/floating-actions';
 import { SiteFooter } from '@/components/marketing/site-footer';
 import { SiteHeader } from '@/components/marketing/site-header';
+import { useSmoothAnchors } from '@/hooks/use-smooth-anchors';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import blog from '@/routes/blog';
@@ -20,6 +22,7 @@ export function MarketingShell({
     active?: 'blog';
     children: ReactNode;
 }) {
+    useSmoothAnchors();
     const links = [
         { label: 'Beranda', href: home.url() },
         { label: 'Fitur', href: `${home.url()}#fitur` },
@@ -29,8 +32,8 @@ export function MarketingShell({
 
     return (
         <div className="min-h-screen overflow-x-clip bg-[#f7f8fd] text-[#0e1b16]">
+            <SiteHeader links={links} downloadHref={DOWNLOAD_HREF} />
             <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-                <SiteHeader links={links} downloadHref={DOWNLOAD_HREF} />
                 {children}
                 <section className="mt-20 flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-[#01402b] px-6 py-8 text-white sm:rounded-[32px] sm:px-12 sm:py-10">
                     <div>
@@ -49,8 +52,9 @@ export function MarketingShell({
                         Unduh Readora
                     </a>
                 </section>
-                <SiteFooter faqHref={`${home.url()}#faq`} />
             </div>
+            <SiteFooter faqHref={`${home.url()}#faq`} />
+            <FloatingActions />
         </div>
     );
 }
@@ -63,14 +67,12 @@ export function LocaleTabs({
     current,
     available,
     hrefFor,
-    reset,
     className,
 }: {
     locales: LocaleOption[];
     current: string;
     available?: string[];
     hrefFor: (locale: string) => string;
-    reset?: string[];
     className?: string;
 }) {
     return (
@@ -99,16 +101,6 @@ export function LocaleTabs({
                         key={locale.value}
                         href={hrefFor(locale.value)}
                         preserveScroll
-                        onClick={(event) => {
-                            if (reset) {
-                                event.preventDefault();
-                                router.get(
-                                    hrefFor(locale.value),
-                                    {},
-                                    { preserveScroll: true, reset },
-                                );
-                            }
-                        }}
                         className={classes}
                     >
                         <LocaleFlag locale={locale.value} />

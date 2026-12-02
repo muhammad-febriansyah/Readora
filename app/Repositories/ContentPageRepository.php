@@ -7,6 +7,7 @@ use App\Enums\ContentPageType;
 use App\Models\ContentPage;
 use App\Models\ContentPageTranslation;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -19,11 +20,19 @@ use Illuminate\Database\Eloquent\Builder;
  *     reading_minutes: int,
  *     cover_url: ?string,
  *     published_at: ?string,
+ *     views_count: int,
  *     locales: list<string>,
  * }
  */
 class ContentPageRepository
 {
+    private const string VIEWED_SESSION_KEY = 'blog.viewed';
+
+    /**
+     * How many viewed posts a session remembers.
+     */
+    private const int VIEWED_MEMORY = 200;
+
     /**
      * The newest published posts that have a translation in the language.
      *
@@ -44,7 +53,7 @@ class ContentPageRepository
      *
      * @return LengthAwarePaginator<int, PostCard>
      */
-    public function paginatePosts(ContentLocale $locale, ?string $search, int $perPage = 9): LengthAwarePaginator
+    public function paginatePosts(ContentLocale $locale, ?string $search, int $perPage = 7): LengthAwarePaginator
     {
         return $this->postsIn($locale)
             ->when($search, fn (Builder $query, string $search) => $query->whereHas('translations', fn (Builder $query) => $query
@@ -95,6 +104,22 @@ class ContentPageRepository
     }
 
     /**
+     * Count a reader's first visit to a post in this session; reloads and language switches do not count again.
+     */
+    public function recordView(ContentPage $post, Session $session): void
+    {
+        /** @var list<int> $viewed */
+        $viewed = $session->get(self::VIEWED_SESSION_KEY, []);
+
+        if (in_array($post->id, $viewed, true)) {
+            return;
+        }
+
+        ContentPage::withoutTimestamps(fn () => $post->increment('views_count'));
+        $session->put(self::VIEWED_SESSION_KEY, array_slice([...$viewed, $post->id], -self::VIEWED_MEMORY));
+    }
+
+    /**
      * @return Builder<ContentPage>
      */
     private function postsIn(ContentLocale $locale): Builder
@@ -123,6 +148,7 @@ class ContentPageRepository
             'reading_minutes' => $translation->reading_minutes,
             'cover_url' => $post->cover_url,
             'published_at' => $post->published_at?->toIso8601String(),
+            'views_count' => $post->views_count,
             'locales' => $this->localesOf($post),
         ];
     }

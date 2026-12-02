@@ -35,6 +35,7 @@ export type PostCard = {
     reading_minutes: number;
     cover_url: string | null;
     published_at: string | null;
+    views_count: number;
     locales: string[];
 };
 
@@ -85,4 +86,12 @@ export type PriceComparison = {
         features: ComparisonFeatures;
         note: string | null;
     }[];
+};
+
+export type PublicFooter = {
+    about: string | null;
+    contact_email: string | null;
+    whatsapp: string | null;
+    social: { network: string; url: string }[];
+    stores: { android: string | null; ios: string | null };
 };
