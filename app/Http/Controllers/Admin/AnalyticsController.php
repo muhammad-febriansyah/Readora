@@ -76,6 +76,19 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    /**
+     * Where readers use the app, by country, province, and regency or city.
+     */
+    public function locations(Request $request): Response
+    {
+        $validated = $request->validate(['country' => ['nullable', 'string', 'size:2', 'alpha']]);
+        $country = isset($validated['country']) ? strtoupper($validated['country']) : null;
+
+        return Inertia::render('admin/analytics/locations', [
+            'locations' => Inertia::defer(fn (): array => $this->analytics->locations($country)),
+        ]);
+    }
+
     private function periodKey(Request $request): string
     {
         $validated = $request->validate(['period' => ['nullable', Rule::in(array_keys(AnalyticsRepository::PERIODS))]]);

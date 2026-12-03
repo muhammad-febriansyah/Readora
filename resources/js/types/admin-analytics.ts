@@ -58,6 +58,23 @@ export type AdminSearchAnalyticsProps = {
     searches?: AnalyticsSearches;
 };
 
+export type AnalyticsLocations = {
+    /** Readers with a reader account. */
+    readers: number;
+    /** Readers whose phone sent a place. */
+    located: number;
+    /** The country the provinces and cities below belong to. */
+    country: string | null;
+    countries: { code: string | null; name: string; readers: number }[];
+    provinces: { name: string; readers: number }[];
+    cities: { city: string; province: string | null; readers: number; updated_at: string | null }[];
+};
+
+export type AdminLocationAnalyticsProps = {
+    /** Deferred: loaded right after the page renders. */
+    locations?: AnalyticsLocations;
+};
+
 export type AdminActivityRow = {
     id: number;
     action: string;

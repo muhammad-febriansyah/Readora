@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\ExploreController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\InterestController;
 use App\Http\Controllers\Api\V1\LearningController;
+use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\MarketingController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
@@ -80,6 +81,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::delete('me/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:10,1')->name('me.avatar.destroy');
             Route::put('me/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1')->name('me.password');
             Route::delete('me', [ProfileController::class, 'destroy'])->middleware('throttle:6,1')->name('me.destroy');
+            Route::put('me/location', [LocationController::class, 'update'])->middleware('throttle:10,1')->name('me.location.update');
+            Route::delete('me/location', [LocationController::class, 'destroy'])->middleware('throttle:10,1')->name('me.location.destroy');
 
             Route::post('coupons/check', [CouponController::class, 'check'])->middleware('throttle:10,1')->name('coupons.check');
             Route::get('orders', [OrderController::class, 'index'])->name('orders.index');

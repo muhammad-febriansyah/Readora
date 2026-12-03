@@ -118,6 +118,10 @@ export default function ShowUser({ managedUser: user, memberships, orders, aiTok
                         <Separator />
                         <DetailRow label="Alamat">{user.address ?? '-'}</DetailRow>
                         <Separator />
+                        <DetailRow label="Lokasi">
+                            {user.location ? [user.location.city, user.location.province, user.location.country].filter(Boolean).join(', ') : '-'}
+                        </DetailRow>
+                        <Separator />
                         <DetailRow label="Role">
                             <Badge variant={ROLE_TONES[user.role]} className="rounded-full">
                                 {user.role === 'admin' ? 'Admin' : 'Pengguna'}

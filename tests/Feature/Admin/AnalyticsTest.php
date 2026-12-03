@@ -13,6 +13,7 @@ use App\Models\SearchLog;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use App\Models\UserLocation;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -32,7 +33,7 @@ function paidOrder(int $total, string $paidAt, ?User $user = null): Order
 
 test('non admins cannot open analytics', function (string $routeName) {
     $this->actingAs(User::factory()->create())->get(route($routeName))->assertForbidden();
-})->with(['admin.analytics.overview', 'admin.analytics.books', 'admin.analytics.search', 'admin.activity.index']);
+})->with(['admin.analytics.overview', 'admin.analytics.books', 'admin.analytics.search', 'admin.analytics.locations', 'admin.activity.index']);
 
 test('revenue is grouped per day with totals and the change from the previous period', function () {
     paidOrder(100000, '2026-11-28 09:00:00');
@@ -176,4 +177,30 @@ test('search analytics show popular terms and terms without results in the perio
                 ->has('searches.missing', 1)
                 ->where('searches.missing.0.term', 'psikologi uang')
                 ->where('searches.missing.0.searches', 2)));
+});
+
+test('reader locations are counted by country, province, and regency or city', function () {
+    User::factory()->count(2)->create();
+    UserLocation::factory()->count(2)->create(['city' => 'Kota Bandung', 'province' => 'Jawa Barat', 'country' => 'Indonesia', 'country_code' => 'ID']);
+    UserLocation::factory()->create(['city' => 'Kabupaten Sleman', 'province' => 'Daerah Istimewa Yogyakarta', 'country' => 'Indonesia', 'country_code' => 'ID']);
+    UserLocation::factory()->create(['city' => 'Kuala Lumpur', 'province' => 'Wilayah Persekutuan', 'country' => 'Malaysia', 'country_code' => 'MY']);
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get(route('admin.analytics.locations'))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/analytics/locations')
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->where('locations.readers', 6)
+                ->where('locations.located', 4)
+                ->where('locations.country', 'ID')
+                ->where('locations.countries', [['code' => 'ID', 'name' => 'Indonesia', 'readers' => 3], ['code' => 'MY', 'name' => 'Malaysia', 'readers' => 1]])
+                ->where('locations.provinces', [['name' => 'Jawa Barat', 'readers' => 2], ['name' => 'Daerah Istimewa Yogyakarta', 'readers' => 1]])
+                ->where('locations.cities.0.city', 'Kota Bandung')
+                ->where('locations.cities.0.readers', 2)
+                ->has('locations.cities', 2)));
+
+    $this->actingAs($admin)->get(route('admin.analytics.locations', ['country' => 'my']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->where('locations.country', 'MY')
+                ->where('locations.cities.0.city', 'Kuala Lumpur')));
 });

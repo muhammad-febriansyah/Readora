@@ -11,6 +11,7 @@ use App\Models\ReadingProgress;
 use App\Models\SavedBook;
 use App\Models\SearchLog;
 use App\Models\User;
+use App\Models\UserLocation;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -34,6 +35,11 @@ class AnalyticsRepository
     public const string DEFAULT_PERIOD = '30d';
 
     private const int TOP_SEARCH_TERMS = 20;
+
+    /**
+     * Most regencies and cities listed on the locations page.
+     */
+    private const int TOP_CITIES = 50;
 
     /**
      * Period reports stay fresh for two minutes, then are served stale for up to ten while they refresh.
@@ -252,5 +258,74 @@ class AnalyticsRepository
     private function rememberForPeriod(string $report, array $period, Closure $callback): mixed
     {
         return Cache::flexible("analytics:{$report}:{$period['start']->toDateString()}:{$period['end']->toDateString()}", self::REPORT_TTL, $callback);
+    }
+
+    /**
+     * Where readers use the app: countries, then the provinces and regencies or cities of one
+     * country, from the place names their phones sent after they allowed location.
+     *
+     * @return array{readers: int, located: int, country: string|null, countries: list<array{code: string|null, name: string, readers: int}>, provinces: list<array{name: string, readers: int}>, cities: list<array{city: string, province: string|null, readers: int, updated_at: string|null}>}
+     */
+    public function locations(?string $countryCode): array
+    {
+        $readers = User::query()->where('role', UserRole::User)->count();
+        $located = UserLocation::query()->count();
+
+        $countries = UserLocation::query()
+            ->selectRaw('country_code, MAX(country) as name, COUNT(*) as readers')
+            ->groupBy('country_code')
+            ->orderByDesc('readers')
+            ->get()
+            ->map(fn (UserLocation $row): array => [
+                'code' => $row->country_code,
+                'name' => (string) ($row->getAttribute('name') ?? __('Tidak diketahui')),
+                'readers' => (int) $row->getAttribute('readers'),
+            ])
+            ->all();
+
+        // Without a choice, show the country with the most readers.
+        $country = $countryCode !== null && collect($countries)->contains('code', $countryCode)
+            ? $countryCode
+            : ($countries[0]['code'] ?? null);
+
+        $inCountry = fn (): Builder => UserLocation::query()->when(
+            $country === null,
+            fn (Builder $query) => $query->whereNull('country_code'),
+            fn (Builder $query) => $query->where('country_code', $country),
+        );
+
+        $provinces = $inCountry()
+            ->selectRaw('province, COUNT(*) as readers')
+            ->groupBy('province')
+            ->orderByDesc('readers')
+            ->orderBy('province')
+            ->get()
+            ->map(fn (UserLocation $row): array => ['name' => $row->province ?? __('Tidak diketahui'), 'readers' => (int) $row->getAttribute('readers')])
+            ->all();
+
+        $cities = $inCountry()
+            ->whereNotNull('city')
+            ->selectRaw('city, province, COUNT(*) as readers, MAX(updated_at) as last_updated_at')
+            ->groupBy('city', 'province')
+            ->orderByDesc('readers')
+            ->orderBy('city')
+            ->limit(self::TOP_CITIES)
+            ->get()
+            ->map(fn (UserLocation $row): array => [
+                'city' => (string) $row->city,
+                'province' => $row->province,
+                'readers' => (int) $row->getAttribute('readers'),
+                'updated_at' => $row->getAttribute('last_updated_at') === null ? null : CarbonImmutable::parse((string) $row->getAttribute('last_updated_at'))->toIso8601String(),
+            ])
+            ->all();
+
+        return [
+            'readers' => $readers,
+            'located' => $located,
+            'country' => $country,
+            'countries' => array_values($countries),
+            'provinces' => array_values($provinces),
+            'cities' => array_values($cities),
+        ];
     }
 }

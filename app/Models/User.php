@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -154,6 +155,16 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function interests(): BelongsToMany
     {
         return $this->belongsToMany(Category::class, 'user_interests')->withTimestamps();
+    }
+
+    /**
+     * Where the reader uses the app, when they allowed location on their phone.
+     *
+     * @return HasOne<UserLocation, $this>
+     */
+    public function location(): HasOne
+    {
+        return $this->hasOne(UserLocation::class);
     }
 
     public function hasActiveMembership(): bool

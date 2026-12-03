@@ -70,6 +70,7 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     Route::get('analytics', [AnalyticsController::class, 'overview'])->name('analytics.overview');
     Route::get('analytics/books', [AnalyticsController::class, 'books'])->name('analytics.books');
     Route::get('analytics/search', [AnalyticsController::class, 'search'])->name('analytics.search');
+    Route::get('analytics/locations', [AnalyticsController::class, 'locations'])->name('analytics.locations');
     Route::get('reports/transactions', [TransactionReportController::class, 'index'])->name('reports.transactions');
     Route::get('reports/transactions/export', [TransactionReportController::class, 'export'])->name('reports.transactions.export');
     Route::get('activity', [AdminActivityController::class, 'index'])->name('activity.index');

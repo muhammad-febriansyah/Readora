@@ -131,6 +131,12 @@ class UserController extends Controller
                 'has_active_membership' => $user->hasActiveMembership(),
                 'phone' => $user->phone,
                 'address' => $user->address,
+                'location' => $user->location === null ? null : [
+                    'city' => $user->location->city,
+                    'province' => $user->location->province,
+                    'country' => $user->location->country,
+                    'updated_at' => $user->location->updated_at?->toIso8601String(),
+                ],
                 'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
                 'passkeys_count' => $user->passkeys()->count(),
                 'updated_at' => $user->updated_at?->toIso8601String(),

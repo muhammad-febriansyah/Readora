@@ -148,6 +148,8 @@ export type AdminUserAiTokens = { balance: number; transactions: AdminAiTokenTra
 
 export type AdminUserDetailProps = {
     managedUser: AdminEditableUser & {
+        /** Place names the reader's phone sent after they allowed location. */
+        location: { city: string | null; province: string | null; country: string | null; updated_at: string | null } | null;
         two_factor_enabled: boolean;
         passkeys_count: number;
         updated_at: string | null;
