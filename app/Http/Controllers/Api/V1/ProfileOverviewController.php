@@ -15,6 +15,7 @@ use App\Models\ReadingProgress;
 use App\Models\ReadingStreak;
 use App\Models\RefundRequest;
 use App\Models\User;
+use App\Services\Ai\AiTokenWallet;
 use App\Services\ReaderClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ use Illuminate\Http\Request;
  */
 class ProfileOverviewController extends Controller
 {
-    public function __invoke(Request $request, ReaderClock $clock): JsonResponse
+    public function __invoke(Request $request, ReaderClock $clock, AiTokenWallet $wallet): JsonResponse
     {
         $request->validate(ReaderClock::rules());
         $user = $request->user();
@@ -40,12 +41,8 @@ class ProfileOverviewController extends Controller
                 ->sum('seconds'),
             'interests_count' => $user->interests()->count(),
             'highlights_count' => Highlight::query()->where('user_id', $user->id)->count(),
-            'unread_notifications' => Announcement::query()
-                ->whereNotNull('published_at')
-                ->where('published_at', '<=', now())
-                ->where('published_at', '>=', $user->created_at)
-                ->whereDoesntHave('readers', fn ($query) => $query->where('users.id', $user->id))
-                ->count(),
+            'unread_notifications' => Announcement::query()->unreadBy($user)->count(),
+            'ai_token_balance' => $wallet->balance($user->id),
             'membership' => $this->membership($user),
             'price_from' => $this->priceFrom($user),
             'last_order' => $this->lastOrder($user),

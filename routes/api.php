@@ -110,6 +110,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('activity/day', [ActivityController::class, 'day'])->name('activity.day');
             Route::get('activity/week', [ActivityController::class, 'week'])->name('activity.week');
             Route::get('activity/month', [ActivityController::class, 'month'])->name('activity.month');
+            Route::get('activity/habits', [ActivityController::class, 'habits'])->name('activity.habits');
             Route::delete('activity', [ActivityController::class, 'destroy'])->name('activity.destroy');
 
             Route::get('books/{book:slug}/highlights', [AnnotationController::class, 'bookHighlights'])->name('books.highlights');
@@ -119,6 +120,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::delete('highlights/{highlight}', [AnnotationController::class, 'destroyHighlight'])->name('highlights.destroy');
 
             Route::get('notifications', [EngagementController::class, 'notifications'])->name('notifications.index');
+            Route::post('notifications/read-all', [EngagementController::class, 'markAllNotificationsRead'])->middleware('throttle:30,1')->name('notifications.read-all');
             Route::post('notifications/{announcement}/read', [EngagementController::class, 'markNotificationRead'])->name('notifications.read');
             Route::put('devices', [EngagementController::class, 'registerDevice'])->name('devices.store');
             Route::delete('devices', [EngagementController::class, 'removeDevice'])->name('devices.destroy');

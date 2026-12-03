@@ -7,7 +7,9 @@ use App\Enums\ContentLocale;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\BookResource;
 use App\Models\Book;
+use App\Models\Category;
 use App\Models\ReadingActivity;
+use App\Models\ReadingHour;
 use App\Models\ReadingProgress;
 use App\Models\ReadingStreak;
 use App\Models\Summary;
@@ -35,6 +37,19 @@ class ActivityController extends Controller
     private const int RECENT_LIMIT = 3;
 
     private const int TOP_BOOKS_LIMIT = 3;
+
+    private const int HABIT_DAYS = 30;
+
+    private const int HABIT_TOPICS_LIMIT = 4;
+
+    private const int PEAK_WINDOW_HOURS = 2;
+
+    /**
+     * The first hour of each part of the day. Night wraps past midnight, up to the first hour of the morning.
+     *
+     * @var array<string, int>
+     */
+    private const array PARTS_OF_DAY = ['morning' => 5, 'afternoon' => 11, 'evening' => 15, 'night' => 19];
 
     public function __construct(
         private ContentLocaleResolver $locales,
@@ -161,11 +176,36 @@ class ActivityController extends Controller
     }
 
     /**
+     * The last thirty days: what the reader reads about and at which hours of their own day.
+     */
+    public function habits(Request $request): JsonResponse
+    {
+        $request->validate(ReaderClock::rules());
+        $user = $request->user();
+        $end = $this->clock->today($request);
+        $start = $end->subDays(self::HABIT_DAYS - 1);
+        $hourSeconds = $this->secondsPerHourOfDay($user, $start, $this->clock->timezone($request));
+        $peakStart = $this->peakStart($hourSeconds);
+
+        return response()->json(['data' => [
+            'days' => self::HABIT_DAYS,
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'total_minutes' => $this->minutes((int) $this->secondsBetween($user, $start, $end)->sum()),
+            'topics' => $this->topics($user, $start, $end, $this->locales->resolve($request)),
+            'hours' => array_values(array_map(fn (int $seconds): int => $this->minutes($seconds), $hourSeconds)),
+            'peak_hours' => $peakStart === null ? null : ['start' => $peakStart, 'end' => ($peakStart + self::PEAK_WINDOW_HOURS) % 24],
+            'part_of_day' => $this->partOfDay($hourSeconds),
+        ]]);
+    }
+
+    /**
      * Forget the whole history. Progress and the streak stay.
      */
     public function destroy(Request $request): JsonResponse
     {
         ReadingActivity::query()->where('user_id', $request->user()->id)->delete();
+        ReadingHour::query()->where('user_id', $request->user()->id)->delete();
 
         return response()->json(['message' => __('Riwayat baca dihapus.')]);
     }
@@ -270,6 +310,163 @@ class ActivityController extends Controller
                 CarbonImmutable::parse($end->toDateString(), $timezone)->endOfDay()->setTimezone((string) config('app.timezone')),
             ])
             ->count();
+    }
+
+    /**
+     * The categories with the most time in a period, the rest together as one "other" topic.
+     * Shares are whole percents that add up to 100.
+     *
+     * @return list<array{id: int|null, name: string, minutes: int, share: int, is_other: bool}>
+     */
+    private function topics(User $user, CarbonImmutable $start, CarbonImmutable $end, ContentLocale $locale): array
+    {
+        $secondsPerCategory = ReadingActivity::query()
+            ->join('summary_translations', 'summary_translations.id', '=', 'reading_activities.summary_translation_id')
+            ->join('summaries', 'summaries.id', '=', 'summary_translations.summary_id')
+            ->join('books', 'books.id', '=', 'summaries.book_id')
+            ->where('reading_activities.user_id', $user->id)
+            ->whereBetween('activity_date', [$start->toDateString(), $end->toDateString()])
+            ->groupBy('books.category_id')
+            ->orderByRaw('SUM(reading_activities.seconds) DESC')
+            ->orderBy('books.category_id')
+            ->toBase()
+            ->selectRaw('books.category_id, SUM(reading_activities.seconds) as total')
+            ->pluck('total', 'category_id')
+            ->map(fn (mixed $total): int => (int) $total)
+            ->filter();
+
+        $top = $secondsPerCategory->take(self::HABIT_TOPICS_LIMIT);
+        $otherSeconds = (int) $secondsPerCategory->slice(self::HABIT_TOPICS_LIMIT)->sum();
+        $names = Category::query()
+            ->whereKey($top->keys()->all())
+            ->with(['translations' => fn ($query) => $query->select(['id', 'category_id', 'locale', 'name'])->where('locale', $locale)])
+            ->get(['id', 'name'])
+            ->mapWithKeys(fn (Category $category): array => [$category->id => $category->translations->first()->name ?? $category->name]);
+
+        /** @var list<array{id: int|null, name: string, seconds: int, is_other: bool}> $buckets */
+        $buckets = [];
+
+        foreach ($top as $categoryId => $seconds) {
+            $buckets[] = ['id' => (int) $categoryId, 'name' => (string) $names->get($categoryId, ''), 'seconds' => $seconds, 'is_other' => false];
+        }
+
+        if ($otherSeconds > 0) {
+            $buckets[] = ['id' => null, 'name' => (string) __('Lainnya'), 'seconds' => $otherSeconds, 'is_other' => true];
+        }
+
+        $shares = $this->wholePercents(array_column($buckets, 'seconds'));
+
+        return array_map(fn (array $bucket, int $share): array => [
+            'id' => $bucket['id'],
+            'name' => $bucket['name'],
+            'minutes' => $this->minutes($bucket['seconds']),
+            'share' => $share,
+            'is_other' => $bucket['is_other'],
+        ], $buckets, $shares);
+    }
+
+    /**
+     * Seconds for each hour of the reader's day, from midnight of the first day until now.
+     *
+     * @return array<int, int> Keyed by the hours 0 to 23.
+     */
+    private function secondsPerHourOfDay(User $user, CarbonImmutable $start, string $timezone): array
+    {
+        $seconds = array_fill(0, 24, 0);
+        $from = CarbonImmutable::parse($start->toDateString(), $timezone)->setTimezone((string) config('app.timezone'))->startOfHour();
+
+        ReadingHour::query()
+            ->where('user_id', $user->id)
+            ->where('hour_start', '>=', $from)
+            ->get(['hour_start', 'seconds'])
+            ->each(function (ReadingHour $hour) use (&$seconds, $timezone): void {
+                $seconds[$hour->hour_start->setTimezone($timezone)->hour] += $hour->seconds;
+            });
+
+        return $seconds;
+    }
+
+    /**
+     * The first hour of the busiest two hours in a row, which may run past midnight. On a tie the window
+     * that starts with the busier hour wins, so time within one hour starts at that hour, then the earliest.
+     *
+     * @param  array<int, int>  $hourSeconds
+     */
+    private function peakStart(array $hourSeconds): ?int
+    {
+        $peakStart = null;
+        $peakSeconds = 0;
+
+        foreach (range(0, 23) as $hour) {
+            $windowSeconds = 0;
+
+            foreach (range(0, self::PEAK_WINDOW_HOURS - 1) as $offset) {
+                $windowSeconds += $hourSeconds[($hour + $offset) % 24];
+            }
+
+            $isBusier = $windowSeconds > $peakSeconds
+                || ($windowSeconds === $peakSeconds && $peakStart !== null && $hourSeconds[$hour] > $hourSeconds[$peakStart]);
+
+            if ($isBusier) {
+                $peakStart = $hour;
+                $peakSeconds = $windowSeconds;
+            }
+        }
+
+        return $peakStart;
+    }
+
+    /**
+     * The part of the day with the most time. The earlier part wins a tie.
+     *
+     * @param  array<int, int>  $hourSeconds
+     */
+    private function partOfDay(array $hourSeconds): ?string
+    {
+        $totals = array_fill_keys(array_keys(self::PARTS_OF_DAY), 0);
+
+        foreach ($hourSeconds as $hour => $seconds) {
+            $part = 'night';
+
+            foreach (self::PARTS_OF_DAY as $name => $firstHour) {
+                if ($hour >= $firstHour) {
+                    $part = $name;
+                }
+            }
+
+            $totals[$part] += $seconds;
+        }
+
+        $busiest = max($totals);
+
+        return $busiest === 0 ? null : (string) array_search($busiest, $totals, true);
+    }
+
+    /**
+     * Whole percents that add up to 100, giving the leftover points to the largest remainders.
+     *
+     * @param  list<int>  $values
+     * @return list<int>
+     */
+    private function wholePercents(array $values): array
+    {
+        $total = array_sum($values);
+
+        if ($total === 0) {
+            return array_map(fn (): int => 0, $values);
+        }
+
+        $percents = array_map(fn (int $value): int => intdiv($value * 100, $total), $values);
+        $remainders = array_map(fn (int $value): int => ($value * 100) % $total, $values);
+        arsort($remainders);
+        $roundedUp = array_slice(array_keys($remainders), 0, 100 - array_sum($percents));
+
+        return array_map(fn (int $percent, int $index): int => in_array($index, $roundedUp, true) ? $percent + 1 : $percent, $percents, array_keys($percents));
+    }
+
+    private function minutes(int $seconds): int
+    {
+        return (int) round($seconds / 60);
     }
 
     /**

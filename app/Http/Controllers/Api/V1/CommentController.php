@@ -159,6 +159,7 @@ class CommentController extends Controller
                 'id' => $block->blockedUser->id,
                 'name' => $block->blockedUser->name,
                 'avatar_url' => $block->blockedUser->avatar_url,
+                'blocked_at' => $block->created_at?->toIso8601String(),
             ])->values(),
             'meta' => ['current_page' => $blocks->currentPage(), 'last_page' => $blocks->lastPage(), 'total' => $blocks->total()],
         ]);

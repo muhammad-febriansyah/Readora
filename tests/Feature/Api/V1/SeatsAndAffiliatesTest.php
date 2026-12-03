@@ -15,6 +15,7 @@ use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -66,6 +67,19 @@ test('a duo owner can invite a second member who gains access', function () {
     $this->actingAs($guest, 'sanctum')->postJson(route('api.v1.seats.redeem'), ['code' => $code])->assertCreated();
 
     expect($guest->hasActiveMembership())->toBeTrue();
+});
+
+test('the seat list shows each member with their photo', function () {
+    $owner = duoOwner();
+    $guest = User::factory()->create(['name' => 'Rina', 'avatar' => 'avatars/rina.jpg']);
+    $code = $this->actingAs($owner, 'sanctum')->postJson(route('api.v1.seats.invite'))->json('data.code');
+    $this->actingAs($guest, 'sanctum')->postJson(route('api.v1.seats.redeem'), ['code' => $code])->assertCreated();
+
+    $response = $this->actingAs($owner, 'sanctum')->getJson(route('api.v1.seats.index'));
+
+    $response->assertOk()
+        ->assertJsonPath('data.members.0.name', 'Rina')
+        ->assertJsonPath('data.members.0.avatar_url', Storage::disk('public')->url('avatars/rina.jpg'));
 });
 
 test('a duo plan cannot exceed its seats', function () {

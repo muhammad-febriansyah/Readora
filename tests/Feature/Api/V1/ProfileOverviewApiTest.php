@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\RefundRequest;
 use App\Models\SummaryChapter;
 use App\Models\User;
+use App\Services\Ai\AiTokenWallet;
 
 beforeEach(function () {
     $this->withHeader('Accept-Language', 'id');
@@ -87,4 +88,20 @@ test('readers see how many highlights they keep', function () {
         ->getJson(route('api.v1.me.overview'))
         ->assertOk()
         ->assertJsonPath('data.highlights_count', 2);
+});
+
+test('readers see their own libbi token balance', function () {
+    $user = User::factory()->create();
+    $wallet = app(AiTokenWallet::class);
+    $wallet->creditPurchase(Order::factory()->paid()->topUp(25)->for($user)->create());
+    $wallet->creditPurchase(Order::factory()->paid()->topUp(90)->for(User::factory()->create())->create());
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.me.overview'))
+        ->assertOk()
+        ->assertJsonPath('data.ai_token_balance', 25);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->getJson(route('api.v1.me.overview'))
+        ->assertJsonPath('data.ai_token_balance', 0);
 });

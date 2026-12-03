@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $ease_percent
  * @property int $repetitions
  * @property Carbon $next_review_at
+ * @property-read Highlight|null $highlight
  */
 #[Fillable(['user_id', 'highlight_id', 'front', 'back', 'interval_days', 'ease_percent', 'repetitions', 'next_review_at'])]
 class Flashcard extends Model
@@ -36,6 +38,16 @@ class Flashcard extends Model
     ];
 
     /**
+     * The highlight the card was made from, which leads to its book.
+     *
+     * @return BelongsTo<Highlight, $this>
+     */
+    public function highlight(): BelongsTo
+    {
+        return $this->belongsTo(Highlight::class);
+    }
+
+    /**
      * Schedule the next review with a simplified SM-2 algorithm.
      *
      * @param  int  $rating  0 = again, 1 = hard, 2 = good, 3 = easy
@@ -53,7 +65,11 @@ class Flashcard extends Model
             return;
         }
 
-        $ease = max(self::MINIMUM_EASE_PERCENT, $this->ease_percent + [1 => -15, 2 => 0, 3 => 15][$rating]);
+        $ease = max(self::MINIMUM_EASE_PERCENT, $this->ease_percent + match ($rating) {
+            1 => -15,
+            3 => 15,
+            default => 0,
+        });
         $interval = match ($this->repetitions) {
             0 => $rating === 3 ? 3 : 1,
             1 => $rating === 1 ? 3 : 6,

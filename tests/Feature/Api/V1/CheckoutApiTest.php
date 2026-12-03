@@ -290,6 +290,50 @@ test('paid orders can request a refund inside the window once', function () {
         ->assertUnprocessable();
 });
 
+test('an order shows when each step of its refund happened', function (string $decision, string $status, ?string $refundedAt) {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00:00', 'Asia/Jakarta'));
+    $user = User::factory()->create();
+    $order = Order::factory()->paid()->for($user)->create(['created_at' => now()->subMinutes(10)]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Jakarta'));
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.orders.refund', $order), ['reason' => 'Kontennya tidak sesuai harapan saya'])
+        ->assertCreated();
+    $this->travelTo(CarbonImmutable::parse('2026-12-03 11:30:00', 'Asia/Jakarta'));
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route("admin.refunds.{$decision}", $order->refundRequests()->firstOrFail()), ['admin_note' => 'Catatan admin'])
+        ->assertRedirect();
+
+    $response = $this->actingAs($user, 'sanctum')->getJson(route('api.v1.orders.show', $order));
+
+    $response->assertOk()
+        ->assertJsonPath('data.created_at', '2026-12-01T08:50:00+07:00')
+        ->assertJsonPath('data.paid_at', '2026-12-01T09:00:00+07:00')
+        ->assertJsonPath('data.refund_status', $status)
+        ->assertJsonPath('data.refund', [
+            'id' => $order->refundRequests()->firstOrFail()->id,
+            'status' => $status,
+            'reason' => 'Kontennya tidak sesuai harapan saya',
+            'admin_note' => 'Catatan admin',
+            'requested_at' => '2026-12-02T10:00:00+07:00',
+            'processed_at' => '2026-12-03T11:30:00+07:00',
+            'refunded_at' => $refundedAt,
+        ]);
+    $this->getJson(route('api.v1.orders.index'))->assertJsonPath('data.0.refund.requested_at', '2026-12-02T10:00:00+07:00');
+})->with([
+    'approved' => ['approve', 'approved', '2026-12-03T11:30:00+07:00'],
+    'rejected' => ['reject', 'rejected', null],
+]);
+
+test('an order without a refund has no refund steps', function () {
+    $user = User::factory()->create();
+    $order = Order::factory()->paid()->for($user)->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.orders.show', $order))
+        ->assertOk()
+        ->assertJsonPath('data.refund', null);
+});
+
 test('refunds outside the window are rejected', function () {
     $user = User::factory()->create();
     $order = Order::factory()->paid()->for($user)->create(['paid_at' => now()->subDays(8)]);

@@ -87,9 +87,9 @@ class AppServiceProvider extends ServiceProvider
             $model::deleted($flush);
         }
 
-        // Hiding from the leaderboard, a rename, or a deactivation must show in the rankings at once.
+        // Hiding from the leaderboard, a rename, a new photo, or a deactivation must show in the rankings at once.
         User::saved(function (User $user): void {
-            if ($user->wasChanged(['show_on_leaderboard', 'name', 'deactivated_at'])) {
+            if ($user->wasChanged(['show_on_leaderboard', 'name', 'avatar', 'deactivated_at'])) {
                 DB::afterCommit(fn () => app(LeaderboardCache::class)->flush());
             }
         });

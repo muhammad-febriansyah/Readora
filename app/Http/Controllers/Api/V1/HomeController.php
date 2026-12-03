@@ -79,12 +79,7 @@ class HomeController extends Controller
      */
     private function unreadNotifications(User $user): int
     {
-        return Announcement::query()
-            ->whereNotNull('published_at')
-            ->where('published_at', '<=', now())
-            ->where('published_at', '>=', $user->created_at)
-            ->whereDoesntHave('readers', fn ($query) => $query->where('users.id', $user->id))
-            ->count();
+        return Announcement::query()->unreadBy($user)->count();
     }
 
     /**

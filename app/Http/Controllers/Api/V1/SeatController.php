@@ -139,14 +139,14 @@ class SeatController extends Controller
     private function seatData(Membership $membership): array
     {
         $membership->load([
-            'seatMemberships' => fn ($query) => $query->where('status', MembershipStatus::Active)->with('user:id,name'),
+            'seatMemberships' => fn ($query) => $query->where('status', MembershipStatus::Active)->with('user:id,name,avatar'),
             'invites' => fn ($query) => $query->whereNull('redeemed_at'),
         ]);
 
         return [
             'plan' => $membership->plan->name,
             'seats' => $membership->plan->seats,
-            'members' => $membership->seatMemberships->map(fn (Membership $seat): array => ['id' => $seat->id, 'name' => $seat->user->name])->values(),
+            'members' => $membership->seatMemberships->map(fn (Membership $seat): array => ['id' => $seat->id, 'name' => $seat->user->name, 'avatar_url' => $seat->user->avatar_url])->values(),
             'invites' => $membership->invites->map(fn (MembershipInvite $invite): array => ['id' => $invite->id, 'code' => $invite->code])->values(),
         ];
     }

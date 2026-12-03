@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ContentLocale;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Flashcard;
@@ -9,9 +10,12 @@ use App\Models\Highlight;
 use App\Models\Playlist;
 use App\Models\ReadingPlan;
 use App\Models\User;
+use App\Services\ContentLocaleResolver;
 use App\Services\LeaderboardCache;
 use App\Services\ReadableBooks;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +26,7 @@ class LearningController extends Controller
 {
     private const int MAX_LIST_BOOKS = 100;
 
-    public function __construct(private ReadableBooks $readableBooks) {}
+    public function __construct(private ReadableBooks $readableBooks, private ContentLocaleResolver $locales) {}
 
     /**
      * Flashcards, optionally only those due now.
@@ -32,6 +36,7 @@ class LearningController extends Controller
         $cards = Flashcard::query()
             ->where('user_id', $request->user()->id)
             ->when($request->boolean('due'), fn ($query) => $query->where('next_review_at', '<=', now()))
+            ->with($this->flashcardRelations($this->locales->resolve($request)))
             ->orderBy('next_review_at')
             ->paginate(50);
 
@@ -55,7 +60,7 @@ class LearningController extends Controller
         $highlight = null;
 
         if (isset($validated['highlight_id'])) {
-            $highlight = Highlight::query()->where('user_id', $request->user()->id)->find($validated['highlight_id']);
+            $highlight = Highlight::query()->where('user_id', $request->user()->id)->whereKey($validated['highlight_id'])->first();
 
             if ($highlight === null) {
                 throw ValidationException::withMessages(['highlight_id' => __('Highlight tidak ditemukan.')]);
@@ -70,7 +75,7 @@ class LearningController extends Controller
             'next_review_at' => now(),
         ]);
 
-        return response()->json(['data' => $this->flashcardData($card->refresh())], 201);
+        return response()->json(['data' => $this->flashcardData($card->refresh()->load($this->flashcardRelations($this->locales->resolve($request))))], 201);
     }
 
     /**
@@ -83,7 +88,7 @@ class LearningController extends Controller
         $validated = $request->validate(['rating' => ['required', 'integer', 'between:0,3']]);
         $flashcard->review((int) $validated['rating']);
 
-        return response()->json(['data' => $this->flashcardData($flashcard)]);
+        return response()->json(['data' => $this->flashcardData($flashcard->load($this->flashcardRelations($this->locales->resolve($request))))]);
     }
 
     /**
@@ -258,26 +263,26 @@ class LearningController extends Controller
         $validated = $request->validate(['period' => ['nullable', Rule::in(['week', 'all'])]]);
         $period = $validated['period'] ?? 'week';
 
-        $rows = $leaderboardCache->remember($period, fn (): array => User::query()
+        $rows = $leaderboardCache->remember($period, fn (): array => array_values(User::query()
             ->join('reading_progress', 'reading_progress.user_id', '=', 'users.id')
             ->where('users.show_on_leaderboard', true)
             ->whereNull('users.deactivated_at')
             ->whereNotNull('reading_progress.completed_at')
             ->when($period === 'week', fn ($query) => $query->where('reading_progress.completed_at', '>=', now()->startOfWeek()))
-            ->groupBy('users.id', 'users.name')
+            ->groupBy('users.id', 'users.name', 'users.avatar')
             ->orderByDesc('finished_count')
             ->orderBy('users.id')
             ->limit(50)
-            ->get(['users.id', 'users.name', DB::raw('count(*) as finished_count')])
-            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'finished_count' => (int) $user->getAttribute('finished_count')])
-            ->values()
-            ->all());
+            ->get(['users.id', 'users.name', 'users.avatar', DB::raw('count(*) as finished_count')])
+            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'avatar_url' => $user->avatar_url, 'finished_count' => (int) $user->getAttribute('finished_count')])
+            ->all()));
 
         return response()->json([
             'period' => $period,
             'data' => collect($rows)->map(fn (array $row, int $index): array => [
                 'rank' => $index + 1,
                 'name' => $row['name'],
+                'avatar_url' => $row['avatar_url'],
                 'finished_count' => $row['finished_count'],
                 'is_me' => $row['id'] === $request->user()->id,
             ]),
@@ -329,10 +334,31 @@ class LearningController extends Controller
     }
 
     /**
+     * The path from a card through its highlight to the book, with the title in the reader's language.
+     * Cards typed by hand, or whose book is no longer published, have no book.
+     *
+     * @return array<int|string, Closure|string>
+     */
+    private function flashcardRelations(ContentLocale $locale): array
+    {
+        return [
+            'highlight:id,summary_chapter_id',
+            'highlight.chapter:id,summary_translation_id',
+            'highlight.chapter.translation:id,summary_id',
+            'highlight.chapter.translation.summary:id,book_id',
+            'highlight.chapter.translation.summary.book' => fn (BelongsTo $query) => $this->readableBooks->onlyPublished($query->getQuery()->select(['books.id', 'books.slug', 'books.title', 'books.cover_image_path'])),
+            'highlight.chapter.translation.summary.book.translations' => fn ($query) => $query->select(['id', 'book_id', 'locale', 'title'])->where('locale', $locale),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function flashcardData(Flashcard $card): array
     {
+        /** @var Book|null $book Unpublished books are not loaded. */
+        $book = $card->highlight?->chapter->translation->summary->book;
+
         return [
             'id' => $card->id,
             'highlight_id' => $card->highlight_id,
@@ -341,6 +367,7 @@ class LearningController extends Controller
             'interval_days' => $card->interval_days,
             'repetitions' => $card->repetitions,
             'next_review_at' => $card->next_review_at->toIso8601String(),
+            'book' => $book === null ? null : [...$this->bookSummary($book), 'title' => $book->translations->first()->title ?? $book->title],
         ];
     }
 

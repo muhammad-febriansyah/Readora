@@ -3,13 +3,14 @@
 namespace App\Actions\Reading;
 
 use App\Models\ReadingActivity;
+use App\Models\ReadingHour;
 use App\Models\SummaryTranslation;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Adds the seconds a phone reports to the reader's day.
+ * Adds the seconds a phone reports to the reader's day, and to the clock hour it was sent in.
  */
 class RecordReadingActivityAction
 {
@@ -49,6 +50,11 @@ class RecordReadingActivityAction
                 'summary_chapter_id' => $chapterId ?? $activity->summary_chapter_id,
                 'last_activity_at' => $now,
             ])->save();
+
+            if ($counted > 0) {
+                $hour = ReadingHour::query()->firstOrNew(['user_id' => $user->id, 'hour_start' => $now->startOfHour()]);
+                $hour->fill(['seconds' => ($hour->seconds ?? 0) + $counted])->save();
+            }
 
             return $counted;
         });

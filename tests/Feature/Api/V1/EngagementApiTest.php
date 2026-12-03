@@ -8,6 +8,8 @@ use App\Models\BookComment;
 use App\Models\CommentReport;
 use App\Models\DeviceToken;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
@@ -57,6 +59,43 @@ test('members see announcements and can mark them read', function () {
     $this->postJson(route('api.v1.notifications.read', $announcement))->assertOk();
 
     $this->getJson(route('api.v1.notifications.index'))->assertJsonPath('data.0.is_read', true);
+});
+
+test('notifications say they are announcements and count the unread ones', function () {
+    $user = User::factory()->create(['created_at' => now()->subDay()]);
+    $read = Announcement::query()->create(['title' => ['id' => 'Lama'], 'body' => ['id' => 'Isi'], 'published_at' => now()->subHour()]);
+    Announcement::query()->create(['title' => ['id' => 'Baru'], 'body' => ['id' => 'Isi'], 'published_at' => now()]);
+    DB::table('announcement_reads')->insert(['announcement_id' => $read->id, 'user_id' => $user->id, 'read_at' => now()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.notifications.index'))
+        ->assertOk()
+        ->assertJsonPath('data.0.type', 'announcement')
+        ->assertJsonPath('data.1.type', 'announcement')
+        ->assertJsonPath('meta.unread_count', 1);
+});
+
+test('members can mark every notification they can see as read', function () {
+    $user = User::factory()->create(['created_at' => now()->subDay()]);
+    $other = User::factory()->create(['created_at' => now()->subDay()]);
+    $visible = collect(['Satu', 'Dua'])->map(fn (string $title): Announcement => Announcement::query()->create(['title' => ['id' => $title], 'body' => ['id' => 'Isi'], 'published_at' => now()]));
+    $beforeJoining = Announcement::query()->create(['title' => ['id' => 'Lama'], 'body' => ['id' => 'Isi'], 'published_at' => now()->subWeek()]);
+    $scheduled = Announcement::query()->create(['title' => ['id' => 'Nanti'], 'body' => ['id' => 'Isi'], 'published_at' => now()->addDay()]);
+    DB::table('announcement_reads')->insert(['announcement_id' => $visible[0]->id, 'user_id' => $user->id, 'read_at' => now()->subHour()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.notifications.read-all'))
+        ->assertOk()
+        ->assertExactJson(['data' => ['unread_count' => 0]]);
+
+    expect(DB::table('announcement_reads')->where('user_id', $user->id)->orderBy('announcement_id')->pluck('announcement_id')->all())->toBe($visible->pluck('id')->all())
+        ->and(DB::table('announcement_reads')->whereIn('announcement_id', [$beforeJoining->id, $scheduled->id])->exists())->toBeFalse()
+        ->and(DB::table('announcement_reads')->where('user_id', $other->id)->exists())->toBeFalse();
+    $this->getJson(route('api.v1.notifications.index'))->assertJsonPath('meta.unread_count', 0);
+});
+
+test('guests cannot mark notifications as read', function () {
+    $this->postJson(route('api.v1.notifications.read-all'))->assertUnauthorized();
 });
 
 test('admins can publish announcements', function () {
@@ -205,6 +244,7 @@ test('non admins cannot dismiss comment reports', function () {
 });
 
 test('members only see the users they blocked', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Jakarta'));
     $reader = User::factory()->create();
     $blocked = User::factory()->create(['name' => 'Diblokir', 'email' => 'rahasia@example.test']);
     $this->actingAs(User::factory()->create(), 'sanctum')->putJson(route('api.v1.blocks.store', $reader))->assertOk();
@@ -214,7 +254,7 @@ test('members only see the users they blocked', function () {
     $this->getJson(route('api.v1.blocks.index'))
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0', ['id' => $blocked->id, 'name' => 'Diblokir', 'avatar_url' => null])
+        ->assertJsonPath('data.0', ['id' => $blocked->id, 'name' => 'Diblokir', 'avatar_url' => null, 'blocked_at' => '2026-12-03T10:00:00+07:00'])
         ->assertJsonPath('meta.total', 1);
 });
 
