@@ -44,6 +44,8 @@ export type AdminAnnouncementsPageProps = {
     filters: AdminListFilters;
     pageSizes: number[];
     locales: AdminLocaleOption[];
+    /** Whether Firebase is set up, so announcements can also go out as push notifications. */
+    pushReady: boolean;
 };
 
 export type AdminCommentRow = {

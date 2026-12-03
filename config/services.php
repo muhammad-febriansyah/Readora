@@ -34,6 +34,11 @@ return [
         'anon_key' => env('RINGKASPAHAM_ANON_KEY'),
     ],
 
+    'fcm' => [
+        // Absolute path to the Firebase service account JSON, kept outside the public folder and the repository.
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+    ],
+
     'singapay' => [
         // An empty value falls back to the sandbox too, so a blank line in .env never breaks payments.
         'base_url' => env('SINGAPAY_BASE_URL') ?: 'https://sandbox-payment-b2b.singapay.id',

@@ -10,6 +10,7 @@ use App\Models\MembershipPlan;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Repositories\SettingRepository;
+use App\Services\Push\FcmClient;
 use Database\Seeders\RealisticDemoSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -52,6 +53,7 @@ class CheckProductionReadinessCommand extends Command
             'Legal pages are published' => $legalPublished,
             'OpenAI voice is configured' => $settings->isVoiceConfigured(),
             'ffmpeg is available' => Process::run([(string) config('services.ffmpeg.path'), '-version'])->successful(),
+            'Firebase push is configured' => app(FcmClient::class)->isConfigured(),
         ];
 
         foreach ($checks as $label => $isReady) {
