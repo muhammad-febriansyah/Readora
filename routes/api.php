@@ -42,6 +42,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware('throttle:api-auth')->prefix('auth')->name('auth.')->group(function () {
         Route::post('register', [AuthController::class, 'register'])->name('register');
         Route::post('login', [AuthController::class, 'login'])->name('login');
+        Route::post('google', [AuthController::class, 'google'])->name('google');
         Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->name('forgot-password');
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('reset-password');
     });

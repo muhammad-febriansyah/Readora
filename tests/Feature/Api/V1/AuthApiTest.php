@@ -3,6 +3,8 @@
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -166,4 +168,107 @@ test('members can delete their account with their password', function () {
     $this->withToken($token)->deleteJson(route('api.v1.me.destroy'), ['password' => 'password'])->assertOk();
 
     expect(User::query()->whereKey($user->id)->exists())->toBeFalse();
+});
+
+/**
+ * Answer Google's tokeninfo endpoint as if it checked a token for this Google account.
+ *
+ * @param  array<string, mixed>  $claims
+ */
+function fakeGoogleToken(array $claims = []): void
+{
+    config(['services.google.client_ids' => ['web-client.apps.googleusercontent.com']]);
+
+    Http::fake(['oauth2.googleapis.com/*' => Http::response([
+        'iss' => 'https://accounts.google.com',
+        'aud' => 'web-client.apps.googleusercontent.com',
+        'sub' => '1234567890',
+        'email' => 'Sari@Gmail.com',
+        'email_verified' => 'true',
+        'name' => 'Sari Wulandari',
+        'exp' => (string) now()->addHour()->getTimestamp(),
+        ...$claims,
+    ])]);
+}
+
+test('a new reader signs up with Google and starts verified', function () {
+    Notification::fake();
+    fakeGoogleToken();
+
+    $this->postJson(route('api.v1.auth.google'), ['id_token' => 'google-token', 'device_name' => 'Pixel 9', 'device_id' => 'phone-one'])
+        ->assertCreated()
+        ->assertJsonPath('user.email', 'sari@gmail.com')
+        ->assertJsonPath('user.name', 'Sari Wulandari');
+
+    $user = User::query()->where('email', 'sari@gmail.com')->firstOrFail();
+    expect($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->tokens()->pluck('device_id')->all())->toBe(['phone-one']);
+    Notification::assertNotSentTo($user, VerifyEmailNotification::class);
+});
+
+test('a reader with the same email signs in with Google', function () {
+    $user = User::factory()->create(['email' => 'sari@gmail.com']);
+    fakeGoogleToken();
+
+    $this->postJson(route('api.v1.auth.google'), ['id_token' => 'google-token', 'device_name' => 'Pixel 9'])
+        ->assertOk()
+        ->assertJsonPath('user.id', $user->id);
+
+    expect(User::query()->count())->toBe(1)
+        ->and(Hash::check('password', $user->fresh()->password))->toBeTrue();
+});
+
+test('google takes back an unverified account from whoever registered the email', function () {
+    $user = User::factory()->unverified()->create(['email' => 'sari@gmail.com']);
+    $user->createToken('someone else');
+    fakeGoogleToken();
+
+    $this->postJson(route('api.v1.auth.google'), ['id_token' => 'google-token', 'device_name' => 'Pixel 9', 'device_id' => 'phone-one'])
+        ->assertOk();
+
+    $user->refresh();
+    expect($user->hasVerifiedEmail())->toBeTrue()
+        ->and(Hash::check('password', $user->password))->toBeFalse()
+        ->and($user->tokens()->pluck('device_id')->all())->toBe(['phone-one']);
+});
+
+test('google tokens that cannot be trusted are rejected', function (array $claims) {
+    fakeGoogleToken($claims);
+
+    $this->postJson(route('api.v1.auth.google'), ['id_token' => 'google-token', 'device_name' => 'Pixel 9'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('id_token');
+
+    expect(User::query()->count())->toBe(0);
+})->with([
+    'another app' => [['aud' => 'other-client.apps.googleusercontent.com']],
+    'another issuer' => [['iss' => 'https://evil.example']],
+    'expired' => [['exp' => '1']],
+    'unverified email' => [['email_verified' => 'false']],
+]);
+
+test('google sign in fails when google rejects the token', function () {
+    config(['services.google.client_ids' => ['web-client.apps.googleusercontent.com']]);
+    Http::fake(['oauth2.googleapis.com/*' => Http::response(['error' => 'invalid_token'], 400)]);
+
+    $this->postJson(route('api.v1.auth.google'), ['id_token' => 'bad-token', 'device_name' => 'Pixel 9'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('id_token');
+});
+
+test('google sign in keeps the account rules of a password sign in', function () {
+    fakeGoogleToken();
+    $login = fn (string $deviceId) => $this->postJson(route('api.v1.auth.google'), ['id_token' => 'google-token', 'device_name' => 'Pixel 9', 'device_id' => $deviceId]);
+
+    $user = User::factory()->create(['email' => 'sari@gmail.com']);
+    $user->createToken('phone-one')->accessToken->forceFill(['device_id' => 'phone-one'])->save();
+    $login('phone-two')->assertConflict()->assertJsonPath('code', 'signed_in_elsewhere');
+
+    $user->tokens()->delete();
+    $user->forceFill(['deactivated_at' => now()])->save();
+    $login('phone-two')->assertForbidden();
+
+    $user->forceFill(['deactivated_at' => null, 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
+    $login('phone-two')->assertConflict()->assertJsonPath('code', 'two_factor_required');
+    expect($user->tokens()->count())->toBe(0);
 });

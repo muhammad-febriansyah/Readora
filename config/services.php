@@ -34,6 +34,11 @@ return [
         'anon_key' => env('RINGKASPAHAM_ANON_KEY'),
     ],
 
+    'google' => [
+        // OAuth client IDs whose Google Sign-In tokens the API accepts, comma separated (the web client ID the app asks tokens for).
+        'client_ids' => explode(',', (string) env('GOOGLE_CLIENT_IDS', '')),
+    ],
+
     'fcm' => [
         // Absolute path to the Firebase service account JSON, kept outside the public folder and the repository.
         'credentials' => env('FIREBASE_CREDENTIALS'),

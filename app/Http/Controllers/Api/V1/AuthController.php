@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 use App\Notifications\NewDeviceSignInNotification;
+use App\Services\Auth\GoogleIdTokenVerifier;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -79,6 +80,65 @@ class AuthController extends Controller
         }
 
         return $this->tokenResponse($user, $credentials['device_name'], $credentials['device_id'] ?? null);
+    }
+
+    /**
+     * Sign in or register with a Google account. Google has already verified the email, so a new
+     * account starts verified, and an account with the same email signs in. Accounts protected by
+     * two-factor authentication keep signing in with their password and code.
+     */
+    public function google(Request $request, GoogleIdTokenVerifier $verifier): JsonResponse
+    {
+        $input = $request->validate([
+            'id_token' => ['required', 'string', 'max:4096'],
+            'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
+        ]);
+
+        $account = $verifier->verify($input['id_token']);
+
+        if ($account === null) {
+            throw ValidationException::withMessages(['id_token' => __('Masuk dengan Google gagal. Coba lagi.')]);
+        }
+
+        $user = User::query()->where('email', $account['email'])->first();
+
+        if ($user === null) {
+            $user = User::query()->forceCreate([
+                'name' => Str::limit($account['name'] ?? Str::before($account['email'], '@'), 255, ''),
+                'email' => $account['email'],
+                'password' => Str::random(64),
+                'email_verified_at' => now(),
+            ]);
+
+            event(new Registered($user));
+
+            return $this->tokenResponse($user, $input['device_name'], $input['device_id'] ?? null, 201);
+        }
+
+        if (! $user->isActive()) {
+            return response()->json(['message' => __('Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.')], 403);
+        }
+
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            return response()->json([
+                'message' => __('Akun ini memakai verifikasi dua langkah. Masuk dengan email, kata sandi, dan kodenya.'),
+                'code' => 'two_factor_required',
+            ], 409);
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            $this->claimUnverifiedAccount($user);
+        }
+
+        if ($this->isSignedInElsewhere($user, $input['device_id'] ?? null)) {
+            return response()->json([
+                'message' => __('Akun ini sedang dipakai di perangkat lain. Keluar dulu dari perangkat itu, atau atur ulang kata sandi untuk mengeluarkan semua perangkat.'),
+                'code' => 'signed_in_elsewhere',
+            ], 409);
+        }
+
+        return $this->tokenResponse($user, $input['device_name'], $input['device_id'] ?? null);
     }
 
     /**
@@ -179,6 +239,18 @@ class AuthController extends Controller
         }
 
         throw ValidationException::withMessages(['code' => __('Kode autentikasi dua faktor wajib dan harus benar.')]);
+    }
+
+    /**
+     * Someone may have registered this email without owning it. Google proves the owner, so the
+     * password they chose stops working and their devices are signed out before the owner signs in.
+     */
+    private function claimUnverifiedAccount(User $user): void
+    {
+        $user->forceFill(['password' => Str::random(64), 'remember_token' => Str::random(60), 'email_verified_at' => now()])->save();
+        $user->tokens()->delete();
+
+        event(new Verified($user));
     }
 
     /**

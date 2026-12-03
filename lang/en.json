@@ -93,5 +93,7 @@
     "Sekali bayar untuk 4 akun, progres masing-masing terpisah.": "Pay once for 4 accounts, each with its own progress.",
     "Lokasi disimpan.": "Location saved.",
     "Lokasi dihapus.": "Location removed.",
-    "Tidak diketahui": "Unknown"
+    "Tidak diketahui": "Unknown",
+    "Masuk dengan Google gagal. Coba lagi.": "Google sign-in failed. Try again.",
+    "Akun ini memakai verifikasi dua langkah. Masuk dengan email, kata sandi, dan kodenya.": "This account uses two-step verification. Sign in with your email, password, and code."
 }
