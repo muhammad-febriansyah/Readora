@@ -36,6 +36,7 @@ use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\TransactionReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserMembershipController;
+use App\Http\Controllers\Admin\VoiceSampleController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BookContentController;
 use App\Http\Controllers\DashboardController;
@@ -96,6 +97,9 @@ Route::middleware(['auth', 'verified', 'admin', LogAdminActivity::class])->prefi
     Route::resource('plans', MembershipPlanController::class)->except('show');
     Route::resource('ai-top-ups', AiTopUpPackageController::class)->except('show')->parameters(['ai-top-ups' => 'aiTopUpPackage']);
     Route::get('ai-token-costs', [AiTokenCostController::class, 'edit'])->name('ai-token-costs.edit');
+    Route::get('voice-samples', [VoiceSampleController::class, 'index'])->name('voice-samples.index');
+    Route::get('voice-samples/{locale}/{voice}/{style}', [VoiceSampleController::class, 'show'])->name('voice-samples.show');
+    Route::post('voice-samples/default', [VoiceSampleController::class, 'setDefault'])->name('voice-samples.default');
     Route::put('ai-token-costs', [AiTokenCostController::class, 'update'])->name('ai-token-costs.update');
     Route::resource('coupons', CouponController::class)->except('show');
     Route::resource('orders', OrderController::class)->only(['index', 'show']);

@@ -185,3 +185,22 @@ export type AdminAppScreenshotFormProps = {
     screenshot: AdminAppScreenshot | null;
     locales: AdminLocaleOption[];
 };
+
+export type AdminVoiceSample = {
+    voice: string;
+    style: string;
+    style_label: string;
+    url: string;
+};
+
+export type AdminVoiceSampleLocale = {
+    value: ContentLocale;
+    label: string;
+    current_voice: string | null;
+    samples: AdminVoiceSample[];
+};
+
+export type AdminVoiceSamplesPageProps = {
+    locales: AdminVoiceSampleLocale[];
+    voices: { value: string; label: string; description: string }[];
+};

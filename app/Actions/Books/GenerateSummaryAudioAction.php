@@ -4,19 +4,17 @@ namespace App\Actions\Books;
 
 use App\Enums\AudioStatus;
 use App\Enums\ContentLocale;
-use App\Enums\SettingGroup;
 use App\Models\BookTranslation;
 use App\Models\SummaryChapter;
 use App\Models\SummaryTranslation;
-use App\Repositories\SettingRepository;
 use App\Services\HtmlSanitizer;
+use App\Services\Speech\Mp3Encoder;
 use App\Services\Speech\OpenAiRealtimeSynthesizer;
 use App\Services\Speech\SpeechOptions;
+use App\Services\Speech\SpeechSettings;
 use App\Services\Speech\SpeechSynthesisException;
 use App\Services\Speech\SummaryAudioStorage;
-use Illuminate\Container\Attributes\Config;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -35,12 +33,10 @@ class GenerateSummaryAudioAction
 
     private const float CHAPTER_PAUSE_SECONDS = 0.8;
 
-    private const int ENCODE_TIMEOUT_SECONDS = 300;
-
     public function __construct(
         private OpenAiRealtimeSynthesizer $synthesizer,
-        private SettingRepository $settings,
-        #[Config('services.ffmpeg.path')] private string $ffmpegPath,
+        private SpeechSettings $speechSettings,
+        private Mp3Encoder $encoder,
     ) {}
 
     /**
@@ -95,7 +91,7 @@ class GenerateSummaryAudioAction
             fclose($pcmFile);
             $pcmFile = null;
 
-            $this->encodeMp3($disk->path($pcmPath), $disk->path($mp3Path));
+            $this->encoder->encode($disk->path($pcmPath), $disk->path($mp3Path));
 
             $finalPath = "summary-audio/{$workId}.mp3";
             $disk->makeDirectory('summary-audio');
@@ -144,32 +140,12 @@ class GenerateSummaryAudioAction
      */
     private function speechOptions(SummaryTranslation $translation): SpeechOptions
     {
-        $ai = $this->settings->group(SettingGroup::Ai);
-        $apiKey = $this->settings->openAiApiKey();
-        $locale = $translation->locale;
-
-        if ($apiKey === null) {
-            throw new SpeechSynthesisException('OPENAI_API_KEY belum diisi di file .env.');
-        }
-
         $narration = BookTranslation::query()
             ->where('book_id', $translation->summary()->value('book_id'))
-            ->where('locale', $locale)
+            ->where('locale', $translation->locale)
             ->first(['id', 'narration_voice', 'narration_style']);
 
-        return new SpeechOptions(
-            apiKey: $apiKey,
-            model: $ai['tts_model'],
-            voice: $narration?->narration_voice ?? $ai["voice_{$locale->value}"],
-            languageName: match ($locale) {
-                ContentLocale::Indonesian => 'Indonesian',
-                ContentLocale::English => 'English',
-                ContentLocale::Malay => 'Malay',
-            },
-            style: $narration?->narration_style?->instruction() ?? $ai['voice_instructions'],
-            organization: $ai['openai_organization'],
-            project: $ai['openai_project'],
-        );
+        return $this->speechSettings->options($translation->locale, $narration?->narration_voice, $narration?->narration_style?->instruction());
     }
 
     /**
@@ -274,26 +250,5 @@ class GenerateSummaryAudioAction
     private function silence(float $seconds): string
     {
         return str_repeat("\0\0", (int) round(OpenAiRealtimeSynthesizer::SAMPLE_RATE * $seconds));
-    }
-
-    private function encodeMp3(string $pcmPath, string $mp3Path): void
-    {
-        $result = Process::timeout(self::ENCODE_TIMEOUT_SECONDS)->run([
-            $this->ffmpegPath,
-            '-y',
-            '-hide_banner',
-            '-loglevel', 'error',
-            '-f', 's16le',
-            '-ar', (string) OpenAiRealtimeSynthesizer::SAMPLE_RATE,
-            '-ac', '1',
-            '-i', $pcmPath,
-            '-c:a', 'libmp3lame',
-            '-b:a', '64k',
-            $mp3Path,
-        ]);
-
-        if ($result->failed()) {
-            throw new SpeechSynthesisException('Gagal mengubah voice ke MP3. Pastikan ffmpeg terpasang di server.');
-        }
     }
 }

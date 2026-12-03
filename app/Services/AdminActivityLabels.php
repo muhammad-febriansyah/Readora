@@ -70,6 +70,7 @@ class AdminActivityLabels
         'admin.app-screenshots.store' => 'Menambah screenshot aplikasi',
         'admin.app-screenshots.update' => 'Mengubah screenshot aplikasi',
         'admin.app-screenshots.destroy' => 'Menghapus screenshot aplikasi',
+        'admin.voice-samples.default' => 'Mengganti suara utama narasi',
         'admin.users.store' => 'Membuat pengguna',
         'admin.users.update' => 'Mengubah pengguna',
         'admin.users.destroy' => 'Menghapus pengguna',

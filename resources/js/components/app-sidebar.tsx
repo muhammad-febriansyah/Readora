@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BadgeCheck, BadgeMinus, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, Smartphone, TicketPercent, UserRoundPen, Users } from 'lucide-react';
+import { BadgeCheck, BadgeMinus, Banknote, BookOpenCheck, ChartColumn, CircleHelp, Coins, FilePenLine, FileSpreadsheet, FileText, Flag, FolderTree, GalleryHorizontal, Handshake, History, LayoutGrid, LibraryBig, Megaphone, MessageCircleQuestion, MessageSquare, MessageSquareQuote, Mic, Newspaper, ReceiptText, RotateCcw, Search, SlidersHorizontal, Smartphone, TicketPercent, UserRoundPen, Users } from 'lucide-react';
 import { index as activityIndex } from '@/actions/App/Http/Controllers/Admin/AdminActivityController';
 import { index as affiliatesIndex, withdrawals as withdrawalsIndex } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { books as bookStats, overview as analyticsOverview, search as searchAnalytics } from '@/actions/App/Http/Controllers/Admin/AnalyticsController';
@@ -24,6 +24,7 @@ import { edit as editSiteSettings } from '@/actions/App/Http/Controllers/Admin/S
 import { index as summariesIndex } from '@/actions/App/Http/Controllers/Admin/SummaryLibraryController';
 import { index as summaryReportsIndex } from '@/actions/App/Http/Controllers/Admin/SummaryReportController';
 import { index as testimonialsIndex } from '@/actions/App/Http/Controllers/Admin/TestimonialController';
+import { index as voiceSamplesIndex } from '@/actions/App/Http/Controllers/Admin/VoiceSampleController';
 import { index as usersIndex } from '@/actions/App/Http/Controllers/Admin/UserController';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -67,6 +68,7 @@ export function AppSidebar() {
                               isActive: url.startsWith('/admin/books') && !/^\/admin\/books\/\d+\/(summaries|setup)/.test(url),
                           },
                           { title: 'Ringkasan', href: summariesIndex(), icon: FilePenLine, isActive: url.startsWith('/admin/summaries') || /^\/admin\/books\/\d+\/(summaries|setup)/.test(url) },
+                          { title: 'Contoh Suara', href: voiceSamplesIndex(), icon: Mic, isActive: url.startsWith('/admin/voice-samples') },
                           {
                               title: 'Kategori',
                               href: categoriesIndex(),
