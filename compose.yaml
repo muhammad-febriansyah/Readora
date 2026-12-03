@@ -14,6 +14,9 @@ x-app: &app
   restart: unless-stopped
   volumes:
     - storage:/var/www/html/storage
+    # Firebase service account for push notifications, kept on the server outside the project.
+    # Without FIREBASE_CREDENTIALS_FILE an empty file is mounted and push stays off.
+    - ${FIREBASE_CREDENTIALS_FILE:-/dev/null}:/run/secrets/firebase.json:ro
   networks: [readora]
   depends_on:
     mysql:
