@@ -1,5 +1,5 @@
 export const ADMIN_FIELD_STYLES =
-    '**:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-0 **:data-[slot=input]:bg-background **:data-[slot=input]:shadow-none **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-0 **:data-[slot=select-trigger]:bg-background **:data-[slot=select-trigger]:shadow-none **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-0 **:data-[slot=textarea]:bg-background **:data-[slot=textarea]:shadow-none';
+    '**:data-[slot=input]:h-11 **:data-[slot=input]:rounded-full **:data-[slot=input]:border-0 **:data-[slot=input]:bg-background **:data-[slot=input]:shadow-none **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-full **:data-[slot=select-trigger]:border-0 **:data-[slot=select-trigger]:bg-background **:data-[slot=select-trigger]:shadow-none **:data-[slot=textarea]:rounded-2xl **:data-[slot=textarea]:border-0 **:data-[slot=textarea]:bg-background **:data-[slot=textarea]:shadow-none';
 
 export const BOOK_STATUS_LABELS: Record<string, string> = {
     draft: 'Draft',
@@ -56,3 +56,15 @@ export const AUDIO_STATUS_LABELS: Record<string, string> = {
     failed: 'Gagal',
     stale: 'Perlu dibuat ulang',
 };
+
+const WORDS_PER_MINUTE = 200;
+
+export function readingMinutes(wordCount: number): number {
+    return Math.max(1, Math.ceil(wordCount / WORDS_PER_MINUTE));
+}
+
+const fileSizeFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+
+export function formatFileSize(bytes: number): string {
+    return bytes >= 1024 * 1024 ? `${fileSizeFormatter.format(bytes / (1024 * 1024))} MB` : `${fileSizeFormatter.format(Math.ceil(bytes / 1024))} KB`;
+}

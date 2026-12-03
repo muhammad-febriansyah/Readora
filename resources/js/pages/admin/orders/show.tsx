@@ -67,7 +67,7 @@ export default function ShowOrder({ order }: { order: AdminOrderDetail }) {
                     ]}
                     actions={
                         order.refunds.some((refund) => refund.status === 'pending') ? (
-                            <Button asChild variant="outline" className="h-11 rounded-xl bg-card shadow-none">
+                            <Button asChild variant="outline" className="h-11 rounded-full bg-card shadow-none">
                                 <Link href={refundsIndex({ query: { status: 'pending' } })}>
                                     <RotateCcw />
                                     Proses refund
@@ -109,9 +109,15 @@ export default function ShowOrder({ order }: { order: AdminOrderDetail }) {
                                 )}
                             </DetailRow>
                             <DetailRow label="Email">{order.customer?.email ?? '-'}</DetailRow>
-                            <DetailRow label="Membership">{order.membership ? (order.membership.status === 'active' ? 'Aktif' : 'Dicabut') : 'Belum ada'}</DetailRow>
-                            <DetailRow label="Mulai">{formatDateTime(order.membership?.starts_at)}</DetailRow>
-                            <DetailRow label="Berakhir">{order.membership ? (order.membership.ends_at ? formatDateTime(order.membership.ends_at) : 'Lifetime') : '-'}</DetailRow>
+                            {order.is_top_up ? (
+                                <DetailRow label="Token AI">{(order.ai_tokens ?? 0).toLocaleString('id-ID')}</DetailRow>
+                            ) : (
+                                <>
+                                    <DetailRow label="Membership">{order.membership ? (order.membership.status === 'active' ? 'Aktif' : 'Dicabut') : 'Belum ada'}</DetailRow>
+                                    <DetailRow label="Mulai">{formatDateTime(order.membership?.starts_at)}</DetailRow>
+                                    <DetailRow label="Berakhir">{order.membership ? (order.membership.ends_at ? formatDateTime(order.membership.ends_at) : 'Lifetime') : '-'}</DetailRow>
+                                </>
+                            )}
                         </CardContent>
                     </Card>
                 </div>

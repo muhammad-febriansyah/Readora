@@ -38,7 +38,7 @@ export function CouponForm({ coupon }: { coupon?: AdminCoupon }) {
                         <CheckboxField name="is_active" label="Kupon aktif" checked={coupon?.is_active ?? true} />
                     </div>
                     <div className="flex justify-end md:col-span-2">
-                        <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none">
+                        <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none">
                             {processing ? <Spinner /> : <Save />}
                             {coupon ? 'Simpan kupon' : 'Buat kupon'}
                         </Button>

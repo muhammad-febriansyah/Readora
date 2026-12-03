@@ -15,6 +15,7 @@ use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -66,6 +67,19 @@ test('a duo owner can invite a second member who gains access', function () {
     $this->actingAs($guest, 'sanctum')->postJson(route('api.v1.seats.redeem'), ['code' => $code])->assertCreated();
 
     expect($guest->hasActiveMembership())->toBeTrue();
+});
+
+test('the seat list shows each member with their photo', function () {
+    $owner = duoOwner();
+    $guest = User::factory()->create(['name' => 'Rina', 'avatar' => 'avatars/rina.jpg']);
+    $code = $this->actingAs($owner, 'sanctum')->postJson(route('api.v1.seats.invite'))->json('data.code');
+    $this->actingAs($guest, 'sanctum')->postJson(route('api.v1.seats.redeem'), ['code' => $code])->assertCreated();
+
+    $response = $this->actingAs($owner, 'sanctum')->getJson(route('api.v1.seats.index'));
+
+    $response->assertOk()
+        ->assertJsonPath('data.members.0.name', 'Rina')
+        ->assertJsonPath('data.members.0.avatar_url', Storage::disk('public')->url('avatars/rina.jpg'));
 });
 
 test('a duo plan cannot exceed its seats', function () {
@@ -169,7 +183,7 @@ test('suspended affiliate codes are rejected at checkout', function () {
 
 test('members can apply and start as pending', function () {
     $this->actingAs(User::factory()->create(), 'sanctum')
-        ->postJson(route('api.v1.affiliate.apply'))
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
         ->assertCreated()
         ->assertJsonPath('data.status', 'pending');
 });
@@ -332,4 +346,120 @@ test('an open order earns no commission after the partner deletes their account'
 
     expect($order->refresh()->status->value)->toBe('paid')
         ->and(ReferralConversion::query()->count())->toBe(0);
+});
+
+test('the minimum withdrawal is written in rupiah in the language of the app', function (string $language, string $message) {
+    $affiliate = activeAffiliate();
+
+    $this->actingAs($affiliate->user, 'sanctum')
+        ->withHeader('Accept-Language', $language)
+        ->postJson(route('api.v1.affiliate.withdraw'), withdrawalPayload(49999))
+        ->assertJsonValidationErrors(['amount' => $message]);
+})->with([
+    ['id', 'Penarikan minimal Rp 50.000.'],
+    ['en', 'The minimum withdrawal is Rp 50.000.'],
+    ['ms', 'Pengeluaran minimum ialah Rp 50.000.'],
+]);
+
+test('joining needs the rules accepted and records when', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'))
+        ->assertJsonValidationErrors('accept_terms');
+
+    $this->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated()
+        ->assertJsonPath('data.status', 'pending');
+
+    expect(Affiliate::query()->where('user_id', $user->id)->value('terms_accepted_at'))->not->toBeNull();
+});
+
+test('affiliates see what they sold and when it can be withdrawn, never who bought it', function () {
+    $this->freezeTime();
+    $affiliate = activeAffiliate();
+    $plan = MembershipPlan::factory()->create(['name' => 'Tahunan']);
+    $this->travelTo(now()->subDays(2), fn () => earnCommission($affiliate, 5000)->update(['status' => 'reversed']));
+    $this->travelTo(now()->subDay(), fn () => earnCommission($affiliate, 70000));
+    $waiting = earnCommission($affiliate, 30000, now()->addDays(3)->toDateTimeString());
+    $waiting->order->update(['membership_plan_id' => $plan->id]);
+    $affiliate->withdrawals()->create([...withdrawalPayload(50000), 'status' => WithdrawalStatus::Paid]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->getJson(route('api.v1.affiliate.show'))
+        ->assertOk()
+        ->assertJsonPath('data.available_balance', 20000)
+        ->assertJsonPath('data.pending_balance', 30000)
+        ->assertJsonPath('data.withdrawn_total', 50000)
+        ->assertJsonPath('data.next_release_at', now()->addDays(3)->toIso8601String())
+        ->assertJsonCount(3, 'data.sales')
+        ->assertJsonPath('data.sales.0.product', 'Tahunan')
+        ->assertJsonPath('data.sales.0.status', 'waiting')
+        ->assertJsonPath('data.sales.2.status', 'reversed')
+        ->assertJsonMissingPath('data.sales.0.buyer')
+        ->assertJsonMissingPath('data.withdrawals.0.account_number');
+});
+
+test('a commission is held, not lost, while its refund is decided', function () {
+    $affiliate = activeAffiliate();
+    $held = earnCommission($affiliate, 30000);
+    earnCommission($affiliate, 70000);
+    RefundRequest::factory()->create(['order_id' => $held->order_id, 'status' => RefundStatus::Pending]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->getJson(route('api.v1.affiliate.show'))
+        ->assertOk()
+        ->assertJsonPath('data.available_balance', 70000)
+        ->assertJsonPath('data.pending_balance', 30000)
+        ->assertJsonPath('data.sales.1.status', 'on_hold')
+        ->assertJsonPath('data.sales.0.status', 'available');
+});
+
+test('affiliates from before the rules agree to them when they apply again', function () {
+    $affiliate = activeAffiliate();
+    $affiliate->update(['terms_accepted_at' => null]);
+
+    $this->actingAs(User::query()->findOrFail($affiliate->user_id), 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated();
+
+    expect($affiliate->refresh()->terms_accepted_at)->not->toBeNull();
+});
+
+test('admins can set one commission for every affiliate and for those who join later', function () {
+    $first = activeAffiliate();
+    $second = activeAffiliate(['code' => 'RKODE456', 'commission_percent' => 10]);
+    $earned = earnCommission($first, 40000);
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => 15])
+        ->assertRedirect();
+
+    expect($first->fresh()->commission_percent)->toBe(15)
+        ->and($second->fresh()->commission_percent)->toBe(15)
+        ->and($earned->fresh()->commission)->toBe(40000);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.affiliate.apply'), ['accept_terms' => true])
+        ->assertCreated()
+        ->assertJsonPath('data.commission_percent', 15);
+
+    $this->actingAs($admin)->get(route('admin.affiliates.index'))->assertInertia(fn (Assert $page) => $page->where('defaultCommission', 15));
+});
+
+test('the commission for every affiliate must be between 1 and 50 percent', function (int $percent) {
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => $percent])
+        ->assertSessionHasErrors('commission_percent');
+})->with([0, 51]);
+
+test('readers cannot set the commission for every affiliate', function () {
+    $affiliate = activeAffiliate();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('admin.affiliates.commission.update'), ['commission_percent' => 30])
+        ->assertForbidden();
+
+    expect($affiliate->fresh()->commission_percent)->toBe(20);
 });

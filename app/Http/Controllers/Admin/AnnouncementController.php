@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\ContentLocale;
 use App\Http\Controllers\Admin\Concerns\ValidatesListFilters;
 use App\Http\Controllers\Controller;
+use App\Jobs\SendAnnouncementPush;
 use App\Models\Announcement;
+use App\Services\Push\FcmClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,7 +20,7 @@ class AnnouncementController extends Controller
     /**
      * List announcements with their read counts.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, FcmClient $fcm): Response
     {
         $filters = $this->listFilters($request, ['published_at', 'readers_count']);
 
@@ -45,13 +47,15 @@ class AnnouncementController extends Controller
             'filters' => $filters,
             'pageSizes' => $this->pageSizes(),
             'locales' => array_map(fn (ContentLocale $locale): array => ['value' => $locale->value, 'label' => $locale->label()], ContentLocale::cases()),
+            'pushReady' => $fcm->isConfigured(),
         ]);
     }
 
     /**
-     * Publish an announcement to every member's notification inbox.
+     * Publish an announcement to every member's notification inbox, and as a push notification
+     * when asked and Firebase is set up.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, FcmClient $fcm): RedirectResponse
     {
         $locales = implode(',', ContentLocale::values());
 
@@ -63,9 +67,13 @@ class AnnouncementController extends Controller
             'body.*' => ['nullable', 'required_with:title.*', 'string', 'max:1000'],
             'body.id' => ['required_without_all:body.en,body.ms', 'nullable', 'required_with:title.id', 'string', 'max:1000'],
             'link_url' => ['nullable', 'url:https', 'max:500'],
-        ], attributes: ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'isi', 'body.id' => 'isi', 'link_url' => 'tautan']);
+            'send_push' => ['nullable', 'boolean'],
+        ], [
+            'title.id.required_without_all' => 'Isi judul pengumuman minimal dalam satu bahasa.',
+            'body.id.required_without_all' => 'Isi pengumuman minimal dalam satu bahasa.',
+        ], ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'isi', 'body.id' => 'isi', 'link_url' => 'tautan']);
 
-        Announcement::query()->create([
+        $announcement = Announcement::query()->create([
             'title' => array_filter($validated['title']),
             'body' => array_filter($validated['body']),
             'link_url' => $validated['link_url'] ?? null,
@@ -73,7 +81,14 @@ class AnnouncementController extends Controller
             'published_at' => now(),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengumuman diterbitkan.']);
+        if (! $request->boolean('send_push')) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengumuman diterbitkan.']);
+        } elseif ($fcm->isConfigured()) {
+            SendAnnouncementPush::dispatch($announcement);
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengumuman diterbitkan dan sedang dikirim sebagai notifikasi push.']);
+        } else {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => 'Pengumuman diterbitkan, tapi notifikasi push belum disiapkan (FIREBASE_CREDENTIALS kosong).']);
+        }
 
         return to_route('admin.announcements.index');
     }

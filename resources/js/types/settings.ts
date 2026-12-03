@@ -7,7 +7,6 @@ export type GeneralSettings = {
     site_name: string;
     tagline: string | null;
     description: string | null;
-    contact_email: string | null;
     contact_phone: string | null;
     address: string | null;
     footer_text: string | null;
@@ -31,6 +30,15 @@ export type SocialSettings = {
     x: string | null;
     linkedin: string | null;
     telegram: string | null;
+};
+
+export type AppsSettings = {
+    google_play_url: string | null;
+    app_store_url: string | null;
+};
+
+export type ContactSettings = {
+    email: string | null;
     whatsapp: string | null;
 };
 
@@ -48,6 +56,13 @@ export type AiSettings = {
     assistant_enabled: boolean;
     text_model: string;
     assistant_daily_limit: number;
+    writing_style:
+        | 'casual'
+        | 'semi_formal'
+        | 'formal'
+        | 'storytelling'
+        | 'inspirational';
+    writing_guidelines: string | null;
 };
 
 export type ContentLocale = 'id' | 'en' | 'ms';
@@ -61,6 +76,8 @@ export type ContentSettings = {
 
 export type SiteSettingsPageProps =
     | { group: 'general'; settings: GeneralSettings }
+    | { group: 'contact'; settings: ContactSettings }
+    | { group: 'apps'; settings: AppsSettings }
     | { group: 'branding'; settings: SiteBranding }
     | { group: 'seo'; settings: SeoSettings }
     | { group: 'social'; settings: SocialSettings }

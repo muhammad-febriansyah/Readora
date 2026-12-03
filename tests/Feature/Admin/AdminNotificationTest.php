@@ -9,7 +9,6 @@ use App\Models\SummaryAudio;
 use App\Models\SummaryTranslation;
 use App\Models\User;
 use App\Repositories\SettingRepository;
-use Illuminate\Support\Facades\Crypt;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -56,7 +55,7 @@ test('admins get a count on every page and load notification items only on deman
     $notifications = collect(loadNotifications($this, $admin))->keyBy('type');
 
     expect($notifications)->toHaveCount(3)
-        ->and($notifications['setup']['url'])->toBe('/admin/settings/ai')
+        ->and($notifications['setup']['url'])->toBe('/dashboard')
         ->and($notifications['voice_stale']['title'])->toBe('Buku Usang')
         ->and($notifications['voice_failed']['title'])->toBe('Buku Gagal')
         ->and($notifications['voice_failed']['url'])->toBe(route('admin.books.summaries.translations.edit', [
@@ -67,10 +66,8 @@ test('admins get a count on every page and load notification items only on deman
 });
 
 test('the setup notification disappears once voice is configured', function () {
-    app(SettingRepository::class)->save(SettingGroup::Ai, [
-        'voice_enabled' => true,
-        'openai_api_key' => Crypt::encryptString('sk-test-notification'),
-    ]);
+    config(['services.openai.key' => 'sk-test-notification']);
+    app(SettingRepository::class)->save(SettingGroup::Ai, ['voice_enabled' => true]);
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)

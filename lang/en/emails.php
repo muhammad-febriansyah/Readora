@@ -1,0 +1,92 @@
+<?php
+
+return [
+    'footer' => [
+        'tagline' => 'Read more. Know more. Grow more.',
+        'help' => 'Help',
+        'privacy' => 'Privacy policy',
+        'orders' => 'Order history',
+        'refund' => 'Refund policy',
+        'button_fallback' => 'If the button does not work, copy this link into your browser:',
+    ],
+
+    'verify' => [
+        'subject' => 'Verify your email',
+        'title' => 'One more step, :name',
+        'intro' => 'Thanks for joining. Confirm this email address so your account stays safe and you can always recover it.',
+        'button' => 'Verify email',
+        'note' => 'This button works for :minutes minutes. If you did not create a Readora account, you can ignore this email.',
+        'reason' => 'You are receiving this email because you signed up for Readora.',
+    ],
+
+    'reset' => [
+        'subject' => 'Reset your Readora password',
+        'title' => 'Reset your password',
+        'intro' => 'We received a request to reset the password of this account. Once the new password is saved, every device is signed out.',
+        'button' => 'Reset password',
+        'note' => 'This button works for :minutes minutes. If you did not ask for it, ignore this email. Your password stays the same.',
+        'reason' => 'You are receiving this email because a password reset was requested for your account.',
+    ],
+
+    'payment_succeeded' => [
+        'subject_membership' => 'Payment received, your :plan plan is active',
+        'subject_tokens' => 'Payment received, :tokens Libbi tokens added',
+        'badge' => 'Payment received',
+        'title_membership' => 'Your :plan plan is active',
+        'title_tokens' => ':tokens Libbi tokens are in',
+        'intro_until' => 'Every text and audio summary is open until :date. Happy reading!',
+        'intro_forever' => 'Every text and audio summary is open with no end date. Happy reading!',
+        'intro_tokens' => 'The tokens are in your balance and ready for your questions to Libbi.',
+        'order_number' => 'Order number',
+        'item' => 'Purchase',
+        'price' => 'Price',
+        'coupon' => 'Coupon :code',
+        'discount' => 'Discount',
+        'total' => 'Total paid',
+        'days' => ':days days',
+        'button' => 'Open Readora',
+        'note' => 'Keep this email as your receipt. Need help? Reply to this email.',
+        'reason' => 'You are receiving this email because you made a payment on Readora.',
+    ],
+
+    'payment_failed' => [
+        'subject' => 'Your payment for :item did not go through',
+        'badge' => 'Payment failed',
+        'title' => 'Your payment did not go through',
+        'intro' => 'This order was cancelled and no money was taken. You can try again any time from the app.',
+        'reason_label' => 'Reason',
+        'reason_expired' => 'The payment time ran out',
+        'reason_failed' => 'The bank or e-wallet declined the payment',
+        'total' => 'Total',
+        'button' => 'Try again',
+        'note' => 'Money left your account but the order is not active? Reply to this email with the transfer receipt and our team will help.',
+        'reason' => 'You are receiving this email because you placed an order on Readora.',
+    ],
+
+    'membership_ending' => [
+        'subject' => '{1} Your plan ends tomorrow|[2,*] Your plan ends in :days days',
+        'badge' => '{1} Ends tomorrow|[2,*] Ends in :days days',
+        'title' => 'Keep your reading rhythm going',
+        'plan_label' => 'Current plan',
+        'plan_until' => 'Ends :date',
+        'days_left' => '{1} day left|[2,*] days left',
+        'stat_streak' => 'day streak',
+        'stat_finished' => 'books finished',
+        'stat_highlights' => 'highlights',
+        'button' => 'Renew now',
+        'note' => 'Plans do not renew automatically. Your highlights, notes, and progress stay saved.',
+        'reason' => 'You are receiving this email because you have an active Readora plan.',
+    ],
+
+    'new_device' => [
+        'subject' => 'New sign-in to your Readora account',
+        'badge' => 'Account security',
+        'title' => 'Someone just signed in to your account',
+        'intro' => 'Your account was just signed in on a device it has not used before.',
+        'signed_in_at' => ':date, :time',
+        'its_you' => 'Was this you? Then there is nothing to do.',
+        'button' => 'Not me, secure my account',
+        'note' => 'Resetting your password signs out every device. We never ask for your password or codes by email.',
+        'reason' => 'This security email is always sent to protect your account.',
+    ],
+];

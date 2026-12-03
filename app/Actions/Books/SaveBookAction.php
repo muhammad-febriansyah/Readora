@@ -72,7 +72,7 @@ class SaveBookAction
 
     /**
      * @param  array<string, array<string, ?string>>  $translations
-     * @return array<string, array{title: string, overview: ?string, learning_points: ?list<string>, author_bio: ?string, tags: ?list<string>}>
+     * @return array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}>
      */
     private function filledTranslations(array $translations): array
     {
@@ -87,7 +87,7 @@ class SaveBookAction
                 'title' => trim($translation['title']),
                 'overview' => $translation['overview'] ?? null,
                 'learning_points' => $this->splitList($translation['learning_points'] ?? null, '/\R/u'),
-                'author_bio' => $translation['author_bio'] ?? null,
+                'target_readers' => $this->splitList($translation['target_readers'] ?? null, '/\R/u'),
                 'tags' => $this->splitList($translation['tags'] ?? null, '/,/'),
             ];
         }
@@ -96,8 +96,8 @@ class SaveBookAction
     }
 
     /**
-     * @param  array<string, array{title: string, overview: ?string, learning_points: ?list<string>, author_bio: ?string, tags: ?list<string>}>  $translations
-     * @return array{title: string, overview: ?string, learning_points: ?list<string>, author_bio: ?string, tags: ?list<string>}
+     * @param  array<string, array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}>  $translations
+     * @return array{title: string, overview: ?string, learning_points: ?list<string>, target_readers: ?list<string>, tags: ?list<string>}
      */
     private function primaryTranslation(array $translations): array
     {

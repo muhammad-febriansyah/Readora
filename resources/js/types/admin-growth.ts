@@ -18,6 +18,8 @@ export type AdminAffiliatesPageProps = {
     affiliates: Paginated<AdminAffiliateRow>;
     filters: AdminListFilters & { status: AffiliateStatus | null };
     pageSizes: number[];
+    defaultCommission: number;
+    affiliateCount: number;
 };
 
 export type AdminWithdrawalRow = {

@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import { PageLoadingIndicator } from '@/components/page-loading-indicator';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
@@ -12,7 +13,8 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${siteName()}` : siteName()),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
+            case ['welcome', 'landing', 'page'].includes(name):
+            case name.startsWith('blog/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
@@ -27,11 +29,10 @@ void createInertiaApp({
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
+                <PageLoadingIndicator />
                 <Toaster />
             </TooltipProvider>
         );
     },
-    progress: {
-        color: '#4B5563',
-    },
+    progress: false,
 });

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { activate, deactivate, destroy, edit, index, show } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { UserMemberships, UserOrders } from '@/components/admin/user-history';
+import { UserTokens } from '@/components/admin/user-tokens';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { useInitials } from '@/hooks/use-initials';
-import { ROLE_TONES } from '@/lib/badge-tones';
+import { ACCOUNT_STATUS_TONES, ROLE_TONES } from '@/lib/badge-tones';
 import type { AdminUserDetailProps } from '@/types';
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -30,7 +31,7 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
     );
 }
 
-export default function ShowUser({ managedUser: user, memberships, orders, plans, canChangeStatus, statusBlockedReason, canDelete, deleteBlockedReason }: AdminUserDetailProps) {
+export default function ShowUser({ managedUser: user, memberships, orders, aiTokens, plans, canChangeStatus, statusBlockedReason, canDelete, deleteBlockedReason }: AdminUserDetailProps) {
     const getInitials = useInitials();
 
     return (
@@ -47,7 +48,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                     ]}
                     actions={
                         <>
-                            <Button asChild variant="secondary" className="h-11 rounded-xl px-5 shadow-none">
+                            <Button asChild variant="secondary" className="h-11 rounded-full px-5 shadow-none">
                                 <Link href={edit(user.id)}>
                                     <Pencil />
                                     Edit
@@ -57,7 +58,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                                 canChangeStatus && (
                                     <ConfirmDialog
                                         trigger={
-                                            <Button type="button" variant="secondary" className="h-11 rounded-xl px-5 shadow-none">
+                                            <Button type="button" variant="secondary" className="h-11 rounded-full px-5 shadow-none">
                                                 <Ban />
                                                 Nonaktifkan
                                             </Button>
@@ -70,7 +71,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                                     />
                                 )
                             ) : (
-                                <Button type="button" className="h-11 rounded-xl px-5 shadow-none" onClick={() => router.post(activate.url(user.id), {}, { preserveScroll: true })}>
+                                <Button type="button" className="h-11 rounded-full px-5 shadow-none" onClick={() => router.post(activate.url(user.id), {}, { preserveScroll: true })}>
                                     <RotateCcw />
                                     Aktifkan kembali
                                 </Button>
@@ -78,7 +79,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                             {canDelete && (
                                 <ConfirmDialog
                                     trigger={
-                                        <Button type="button" variant="destructive" className="h-11 rounded-xl px-5 shadow-none">
+                                        <Button type="button" variant="destructive" className="h-11 rounded-full px-5 shadow-none">
                                             <Trash2 />
                                             Hapus
                                         </Button>
@@ -117,6 +118,10 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                         <Separator />
                         <DetailRow label="Alamat">{user.address ?? '-'}</DetailRow>
                         <Separator />
+                        <DetailRow label="Lokasi">
+                            {user.location ? [user.location.city, user.location.province, user.location.country].filter(Boolean).join(', ') : '-'}
+                        </DetailRow>
+                        <Separator />
                         <DetailRow label="Role">
                             <Badge variant={ROLE_TONES[user.role]} className="rounded-full">
                                 {user.role === 'admin' ? 'Admin' : 'Pengguna'}
@@ -124,7 +129,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                         </DetailRow>
                         <Separator />
                         <DetailRow label="Status">
-                            <Badge variant={user.is_active ? 'success' : 'danger'} className="rounded-full">
+                            <Badge variant={ACCOUNT_STATUS_TONES[user.is_active ? 'active' : 'inactive']} className="rounded-full">
                                 {user.is_active ? 'Aktif' : 'Nonaktif'}
                             </Badge>
                         </DetailRow>
@@ -142,6 +147,7 @@ export default function ShowUser({ managedUser: user, memberships, orders, plans
                 </Card>
 
                 <UserMemberships userId={user.id} memberships={memberships} plans={plans} hasActiveMembership={user.has_active_membership} />
+                <UserTokens tokens={aiTokens} />
                 <UserOrders orders={orders} />
             </div>
         </>

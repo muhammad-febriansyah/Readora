@@ -16,7 +16,7 @@ class SaveBookRequest extends FormRequest
 {
     private const array TIERS = ['iconic', 'mainstream', 'hidden_gem', 'underrated'];
 
-    private const array TRANSLATABLE_CONTENT_FIELDS = ['overview', 'learning_points', 'author_bio', 'tags'];
+    private const array TRANSLATABLE_CONTENT_FIELDS = ['overview', 'learning_points', 'target_readers', 'tags'];
 
     /**
      * Determine if the user is authorized to make this request.
@@ -48,11 +48,11 @@ class SaveBookRequest extends FormRequest
             'cover' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'remove_cover' => ['boolean'],
             'translations' => ['required', 'array:'.implode(',', ContentLocale::values())],
-            'translations.*' => ['array:title,overview,learning_points,author_bio,tags'],
+            'translations.*' => ['array:title,overview,learning_points,target_readers,tags'],
             'translations.*.title' => ['nullable', 'string', 'max:255'],
             'translations.*.overview' => ['nullable', 'string', 'max:2000'],
             'translations.*.learning_points' => ['nullable', 'string', 'max:5000'],
-            'translations.*.author_bio' => ['nullable', 'string', 'max:2000'],
+            'translations.*.target_readers' => ['nullable', 'string', 'max:5000'],
             'translations.*.tags' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -109,7 +109,7 @@ class SaveBookRequest extends FormRequest
             'translations.*.title' => 'judul',
             'translations.*.overview' => 'ringkasan singkat',
             'translations.*.learning_points' => 'poin belajar',
-            'translations.*.author_bio' => 'bio penulis',
+            'translations.*.target_readers' => 'target pembaca',
             'translations.*.tags' => 'tag',
         ];
     }

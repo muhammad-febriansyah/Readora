@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\ContentLocale;
 use App\Enums\ContentPageType;
 use App\Models\ContentPage;
+use App\Services\HtmlSanitizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -70,6 +71,18 @@ class SaveContentPageRequest extends FormRequest
     }
 
     /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'slug.required' => 'Isi judul minimal dalam satu bahasa. Slug dibuat otomatis dari judul.',
+        ];
+    }
+
+    /**
      * Get custom attributes for validator errors.
      *
      * @return array<string, string>
@@ -91,7 +104,19 @@ class SaveContentPageRequest extends FormRequest
     {
         $firstTitle = collect((array) $this->input('translations'))->pluck('title')->filter()->first();
 
+        $sanitizer = app(HtmlSanitizer::class);
+        $translations = $this->input('translations');
+
+        if (is_array($translations)) {
+            foreach ($translations as $locale => $translation) {
+                if (is_array($translation) && is_string($translation['body'] ?? null)) {
+                    $translations[$locale]['body'] = $sanitizer->clean($translation['body']);
+                }
+            }
+        }
+
         $this->merge([
+            'translations' => $translations,
             'slug' => Str::slug((string) ($this->input('slug') ?: $firstTitle)),
             'remove_cover' => $this->boolean('remove_cover'),
             'is_published' => $this->boolean('is_published'),

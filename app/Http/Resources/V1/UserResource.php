@@ -33,6 +33,7 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'address' => $this->address,
             'avatar_url' => $this->avatar_url,
+            'has_accepted_community_rules' => $this->community_rules_accepted_at !== null,
             'is_email_verified' => $this->email_verified_at !== null,
             'membership' => $membership === null ? null : [
                 'plan' => ['slug' => $membership->plan->slug, 'name' => $membership->plan->name],

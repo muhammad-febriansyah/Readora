@@ -5,7 +5,6 @@ namespace App\Actions\Settings;
 use App\Enums\SettingGroup;
 use App\Repositories\SettingRepository;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -44,8 +43,6 @@ class UpdateSiteSettingsAction
         }
 
         if ($group === SettingGroup::Ai) {
-            $values = $this->withEncryptedApiKey($values);
-
             if (isset($values['assistant_daily_limit'])) {
                 $values['assistant_daily_limit'] = (int) $values['assistant_daily_limit'];
             }
@@ -66,28 +63,6 @@ class UpdateSiteSettingsAction
     {
         return $file->store('settings', self::DISK)
             ?: throw new RuntimeException('The uploaded setting file could not be stored.');
-    }
-
-    /**
-     * A blank key keeps the stored one, so the form never has to display the secret.
-     *
-     * @param  array<string, mixed>  $values
-     * @return array<string, mixed>
-     */
-    private function withEncryptedApiKey(array $values): array
-    {
-        $apiKey = $values['openai_api_key'] ?? null;
-        $shouldRemove = (bool) ($values['remove_openai_api_key'] ?? false);
-
-        unset($values['openai_api_key'], $values['remove_openai_api_key']);
-
-        if (filled($apiKey)) {
-            $values['openai_api_key'] = Crypt::encryptString($apiKey);
-        } elseif ($shouldRemove) {
-            $values['openai_api_key'] = null;
-        }
-
-        return $values;
     }
 
     /**

@@ -17,6 +17,7 @@ use App\Models\SummaryAudio;
 use App\Models\SummaryTranslation;
 use App\Models\User;
 use App\Repositories\SettingRepository;
+use App\Services\CatalogCache;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -27,13 +28,18 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     /**
+     * Sales and reader counts may lag by a minute; any catalog change refreshes the overview at once.
+     */
+    private const array OVERVIEW_TTL = [60, 300];
+
+    /**
      * Show the dashboard, with content statistics for admins only.
      */
-    public function __invoke(Request $request, SettingRepository $settings): Response
+    public function __invoke(Request $request, SettingRepository $settings, CatalogCache $catalogCache): Response
     {
         return Inertia::render('dashboard', [
             'overview' => $request->user()->isAdmin()
-                ? Inertia::defer(fn (): array => $this->overview($settings))
+                ? Inertia::defer(fn (): array => $catalogCache->remember('dashboard-overview', fn (): array => $this->overview($settings), self::OVERVIEW_TTL))
                 : null,
         ]);
     }

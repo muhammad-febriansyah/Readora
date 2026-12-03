@@ -5,7 +5,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
+  "inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
   {
     variants: {
       variant: {
@@ -25,6 +25,16 @@ const badgeVariants = cva(
         orange: "border-transparent bg-badge-orange text-badge-orange-foreground",
         teal: "border-transparent bg-badge-teal text-badge-teal-foreground",
         neutral: "border-transparent bg-badge-neutral text-badge-neutral-foreground",
+        emerald: "border-transparent bg-badge-emerald text-badge-emerald-foreground",
+        cyan: "border-transparent bg-badge-cyan text-badge-cyan-foreground",
+        sky: "border-transparent bg-badge-sky text-badge-sky-foreground",
+        indigo: "border-transparent bg-badge-indigo text-badge-indigo-foreground",
+        purple: "border-transparent bg-badge-purple text-badge-purple-foreground",
+        pink: "border-transparent bg-badge-pink text-badge-pink-foreground",
+        rose: "border-transparent bg-badge-rose text-badge-rose-foreground",
+        amber: "border-transparent bg-badge-amber text-badge-amber-foreground",
+        lime: "border-transparent bg-badge-lime text-badge-lime-foreground",
+        stone: "border-transparent bg-badge-stone text-badge-stone-foreground",
       },
     },
     defaultVariants: {

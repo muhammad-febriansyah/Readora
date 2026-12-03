@@ -1,8 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, Handshake, Pencil, Save, X } from 'lucide-react';
+import { Eye, Handshake, Pencil, Percent, Save, X } from 'lucide-react';
 import { useState } from 'react';
-import { index, update } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
+import { index, update, updateCommission } from '@/actions/App/Http/Controllers/Admin/AffiliateController';
 import { show as showUser } from '@/actions/App/Http/Controllers/Admin/UserController';
 import { ListSearch } from '@/components/admin/list-search';
 import { RowActions } from '@/components/admin/row-actions';
@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { DialogClose, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useListTable } from '@/hooks/use-list-table';
@@ -53,6 +53,48 @@ function AffiliateDialogContent({ affiliate, onDone }: { affiliate: AdminAffilia
                 )}
             </Form>
         </>
+    );
+}
+
+function CommissionForAllDialog({ defaultCommission, affiliateCount }: { defaultCommission: number; affiliateCount: number }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <Percent />
+                    Atur komisi semua
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Atur komisi semua afiliasi</DialogTitle>
+                    <DialogDescription>
+                        Berlaku untuk {affiliateCount} afiliasi yang ada dan afiliasi yang bergabung nanti. Komisi dari order yang sudah lunas tidak berubah.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...updateCommission.form()} options={{ preserveScroll: true }} onSuccess={() => setOpen(false)} className={cn('grid gap-4', ADMIN_FIELD_STYLES)}>
+                    {({ processing, errors }) => (
+                        <>
+                            <TextField name="commission_percent" type="number" min={1} max={50} label="Komisi (%)" value={defaultCommission} error={errors.commission_percent} required placeholder="10" />
+                            <DialogFooter className="gap-2">
+                                <DialogClose asChild>
+                                    <Button type="button" variant="secondary">
+                                        <X />
+                                        Batal
+                                    </Button>
+                                </DialogClose>
+                                <Button type="submit" disabled={processing}>
+                                    {processing ? <Spinner /> : <Save />}
+                                    Terapkan ke semua
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -100,14 +142,19 @@ const columns: ColumnDef<AdminAffiliateRow>[] = [
     },
 ];
 
-export default function AffiliatesIndex({ affiliates, filters, pageSizes }: AdminAffiliatesPageProps) {
-    const table = useListTable(index.url(), filters);
+export default function AffiliatesIndex({ affiliates, filters, pageSizes, defaultCommission, affiliateCount }: AdminAffiliatesPageProps) {
+    const table = useListTable(index.url(), filters, { only: ['affiliates', 'filters'] });
 
     return (
         <>
             <Head title="Afiliasi" />
             <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6">
-                <PageHeader title="Afiliasi" description="Setujui mitra dan atur komisi" breadcrumbs={[{ title: 'Afiliasi', href: index() }]} />
+                <PageHeader
+                    title="Afiliasi"
+                    description={`Setujui mitra dan atur komisi. Afiliasi baru mendapat ${defaultCommission}%.`}
+                    breadcrumbs={[{ title: 'Afiliasi', href: index() }]}
+                    actions={<CommissionForAllDialog defaultCommission={defaultCommission} affiliateCount={affiliateCount} />}
+                />
                 <section className={cn('flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5', ADMIN_FIELD_STYLES)}>
                     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_190px]">
                         <ListSearch value={table.search} onChange={table.handleSearch} label="Cari kode, nama, atau email" />

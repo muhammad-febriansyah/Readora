@@ -111,7 +111,7 @@ const columns: ColumnDef<AdminWithdrawalRow>[] = [
 ];
 
 export default function WithdrawalsIndex({ withdrawals, filters, pageSizes }: AdminWithdrawalsPageProps) {
-    const table = useListTable(withdrawalsRoute.url(), filters);
+    const table = useListTable(withdrawalsRoute.url(), filters, { only: ['withdrawals', 'filters'] });
 
     return (
         <>

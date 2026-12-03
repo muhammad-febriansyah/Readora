@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Books\QueueSummaryAudioAction;
 use App\Enums\AudioStatus;
 use App\Enums\ContentLocale;
-use App\Enums\SettingGroup;
 use App\Http\Controllers\Controller;
-use App\Jobs\GenerateSummaryAudio;
 use App\Models\Book;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
@@ -23,16 +22,12 @@ class SummaryAudioController extends Controller
     /**
      * Queue AI voice generation for one duration and language.
      */
-    public function store(Book $book, Summary $summary, ContentLocale $locale, SettingRepository $settings): RedirectResponse
+    public function store(Book $book, Summary $summary, ContentLocale $locale, SettingRepository $settings, QueueSummaryAudioAction $queueAudio): RedirectResponse
     {
         $translation = $this->translation($summary, $locale);
 
-        if (! $settings->group(SettingGroup::Ai)['voice_enabled']) {
-            throw ValidationException::withMessages(['audio' => 'Aktifkan voice AI dulu di Pengaturan Situs.']);
-        }
-
         if ($settings->openAiApiKey() === null) {
-            throw ValidationException::withMessages(['audio' => 'API key OpenAI belum diatur di Pengaturan Situs.']);
+            throw ValidationException::withMessages(['audio' => 'OPENAI_API_KEY belum diisi di file .env.']);
         }
 
         if (! $translation->chapters()->exists()) {
@@ -43,12 +38,7 @@ class SummaryAudioController extends Controller
             throw ValidationException::withMessages(['audio' => 'Voice sedang diproses.']);
         }
 
-        $translation->audio()->updateOrCreate([], [
-            'status' => AudioStatus::Pending,
-            'error_message' => null,
-        ]);
-
-        GenerateSummaryAudio::dispatch($translation);
+        $queueAudio->handle($translation);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Voice masuk antrean.']);
 

@@ -42,7 +42,12 @@ function listUrl(baseUrl: string, filters: ListFilters, page?: number): string {
     return queryString ? `${baseUrl}?${queryString}` : baseUrl;
 }
 
-export function useListTable<TFilters extends ListFilters>(baseUrl: string, filters: TFilters) {
+export type ListTableOptions = {
+    /** Props to reload on search, sort, filter, and page changes. Leave empty to reload every prop. */
+    only?: string[];
+};
+
+export function useListTable<TFilters extends ListFilters>(baseUrl: string, filters: TFilters, { only }: ListTableOptions = {}) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [isLoading, setIsLoading] = useState(false);
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,6 +67,7 @@ export function useListTable<TFilters extends ListFilters>(baseUrl: string, filt
         const visitId = latestVisit.current;
 
         router.get(listUrl(baseUrl, nextFilters, page), {}, {
+            ...(only ? { only } : {}),
             preserveState: true,
             preserveScroll: true,
             replace: true,

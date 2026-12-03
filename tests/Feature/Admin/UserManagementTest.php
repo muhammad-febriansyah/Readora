@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Models\UserLocation;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('non admins cannot manage users', function () {
@@ -67,4 +68,17 @@ test('deactivated users cannot stay logged in after entering the right password'
     $this->get(route('dashboard'))->assertRedirect(route('login'));
 
     $this->assertGuest();
+});
+
+test('the user page shows where the reader uses the app', function () {
+    $location = UserLocation::factory()->create(['city' => 'Kota Bandung', 'province' => 'Jawa Barat', 'country' => 'Indonesia']);
+    $withoutPlace = User::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(route('admin.users.show', $location->user))->assertInertia(fn (Assert $page) => $page
+        ->where('managedUser.location.city', 'Kota Bandung')
+        ->where('managedUser.location.province', 'Jawa Barat')
+        ->where('managedUser.location.country', 'Indonesia'));
+    $this->get(route('admin.users.show', $withoutPlace))->assertInertia(fn (Assert $page) => $page->where('managedUser.location', null));
 });

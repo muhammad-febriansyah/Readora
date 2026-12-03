@@ -64,7 +64,7 @@ function AddSubCategoryDialog({ category, locales }: { category: AdminCategory; 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button type="button" className="h-10 rounded-xl shadow-none">
+                <Button type="button" className="h-10 rounded-full shadow-none">
                     <Plus />
                     Tambah
                 </Button>

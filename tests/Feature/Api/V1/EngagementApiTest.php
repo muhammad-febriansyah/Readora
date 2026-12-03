@@ -8,6 +8,8 @@ use App\Models\BookComment;
 use App\Models\CommentReport;
 use App\Models\DeviceToken;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
@@ -57,6 +59,43 @@ test('members see announcements and can mark them read', function () {
     $this->postJson(route('api.v1.notifications.read', $announcement))->assertOk();
 
     $this->getJson(route('api.v1.notifications.index'))->assertJsonPath('data.0.is_read', true);
+});
+
+test('notifications say they are announcements and count the unread ones', function () {
+    $user = User::factory()->create(['created_at' => now()->subDay()]);
+    $read = Announcement::query()->create(['title' => ['id' => 'Lama'], 'body' => ['id' => 'Isi'], 'published_at' => now()->subHour()]);
+    Announcement::query()->create(['title' => ['id' => 'Baru'], 'body' => ['id' => 'Isi'], 'published_at' => now()]);
+    DB::table('announcement_reads')->insert(['announcement_id' => $read->id, 'user_id' => $user->id, 'read_at' => now()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.notifications.index'))
+        ->assertOk()
+        ->assertJsonPath('data.0.type', 'announcement')
+        ->assertJsonPath('data.1.type', 'announcement')
+        ->assertJsonPath('meta.unread_count', 1);
+});
+
+test('members can mark every notification they can see as read', function () {
+    $user = User::factory()->create(['created_at' => now()->subDay()]);
+    $other = User::factory()->create(['created_at' => now()->subDay()]);
+    $visible = collect(['Satu', 'Dua'])->map(fn (string $title): Announcement => Announcement::query()->create(['title' => ['id' => $title], 'body' => ['id' => 'Isi'], 'published_at' => now()]));
+    $beforeJoining = Announcement::query()->create(['title' => ['id' => 'Lama'], 'body' => ['id' => 'Isi'], 'published_at' => now()->subWeek()]);
+    $scheduled = Announcement::query()->create(['title' => ['id' => 'Nanti'], 'body' => ['id' => 'Isi'], 'published_at' => now()->addDay()]);
+    DB::table('announcement_reads')->insert(['announcement_id' => $visible[0]->id, 'user_id' => $user->id, 'read_at' => now()->subHour()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.notifications.read-all'))
+        ->assertOk()
+        ->assertExactJson(['data' => ['unread_count' => 0]]);
+
+    expect(DB::table('announcement_reads')->where('user_id', $user->id)->orderBy('announcement_id')->pluck('announcement_id')->all())->toBe($visible->pluck('id')->all())
+        ->and(DB::table('announcement_reads')->whereIn('announcement_id', [$beforeJoining->id, $scheduled->id])->exists())->toBeFalse()
+        ->and(DB::table('announcement_reads')->where('user_id', $other->id)->exists())->toBeFalse();
+    $this->getJson(route('api.v1.notifications.index'))->assertJsonPath('meta.unread_count', 0);
+});
+
+test('guests cannot mark notifications as read', function () {
+    $this->postJson(route('api.v1.notifications.read-all'))->assertUnauthorized();
 });
 
 test('admins can publish announcements', function () {
@@ -159,4 +198,76 @@ test('admins can moderate reported comments', function () {
 
     $this->post(route('admin.comments.toggle', $comment))->assertRedirect();
     expect($comment->refresh()->is_hidden)->toBeFalse()->and(CommentReport::query()->count())->toBe(0);
+});
+
+test('admins see the latest report reasons for each comment', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar buruk']);
+
+    foreach (['spam', 'kasar', 'menipu', 'promosi'] as $minutesAgo => $reason) {
+        $report = CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create(['name' => "Pelapor {$reason}"])->id, 'reason' => $reason]);
+        $report->forceFill(['created_at' => now()->subMinutes(10 - $minutesAgo)])->save();
+    }
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.comments.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('comments.data.0.reports_count', 4)
+            ->has('comments.data.0.reports', 3)
+            ->where('comments.data.0.reports.0.reason', 'promosi')
+            ->where('comments.data.0.reports.0.reporter', 'Pelapor promosi')
+            ->where('comments.data.0.reports.2.reason', 'kasar'));
+});
+
+test('admins can dismiss reports and keep the comment visible', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar wajar']);
+    CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'salah paham']);
+    $otherComment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Lain']);
+    CommentReport::query()->create(['book_comment_id' => $otherComment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'spam']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->delete(route('admin.comments.reports.destroy', $comment))
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.message', 'Laporan diabaikan.');
+
+    expect($comment->refresh()->is_hidden)->toBeFalse()
+        ->and($comment->reports()->count())->toBe(0)
+        ->and($otherComment->reports()->count())->toBe(1);
+});
+
+test('non admins cannot dismiss comment reports', function () {
+    $comment = BookComment::query()->create(['user_id' => User::factory()->create()->id, 'book_id' => publishedCommentBook()->id, 'body' => 'Komentar']);
+    CommentReport::query()->create(['book_comment_id' => $comment->id, 'user_id' => User::factory()->create()->id, 'reason' => 'spam']);
+
+    $this->actingAs(User::factory()->create())->delete(route('admin.comments.reports.destroy', $comment))->assertForbidden();
+
+    expect($comment->reports()->count())->toBe(1);
+});
+
+test('members only see the users they blocked', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Jakarta'));
+    $reader = User::factory()->create();
+    $blocked = User::factory()->create(['name' => 'Diblokir', 'email' => 'rahasia@example.test']);
+    $this->actingAs(User::factory()->create(), 'sanctum')->putJson(route('api.v1.blocks.store', $reader))->assertOk();
+
+    $this->actingAs($reader, 'sanctum')->putJson(route('api.v1.blocks.store', $blocked))->assertOk();
+
+    $this->getJson(route('api.v1.blocks.index'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0', ['id' => $blocked->id, 'name' => 'Diblokir', 'avatar_url' => null, 'blocked_at' => '2026-12-03T10:00:00+07:00'])
+        ->assertJsonPath('meta.total', 1);
+});
+
+test('guests cannot list blocked users', function () {
+    $this->getJson(route('api.v1.blocks.index'))->assertUnauthorized();
+});
+
+test('comments include the avatar of the author', function () {
+    $book = publishedCommentBook();
+    $author = User::factory()->create();
+    $author->forceFill(['avatar' => 'avatars/penulis.jpg'])->save();
+    BookComment::query()->create(['user_id' => $author->id, 'book_id' => $book->id, 'body' => 'Komentar']);
+
+    $this->getJson(route('api.v1.books.comments.index', $book->slug))
+        ->assertJsonPath('data.0.author.avatar_url', $author->avatar_url);
 });

@@ -18,8 +18,8 @@ export function RefundDecisionContent({ refund, decision, onDone }: { refund: Ad
             <DialogTitle>{isApproval ? 'Setujui refund?' : 'Tolak refund?'}</DialogTitle>
             <DialogDescription>
                 {isApproval
-                    ? `Transfer ${formatRupiah(refund.total)} secara manual dulu. Setelah disetujui, akses membership order ${refund.order_number} langsung dicabut.`
-                    : `Pengguna tetap punya akses dari order ${refund.order_number}.`}
+                    ? `Transfer ${formatRupiah(refund.total)} secara manual dulu. Setelah disetujui, akses atau token AI dari order ${refund.order_number} dicabut.`
+                    : `Akses atau token AI dari order ${refund.order_number} tetap milik pengguna.`}
             </DialogDescription>
             <Form {...formDefinition} options={{ preserveScroll: true }} onSuccess={onDone} className={cn('grid gap-4', ADMIN_FIELD_STYLES)}>
                 {({ processing, errors }) => (

@@ -53,13 +53,13 @@ trait ProfileValidationRules
     protected function contactMessages(): array
     {
         return [
-            'phone.regex' => 'Nomor telepon harus 8 sampai 15 angka, boleh diawali +.',
-            'address.max' => 'Alamat maksimal 500 karakter.',
-            'avatar.required' => 'Pilih foto dulu.',
-            'avatar.image' => 'Avatar harus berupa gambar.',
-            'avatar.mimes' => 'Avatar harus JPG, PNG, atau WebP.',
-            'avatar.max' => 'Ukuran avatar maksimal 2 MB.',
-            'avatar.dimensions' => 'Dimensi avatar maksimal 4096 x 4096 piksel.',
+            'phone.regex' => __('Nomor telepon harus 8 sampai 15 angka, boleh diawali +.'),
+            'address.max' => __('Alamat maksimal 500 karakter.'),
+            'avatar.required' => __('Pilih foto dulu.'),
+            'avatar.image' => __('Avatar harus berupa gambar.'),
+            'avatar.mimes' => __('Avatar harus JPG, PNG, atau WebP.'),
+            'avatar.max' => __('Ukuran avatar maksimal 2 MB.'),
+            'avatar.dimensions' => __('Dimensi avatar maksimal 4096 x 4096 piksel.'),
         ];
     }
 

@@ -52,7 +52,7 @@ export default function BannerForm({ banner, locales, placements }: AdminBannerF
                                 <ImageField key={`image-${banner?.image_url}`} name="image" label="Gambar" currentUrl={banner?.image_url ?? null} accept=".png,.jpg,.jpeg,.webp" error={errors.image} hint="PNG, JPG, atau WebP. Maksimal 2 MB." previewClassName="h-24 w-44" />
                             </div>
                             <div className="flex justify-end md:col-span-2">
-                                <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none">
+                                <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none">
                                     {processing ? <Spinner /> : <Save />}
                                     Simpan banner
                                 </Button>

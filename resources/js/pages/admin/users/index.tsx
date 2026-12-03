@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useInitials } from '@/hooks/use-initials';
 import { useListTable } from '@/hooks/use-list-table';
 import { ADMIN_FIELD_STYLES } from '@/lib/admin';
-import { ROLE_TONES } from '@/lib/badge-tones';
+import { ACCOUNT_STATUS_TONES, MEMBER_TONES, ROLE_TONES } from '@/lib/badge-tones';
 import { cn } from '@/lib/utils';
 import type { AdminUserRow, AdminUsersPageProps } from '@/types';
 
@@ -93,7 +93,7 @@ const columns: ColumnDef<AdminUserRow>[] = [
         id: 'state',
         header: 'Status',
         cell: ({ row: { original } }) => (
-            <Badge variant={original.is_active ? 'success' : 'danger'} className="rounded-full">
+            <Badge variant={ACCOUNT_STATUS_TONES[original.is_active ? 'active' : 'inactive']} className="rounded-full">
                 {original.is_active ? 'Aktif' : 'Nonaktif'}
             </Badge>
         ),
@@ -103,7 +103,7 @@ const columns: ColumnDef<AdminUserRow>[] = [
         header: 'Membership',
         meta: { headerClassName: 'hidden lg:table-cell', cellClassName: 'hidden lg:table-cell' },
         cell: ({ row: { original } }) => (
-            <Badge variant={original.has_active_membership ? 'success' : 'neutral'} className="rounded-full">
+            <Badge variant={MEMBER_TONES[original.has_active_membership ? 'member' : 'free']} className="rounded-full">
                 {original.has_active_membership ? 'Member' : 'Bukan member'}
             </Badge>
         ),
@@ -125,7 +125,7 @@ const columns: ColumnDef<AdminUserRow>[] = [
 ];
 
 export default function UsersIndex({ users, filters, pageSizes }: AdminUsersPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['users', 'filters'] });
 
     return (
         <>
@@ -137,7 +137,7 @@ export default function UsersIndex({ users, filters, pageSizes }: AdminUsersPage
                     description={`${users.total.toLocaleString('id-ID')} akun di sistem`}
                     breadcrumbs={[{ title: 'Pengguna', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create()}>
                                 <Plus />
                                 Tambah pengguna

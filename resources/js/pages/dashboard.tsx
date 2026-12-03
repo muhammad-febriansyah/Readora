@@ -1,6 +1,5 @@
 import { Deferred, Head, Link, usePage } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { LucideIcon } from 'lucide-react';
 import { AudioLines, BadgeCheck, BookOpen, BookOpenCheck, ChevronRight, FileText, LibraryBig, Plus, RotateCcw, Sparkles, Users, Wallet } from 'lucide-react';
 import { create, edit, index as booksIndex } from '@/actions/App/Http/Controllers/Admin/BookController';
 import { index as refundsIndex } from '@/actions/App/Http/Controllers/Admin/RefundRequestController';
@@ -9,6 +8,7 @@ import { StatusBadge } from '@/components/admin/status-badge';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,23 +19,6 @@ import type { DashboardOverview, DashboardRecentBook } from '@/types';
 
 const numberFormatter = new Intl.NumberFormat('id-ID');
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-
-function StatCard({ icon: Icon, label, value, displayValue, detail }: { icon: LucideIcon; label: string; value: number; displayValue?: string; detail: string }) {
-    return (
-        <Card className="gap-0 py-0">
-            <CardContent className="flex items-start gap-4 p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                    <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                    <p className="text-sm text-muted-foreground">{label}</p>
-                    <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">{displayValue ?? numberFormatter.format(value)}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
 
 const recentBookColumns: ColumnDef<DashboardRecentBook>[] = [
     {
@@ -155,7 +138,7 @@ function AdminDashboard({ overview }: { overview: DashboardOverview }) {
                         <AlertTitle className="text-accent-foreground">Voice AI belum siap</AlertTitle>
                         <AlertDescription>Isi API key OpenAI dan aktifkan voice untuk membuat audio ringkasan.</AlertDescription>
                     </div>
-                    <Button asChild size="sm" className="rounded-lg shadow-none">
+                    <Button asChild size="sm" className="rounded-full shadow-none">
                         <Link href={editSiteSettings('ai')}>
                             <Sparkles />
                             Atur AI
@@ -243,7 +226,7 @@ export default function Dashboard({ overview }: { overview?: DashboardOverview |
                     description={isAdmin ? 'Kondisi konten Readora saat ini.' : 'Selamat datang di Readora.'}
                     actions={
                         isAdmin ? (
-                            <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                            <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                                 <Link href={create()}>
                                     <Plus />
                                     Tambah buku

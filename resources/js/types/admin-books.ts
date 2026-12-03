@@ -1,3 +1,4 @@
+import type { AdminListFilters } from './admin-master';
 import type { BookTier, Paginated } from './book';
 import type { ContentLocale } from './settings';
 
@@ -74,8 +75,13 @@ export type AdminBookTranslation = {
     title: string;
     overview: string | null;
     learning_points: string;
-    author_bio: string | null;
+    target_readers: string;
     tags: string;
+};
+
+export type AdminRelatedPreview = {
+    locale: ContentLocale | null;
+    books: { id: number; title: string; author: string | null; cover_url: string | null }[];
 };
 
 export type AdminBook = {
@@ -95,6 +101,8 @@ export type AdminBook = {
     cover_url: string | null;
     translations: Partial<Record<ContentLocale, AdminBookTranslation>>;
     saved_locales: ContentLocale[];
+    has_published_summary: boolean;
+    author_profiles: { id: number; name: string; bios: Partial<Record<ContentLocale, string>> }[];
 };
 
 export type AdminSummaryCell = {
@@ -103,10 +111,17 @@ export type AdminSummaryCell = {
     audio_status: 'pending' | 'processing' | 'ready' | 'failed' | 'stale' | null;
 };
 
+export type AdminSummaryDraftCell = {
+    status: AdminSummaryDraft['status'];
+    is_running: boolean;
+    error_message: string | null;
+};
+
 export type AdminSummaryRow = {
     id: number;
     duration_minutes: number;
     translations: Partial<Record<ContentLocale, AdminSummaryCell>>;
+    drafts: Partial<Record<ContentLocale, AdminSummaryDraftCell>>;
 };
 
 export type AdminSummaryEditorProps = {
@@ -121,9 +136,105 @@ export type AdminSummaryEditorProps = {
         audio_duration: number | null;
         audio_in_progress: boolean;
         audio_url: string | null;
-        chapters: { title: string; content: string }[];
     };
+    /** The saved chapters, kept out of `translation` so the audio poll does not reload them. */
+    savedChapters: { title: string; content: string }[];
+    savedClosing: { key_points: string[]; reflection: string | null };
+    draft: AdminSummaryDraft | null;
+    aiReady: boolean;
+    writingStyles: { value: string; label: string }[];
+    defaultWritingStyle: string;
+    autoChapterCount: number;
+    chapterLimits: { min: number; max: number };
     wordsPerMinute: number;
     voiceRequired: boolean;
     voiceReady: boolean;
+};
+
+export type AdminSummaryDraft = {
+    status: 'queued' | 'generating' | 'ready' | 'applied' | 'failed';
+    is_running: boolean;
+    notes: string | null;
+    chapter_count: number | null;
+    style: string | null;
+    chapters: { title: string; content: string }[];
+    key_points: string[];
+    reflection: string | null;
+    knowledge: AiKnowledge | null;
+    claims: string[];
+    flagged_phrases: string[];
+    profile: AiBookProfile | null;
+    error_message: string | null;
+    updated_at: string | null;
+};
+
+export type AiKnowledge = 'high' | 'medium' | 'low';
+
+/** What the AI said it knows about a book before writing its summaries. */
+export type AiBookProfile = {
+    knowledge: AiKnowledge;
+    book_type: string;
+    thesis: string;
+    structure: { part: string; idea: string }[];
+    key_concepts: { term: string; meaning: string }[];
+    author_examples: string[];
+    famous_quotes: string[];
+    uncertain: string[];
+};
+
+export type AdminBookSetupProps = {
+    book: { id: number; title: string; cover_url: string | null; author: string | null };
+    locales: { value: ContentLocale; label: string; title: string | null; voice: string | null; style: string | null; default_voice: string }[];
+    durationOptions: number[];
+    existingDurations: number[];
+    wordsPerMinute: number;
+    aiReady: boolean;
+    voiceReady: boolean;
+    writingStyles: { value: string; label: string }[];
+    defaultWritingStyle: string;
+    chapterLimits: { min: number; max: number; min_words: number };
+    depths: { value: string; label: string; words: number }[];
+    narrationVoices: { value: string; label: string; description: string }[];
+    narrationStyles: { value: string; label: string }[];
+};
+
+export type AdminSummaryLibraryRow = {
+    id: number;
+    book: { id: number; title: string; author: string | null; cover_url: string | null; status: 'draft' | 'published' };
+    summary_id: number;
+    duration_minutes: number;
+    locale: { value: ContentLocale; label: string };
+    status: 'draft' | 'published';
+    word_count: number;
+    audio_status: AdminSummaryCell['audio_status'];
+    audio_in_progress: boolean;
+    draft: { status: AdminSummaryDraft['status']; is_running: boolean } | null;
+    updated_at: string | null;
+};
+
+export type AdminBookWithoutSummaryRow = {
+    id: number;
+    title: string;
+    author: string | null;
+    cover_url: string | null;
+    status: 'draft' | 'published';
+    has_translation: boolean;
+    ai_running: boolean;
+};
+
+export type AdminSummaryLibraryProps = {
+    filters: AdminListFilters & {
+        view: 'summaries' | 'missing';
+        status: 'draft' | 'published' | null;
+        locale: ContentLocale | null;
+        duration: number | string | null;
+        voice: string | null;
+    };
+    pageSizes: number[];
+    counts: { total: number; published: number; draft: number; voice_ready: number; missing_books: number };
+    durations: number[];
+    voiceReady: boolean;
+    categories: { value: string; label: string }[];
+    summaries: Paginated<AdminSummaryLibraryRow> | null;
+    books: Paginated<AdminBookWithoutSummaryRow> | null;
 };

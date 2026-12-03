@@ -7,6 +7,8 @@ use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
+use App\Notifications\NewDeviceSignInNotification;
+use App\Services\Auth\GoogleIdTokenVerifier;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -30,13 +32,16 @@ class AuthController extends Controller
      */
     public function register(Request $request, CreateNewUser $createUser): JsonResponse
     {
-        $request->validate(['device_name' => ['required', 'string', 'max:100']]);
+        $device = $request->validate([
+            'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
+        ]);
 
         $user = $createUser->create($request->only(['name', 'email', 'password', 'password_confirmation']));
 
         event(new Registered($user));
 
-        return $this->tokenResponse($user, $request->string('device_name')->toString(), 201);
+        return $this->tokenResponse($user, $device['device_name'], $device['device_id'] ?? null, 201);
     }
 
     /**
@@ -48,6 +53,7 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
             'code' => ['nullable', 'string', 'max:10'],
             'recovery_code' => ['nullable', 'string', 'max:64'],
         ]);
@@ -55,18 +61,84 @@ class AuthController extends Controller
         $user = User::query()->where('email', Str::lower($credentials['email']))->first();
 
         if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+            throw ValidationException::withMessages(['email' => __('Email atau kata sandi salah.')]);
         }
 
         if (! $user->isActive()) {
-            return response()->json(['message' => 'Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.'], 403);
+            return response()->json(['message' => __('Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.')], 403);
+        }
+
+        if ($this->isSignedInElsewhere($user, $credentials['device_id'] ?? null)) {
+            return response()->json([
+                'message' => __('Akun ini sedang dipakai di perangkat lain. Keluar dulu dari perangkat itu, atau atur ulang kata sandi untuk mengeluarkan semua perangkat.'),
+                'code' => 'signed_in_elsewhere',
+            ], 409);
         }
 
         if ($user->hasEnabledTwoFactorAuthentication()) {
             $this->verifyTwoFactor($user, $credentials['code'] ?? null, $credentials['recovery_code'] ?? null, $twoFactor);
         }
 
-        return $this->tokenResponse($user, $credentials['device_name']);
+        return $this->tokenResponse($user, $credentials['device_name'], $credentials['device_id'] ?? null);
+    }
+
+    /**
+     * Sign in or register with a Google account. Google has already verified the email, so a new
+     * account starts verified, and an account with the same email signs in. Accounts protected by
+     * two-factor authentication keep signing in with their password and code.
+     */
+    public function google(Request $request, GoogleIdTokenVerifier $verifier): JsonResponse
+    {
+        $input = $request->validate([
+            'id_token' => ['required', 'string', 'max:4096'],
+            'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'max:64'],
+        ]);
+
+        $account = $verifier->verify($input['id_token']);
+
+        if ($account === null) {
+            throw ValidationException::withMessages(['id_token' => __('Masuk dengan Google gagal. Coba lagi.')]);
+        }
+
+        $user = User::query()->where('email', $account['email'])->first();
+
+        if ($user === null) {
+            $user = User::query()->forceCreate([
+                'name' => Str::limit($account['name'] ?? Str::before($account['email'], '@'), 255, ''),
+                'email' => $account['email'],
+                'password' => Str::random(64),
+                'email_verified_at' => now(),
+            ]);
+
+            event(new Registered($user));
+
+            return $this->tokenResponse($user, $input['device_name'], $input['device_id'] ?? null, 201);
+        }
+
+        if (! $user->isActive()) {
+            return response()->json(['message' => __('Akun kamu dinonaktifkan. Hubungi admin untuk bantuan.')], 403);
+        }
+
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            return response()->json([
+                'message' => __('Akun ini memakai verifikasi dua langkah. Masuk dengan email, kata sandi, dan kodenya.'),
+                'code' => 'two_factor_required',
+            ], 409);
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            $this->claimUnverifiedAccount($user);
+        }
+
+        if ($this->isSignedInElsewhere($user, $input['device_id'] ?? null)) {
+            return response()->json([
+                'message' => __('Akun ini sedang dipakai di perangkat lain. Keluar dulu dari perangkat itu, atau atur ulang kata sandi untuk mengeluarkan semua perangkat.'),
+                'code' => 'signed_in_elsewhere',
+            ], 409);
+        }
+
+        return $this->tokenResponse($user, $input['device_name'], $input['device_id'] ?? null);
     }
 
     /**
@@ -76,7 +148,7 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
 
-        return response()->json(['message' => 'Berhasil keluar.']);
+        return response()->json(['message' => __('Berhasil keluar.')]);
     }
 
     /**
@@ -88,7 +160,7 @@ class AuthController extends Controller
 
         Password::sendResetLink($request->only('email'));
 
-        return response()->json(['message' => 'Kalau email terdaftar, tautan atur ulang sudah dikirim.']);
+        return response()->json(['message' => __('Kalau email terdaftar, tautan atur ulang sudah dikirim.')]);
     }
 
     /**
@@ -113,10 +185,10 @@ class AuthController extends Controller
         );
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => 'Tautan atur ulang tidak valid atau kedaluwarsa.']);
+            throw ValidationException::withMessages(['email' => __('Tautan atur ulang tidak valid atau kedaluwarsa.')]);
         }
 
-        return response()->json(['message' => 'Kata sandi berhasil diubah.']);
+        return response()->json(['message' => __('Kata sandi berhasil diubah.')]);
     }
 
     /**
@@ -128,7 +200,7 @@ class AuthController extends Controller
             $request->user()->sendEmailVerificationNotification();
         }
 
-        return response()->json(['message' => 'Tautan verifikasi dikirim bila email belum terverifikasi.']);
+        return response()->json(['message' => __('Tautan verifikasi dikirim bila email belum terverifikasi.')]);
     }
 
     /**
@@ -166,12 +238,57 @@ class AuthController extends Controller
             }
         }
 
-        throw ValidationException::withMessages(['code' => 'Kode autentikasi dua faktor wajib dan harus benar.']);
+        throw ValidationException::withMessages(['code' => __('Kode autentikasi dua faktor wajib dan harus benar.')]);
     }
 
-    private function tokenResponse(User $user, string $deviceName, int $status = 200): JsonResponse
+    /**
+     * Someone may have registered this email without owning it. Google proves the owner, so the
+     * password they chose stops working and their devices are signed out before the owner signs in.
+     */
+    private function claimUnverifiedAccount(User $user): void
     {
+        $user->forceFill(['password' => Str::random(64), 'remember_token' => Str::random(60), 'email_verified_at' => now()])->save();
+        $user->tokens()->delete();
+
+        event(new Verified($user));
+    }
+
+    /**
+     * An account may be signed in on one device. Tokens of this same install are
+     * replaced, so a phone that lost its token can sign in again; expired ones no
+     * longer count.
+     */
+    private function isSignedInElsewhere(User $user, ?string $deviceId): bool
+    {
+        $user->tokens()->where('expires_at', '<=', now())->delete();
+
+        if ($deviceId !== null) {
+            $user->tokens()->where('device_id', $deviceId)->delete();
+        }
+
+        return $user->tokens()->exists();
+    }
+
+    /**
+     * Remember the app language and the device of this sign-in, and warn the reader by email when the
+     * account signs in on a device it has not used before. Apps that send no device id are not compared.
+     */
+    private function rememberDevice(User $user, string $deviceName, ?string $deviceId): void
+    {
+        $isNewDevice = $deviceId !== null && $user->last_device_id !== null && $user->last_device_id !== $deviceId;
+
+        $user->forceFill(['locale' => app()->getLocale(), 'last_device_id' => $deviceId ?? $user->last_device_id])->save();
+
+        if ($isNewDevice) {
+            $user->notify(new NewDeviceSignInNotification($deviceName, now()));
+        }
+    }
+
+    private function tokenResponse(User $user, string $deviceName, ?string $deviceId, int $status = 200): JsonResponse
+    {
+        $this->rememberDevice($user, $deviceName, $deviceId);
         $token = $user->createToken($deviceName, ['*'], now()->addDays(self::TOKEN_LIFETIME_DAYS));
+        $token->accessToken->forceFill(['device_id' => $deviceId])->save();
 
         return response()->json([
             'token' => $token->plainTextToken,

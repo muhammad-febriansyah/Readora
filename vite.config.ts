@@ -4,7 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { google } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -13,7 +13,7 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
             fonts: [
-                bunny('Plus Jakarta Sans', {
+                google('Poppins', {
                     weights: [400, 500, 600, 700],
                     styles: ['normal', 'italic'],
                     preload: [
@@ -22,6 +22,12 @@ export default defineConfig({
                         { weight: 600, style: 'normal' },
                         { weight: 700, style: 'normal' },
                     ],
+                }),
+                // Long-form reading font for blog articles, only downloaded on pages that use it.
+                google('Literata', {
+                    weights: [400, 600],
+                    styles: ['normal', 'italic'],
+                    preload: false,
                 }),
             ],
         }),

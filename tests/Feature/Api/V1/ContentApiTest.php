@@ -4,16 +4,20 @@ use App\Enums\AudioStatus;
 use App\Enums\BookAccessLevel;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Enums\SettingGroup;
 use App\Models\Author;
+use App\Models\AuthorTranslation;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Category;
 use App\Models\Membership;
+use App\Models\SubCategory;
 use App\Models\Summary;
 use App\Models\SummaryAudio;
 use App\Models\SummaryChapter;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use App\Repositories\SettingRepository;
 use App\Services\Speech\SummaryAudioStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -178,4 +182,152 @@ test('audio links require a signature and current access', function () {
     $membership->update(['status' => 'revoked']);
 
     $this->get($signedUrl)->assertNotFound();
+});
+
+test('book details include target readers in the language', function () {
+    [$book] = publishedBook();
+    $book->translations()->where('locale', 'id')->update(['target_readers' => json_encode(['Ingin konsisten', 'Sering menunda'])]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonPath('data.target_readers', ['Ingin konsisten', 'Sering menunda']);
+});
+
+test('related books are chosen automatically by author, sub-category, category and popularity', function () {
+    $category = Category::factory()->create();
+    $subCategory = SubCategory::factory()->for($category)->create();
+    [$book] = publishedBook();
+    $book->update(['category_id' => $category->id, 'sub_category_id' => $subCategory->id]);
+    $author = $book->authors()->first();
+
+    [$sameAuthor] = publishedBook();
+    $sameAuthor->update(['category_id' => Category::factory()->create()->id]);
+    $sameAuthor->authors()->sync([$author->id => ['position' => 0]]);
+    [$sameSubCategory] = publishedBook();
+    $sameSubCategory->update(['category_id' => $category->id, 'sub_category_id' => $subCategory->id]);
+    [$popular] = publishedBook();
+    $popular->update(['category_id' => $category->id, 'is_popular' => true]);
+    [$plain] = publishedBook();
+    $plain->update(['category_id' => $category->id, 'rating_count' => 10]);
+    [$elsewhere] = publishedBook();
+    $elsewhere->update(['category_id' => Category::factory()->create()->id]);
+    [$english] = publishedBook(locale: ContentLocale::English);
+    $english->update(['category_id' => $category->id]);
+    Book::factory()->create(['status' => BookStatus::Draft, 'category_id' => $category->id]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonCount(4, 'data.related_books')
+        ->assertJsonPath('data.related_books.0.slug', $sameAuthor->slug)
+        ->assertJsonPath('data.related_books.1.slug', $sameSubCategory->slug)
+        ->assertJsonPath('data.related_books.2.slug', $popular->slug)
+        ->assertJsonPath('data.related_books.3.slug', $plain->slug);
+});
+
+test('related books are capped at six', function () {
+    [$book] = publishedBook();
+
+    foreach (range(1, 7) as $ignored) {
+        publishedBook()[0]->update(['category_id' => $book->category_id]);
+    }
+
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(6, 'data.related_books');
+});
+
+test('book details take the author bio from the author profile in the language', function () {
+    [$book] = publishedBook();
+    $author = $book->authors()->first();
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::English, 'bio' => 'English bio']);
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::Indonesian, 'bio' => 'Bio Indonesia']);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))
+        ->assertOk()
+        ->assertJsonPath('data.author_bio', 'Bio Indonesia')
+        ->assertJsonPath('data.author_profiles.0.bio', 'Bio Indonesia');
+});
+
+test('cached category counts include a book as soon as it is published', function () {
+    $category = Category::factory()->create();
+    [$first] = publishedBook();
+    $first->update(['category_id' => $category->id]);
+    $this->getJson(route('api.v1.categories.index'))->assertJsonPath('data.0.books_count', 1);
+
+    [$second] = publishedBook();
+    $second->update(['category_id' => $category->id]);
+
+    $this->getJson(route('api.v1.categories.index'))->assertJsonPath('data.0.books_count', 2);
+});
+
+test('cached related books drop a book as soon as it is unpublished', function () {
+    $category = Category::factory()->create();
+    [$book] = publishedBook();
+    [$related] = publishedBook();
+    $book->update(['category_id' => $category->id]);
+    $related->update(['category_id' => $category->id]);
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonPath('data.related_books.0.slug', $related->slug);
+
+    $related->update(['status' => BookStatus::Draft]);
+
+    $this->getJson(route('api.v1.books.show', $book->slug))->assertJsonCount(0, 'data.related_books');
+});
+
+test('key points are shown to everyone but the closing reflection only to full readers', function () {
+    [$book, $summary, $translation] = publishedBook();
+    $translation->update(['key_points' => ['Fokus ke <em>sistem</em>.'], 'reflection' => '<p>Apa yang akan kamu ubah?</p>']);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$book->slug, $summary]))
+        ->assertJsonPath('data.key_points', ['Fokus ke <em>sistem</em>.'])
+        ->assertJsonPath('data.reflection', null);
+
+    $user = User::factory()->create();
+    Membership::factory()->for($user)->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.books.summaries.show', [$book->slug, $summary]))
+        ->assertJsonPath('data.reflection', '<p>Apa yang akan kamu ubah?</p>')
+        ->assertJsonPath('data.reflection_text', 'Apa yang akan kamu ubah?');
+});
+
+test('settings tell the app which versions are still supported', function () {
+    config([
+        'readora.app.android' => ['minimum_version' => '1.2.0', 'store_url' => 'https://play.google.com/store/apps/details?id=test'],
+        'readora.app.ios.minimum_version' => '1.3.0',
+        'readora.app.ios.latest_version' => '1.4.0',
+    ]);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertJsonPath('data.app.android.minimum_version', '1.2.0')
+        ->assertJsonMissingPath('data.app.android.latest_version')
+        ->assertJsonPath('data.app.android.store_url', 'https://play.google.com/store/apps/details?id=test')
+        ->assertJsonPath('data.app.ios.minimum_version', '1.3.0')
+        ->assertJsonPath('data.app.ios.latest_version', '1.4.0');
+});
+
+test('settings give the app the site identity an admin saved', function () {
+    $settings = app(SettingRepository::class);
+    $settings->save(SettingGroup::General, ['site_name' => 'Readora Baru', 'tagline' => 'Baca lebih cepat']);
+    $settings->save(SettingGroup::Contact, ['email' => 'halo@readora.test', 'whatsapp' => '+628123456789']);
+    $settings->save(SettingGroup::Branding, ['logo' => 'branding/logo.png']);
+    $settings->save(SettingGroup::Social, ['instagram' => 'https://instagram.com/readora']);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Readora Baru')
+        ->assertJsonPath('data.tagline', 'Baca lebih cepat')
+        ->assertJsonPath('data.logo_url', Storage::disk('public')->url('branding/logo.png'))
+        ->assertJsonPath('data.contact.email', 'halo@readora.test')
+        ->assertJsonPath('data.contact.whatsapp', '+628123456789')
+        ->assertJsonPath('data.social.instagram', 'https://instagram.com/readora')
+        ->assertJsonMissingPath('data.social.whatsapp');
+});
+
+test('settings never expose the AI configuration', function () {
+    config(['services.openai.key' => 'sk-rahasia']);
+
+    $this->getJson(route('api.v1.settings'))
+        ->assertOk()
+        ->assertDontSee('sk-rahasia')
+        ->assertDontSee('openai')
+        ->assertDontSee('tts_model');
 });

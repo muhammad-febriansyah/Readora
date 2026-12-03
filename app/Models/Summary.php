@@ -33,6 +33,16 @@ class Summary extends Model
     }
 
     /**
+     * AI drafts per language that are waiting to be reviewed or applied.
+     *
+     * @return HasMany<SummaryDraft, $this>
+     */
+    public function drafts(): HasMany
+    {
+        return $this->hasMany(SummaryDraft::class);
+    }
+
+    /**
      * @return HasMany<SummaryTranslation, $this>
      */
     public function translations(): HasMany

@@ -3,14 +3,14 @@
 namespace App\Services;
 
 use App\Enums\BookAccessLevel;
-use App\Enums\BookStatus;
-use App\Enums\SummaryStatus;
 use App\Models\Book;
 use App\Models\SummaryChapter;
 use App\Models\User;
 
 class ContentAccess
 {
+    public function __construct(private ReadableBooks $readableBooks) {}
+
     /**
      * Whether this reader may open the full text and audio of a book.
      */
@@ -37,7 +37,7 @@ class ContentAccess
         $translation = $chapter->translation;
         $book = $translation->summary->book;
 
-        if ($translation->status !== SummaryStatus::Published || $book->status !== BookStatus::Published) {
+        if (! $this->readableBooks->isOpenTranslation($translation) || ! $this->readableBooks->canOpen($book)) {
             return false;
         }
 

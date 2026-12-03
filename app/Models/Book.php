@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -37,6 +38,8 @@ use Illuminate\Support\Facades\Storage;
  * @property BookAccessLevel $access_level
  * @property Carbon|null $source_created_at
  * @property Carbon|null $managed_at
+ * @property array<string, mixed>|null $ai_profile What the AI knows about this book, reused by every summary draft.
+ * @property string|null $ai_profile_signature
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Category $category
@@ -66,6 +69,11 @@ class Book extends Model
     /** @use HasFactory<BookFactory> */
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::deleting(fn (Book $book) => CommentPhoto::deleteFilesOf(CommentPhoto::query()->whereHas('comment', fn ($query) => $query->where('book_id', $book->id))));
+    }
+
     /**
      * @return BelongsTo<Category, $this>
      */
@@ -88,6 +96,26 @@ class Book extends Model
     public function authors(): BelongsToMany
     {
         return $this->belongsToMany(Author::class)->withPivot('position')->withTimestamps()->orderByPivot('position');
+    }
+
+    /**
+     * Summary versions (duration × language) of this book.
+     *
+     * @return HasManyThrough<SummaryTranslation, Summary, $this>
+     */
+    public function summaryTranslations(): HasManyThrough
+    {
+        return $this->hasManyThrough(SummaryTranslation::class, Summary::class);
+    }
+
+    /**
+     * AI drafts for any duration of this book.
+     *
+     * @return HasManyThrough<SummaryDraft, Summary, $this>
+     */
+    public function summaryDrafts(): HasManyThrough
+    {
+        return $this->hasManyThrough(SummaryDraft::class, Summary::class);
     }
 
     /**
@@ -153,6 +181,7 @@ class Book extends Model
             'access_level' => BookAccessLevel::class,
             'source_created_at' => 'datetime',
             'managed_at' => 'datetime',
+            'ai_profile' => 'array',
         ];
     }
 }

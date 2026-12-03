@@ -3,6 +3,8 @@
 use App\Enums\BookAccessLevel;
 use App\Enums\BookStatus;
 use App\Enums\ContentLocale;
+use App\Enums\SummaryReportCategory;
+use App\Enums\SummaryReportStatus;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use App\Models\Highlight;
@@ -13,6 +15,7 @@ use App\Models\ReadingStreak;
 use App\Models\SavedBook;
 use App\Models\Summary;
 use App\Models\SummaryChapter;
+use App\Models\SummaryReport;
 use App\Models\SummaryTranslation;
 use App\Models\User;
 
@@ -43,7 +46,7 @@ function memberUser(): User
 
 test('guests cannot use reading endpoints', function (string $routeName) {
     $this->getJson(route($routeName))->assertUnauthorized();
-})->with(['api.v1.library.continue', 'api.v1.library.saved', 'api.v1.streak', 'api.v1.highlights.index', 'api.v1.notes.index']);
+})->with(['api.v1.library.continue', 'api.v1.library.completed', 'api.v1.library.saved', 'api.v1.streak', 'api.v1.highlights.index', 'api.v1.notes.index']);
 
 test('members can save progress and continue reading', function () {
     $content = readableSummary();
@@ -204,3 +207,152 @@ test('members can write, update, and delete notes', function () {
 
     expect(Note::query()->count())->toBe(0);
 });
+
+test('readers can report a mistake in the summary version they read', function () {
+    $content = readableSummary(BookAccessLevel::Free);
+    $reader = User::factory()->create();
+
+    $this->actingAs($reader, 'sanctum')
+        ->postJson(route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]), [
+            'category' => 'typo',
+            'chapter_id' => $content['second']->id,
+            'message' => '  Ada salah ketik di paragraf kedua.  ',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('message', 'Laporan diterima. Terima kasih sudah membantu.');
+
+    $report = SummaryReport::query()->sole();
+
+    expect($report->summary_translation_id)->toBe($content['translation']->id)
+        ->and($report->summary_chapter_id)->toBe($content['second']->id)
+        ->and($report->user_id)->toBe($reader->id)
+        ->and($report->category)->toBe(SummaryReportCategory::Typo)
+        ->and($report->message)->toBe('Ada salah ketik di paragraf kedua.')
+        ->and($report->status)->toBe(SummaryReportStatus::Open);
+});
+
+test('repeating the same open summary report does not create duplicates', function () {
+    $content = readableSummary();
+    $this->actingAs(User::factory()->create(), 'sanctum');
+    $url = route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]);
+
+    $this->postJson($url, ['category' => 'audio'])->assertCreated();
+    $this->postJson($url, ['category' => 'audio'])->assertOk();
+
+    expect(SummaryReport::query()->count())->toBe(1);
+});
+
+test('summary reports are validated', function (array $payload, string $field, string $message) {
+    $content = readableSummary();
+    $otherChapter = readableSummary()['first'];
+
+    $payload = array_map(fn (mixed $value) => $value === 'other-chapter' ? $otherChapter->id : $value, $payload);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]), $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field => $message]);
+})->with([
+    'missing category' => [[], 'category', 'Kolom kategori wajib diisi.'],
+    'unknown category' => [['category' => 'hoax'], 'category', 'Pilih kategori laporan yang tersedia.'],
+    'other needs a message' => [['category' => 'other'], 'message', 'Tulis pesan untuk laporan kategori Lainnya.'],
+    'chapter from another summary' => [['category' => 'typo', 'chapter_id' => 'other-chapter'], 'chapter_id', 'Bab tidak ditemukan di ringkasan ini.'],
+]);
+
+test('summary reports need a signed in reader and a published version', function () {
+    $content = readableSummary();
+    $url = route('api.v1.books.summaries.reports.store', [$content['book']->slug, $content['summary']]);
+
+    $this->postJson($url, ['category' => 'typo'])->assertUnauthorized();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->withHeader('Accept-Language', 'en')
+        ->postJson($url, ['category' => 'typo'])
+        ->assertNotFound();
+
+    expect(SummaryReport::query()->count())->toBe(0);
+});
+
+test('rich chapters are served with a plain text version that highlight offsets refer to', function () {
+    $content = readableSummary(BookAccessLevel::Free);
+    $content['first']->update(['content' => '<p>Kebiasaan <strong>kecil</strong> &amp; konsisten.</p><p>Paragraf dua.</p>']);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertOk()
+        ->assertJsonPath('data.chapters.0.content', '<p>Kebiasaan <strong>kecil</strong> &amp; konsisten.</p><p>Paragraf dua.</p>')
+        ->assertJsonPath('data.chapters.0.content_text', "Kebiasaan kecil & konsisten.\n\nParagraf dua.");
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->postJson(route('api.v1.highlights.store'), ['chapter_id' => $content['first']->id, 'start_offset' => 10, 'end_offset' => 27])
+        ->assertCreated()
+        ->assertJsonPath('data.quote', 'kecil & konsisten');
+});
+
+test('completed summaries are listed latest first without other members or unfinished ones', function () {
+    [$older, $newer, $unfinished] = [readableSummary(), readableSummary(), readableSummary()];
+    $user = memberUser();
+
+    foreach ([[$older, now()->subDay()], [$newer, now()], [$unfinished, null]] as [$content, $completedAt]) {
+        ReadingProgress::query()->create(['user_id' => $user->id, 'summary_translation_id' => $content['translation']->id, 'completed_at' => $completedAt, 'last_read_at' => now()]);
+    }
+
+    ReadingProgress::query()->create(['user_id' => memberUser()->id, 'summary_translation_id' => $unfinished['translation']->id, 'completed_at' => now(), 'last_read_at' => now()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.library.completed'))
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.book.slug', $newer['book']->slug)
+        ->assertJsonPath('data.1.book.slug', $older['book']->slug)
+        ->assertJsonPath('data.0.is_completed', true)
+        ->assertJsonPath('meta.total', 2);
+});
+
+test('completed summaries of unpublished books are not listed', function () {
+    $content = readableSummary();
+    $user = memberUser();
+    ReadingProgress::query()->create(['user_id' => $user->id, 'summary_translation_id' => $content['translation']->id, 'completed_at' => now(), 'last_read_at' => now()]);
+    $content['book']->update(['status' => BookStatus::Draft]);
+
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.library.completed'))->assertOk()->assertJsonCount(0, 'data');
+});
+
+test('book and summary details include the reader own saved state and progress', function () {
+    $content = readableSummary();
+    $reader = memberUser();
+    SavedBook::query()->create(['user_id' => $reader->id, 'book_id' => $content['book']->id]);
+    ReadingProgress::query()->create(['user_id' => $reader->id, 'summary_translation_id' => $content['translation']->id, 'summary_chapter_id' => $content['second']->id, 'last_audio_second' => 95, 'progress_percent' => 40, 'last_read_at' => now()]);
+
+    $this->actingAs($reader, 'sanctum')
+        ->getJson(route('api.v1.books.show', $content['book']->slug))
+        ->assertJsonPath('data.is_saved', true)
+        ->assertJsonPath('data.summaries.0.progress.percent', 40);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertJsonPath('data.progress.chapter_id', $content['second']->id)
+        ->assertJsonPath('data.progress.audio_second', 95)
+        ->assertJsonPath('data.progress.is_completed', false);
+});
+
+test('book and summary details never show the saved state or progress of someone else', function (?Closure $reader) {
+    $content = readableSummary();
+    $owner = memberUser();
+    SavedBook::query()->create(['user_id' => $owner->id, 'book_id' => $content['book']->id]);
+    ReadingProgress::query()->create(['user_id' => $owner->id, 'summary_translation_id' => $content['translation']->id, 'progress_percent' => 40, 'last_read_at' => now()]);
+
+    if ($reader !== null) {
+        $this->actingAs($reader(), 'sanctum');
+    }
+
+    $this->getJson(route('api.v1.books.show', $content['book']->slug))
+        ->assertOk()
+        ->assertJsonPath('data.is_saved', false)
+        ->assertJsonPath('data.summaries.0.progress', null);
+
+    $this->getJson(route('api.v1.books.summaries.show', [$content['book']->slug, $content['summary']]))
+        ->assertOk()
+        ->assertJsonPath('data.progress', null);
+})->with([
+    'guest' => [null],
+    'another member' => [fn (): User => memberUser()],
+]);

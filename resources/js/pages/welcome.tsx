@@ -5,8 +5,11 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { dashboard, home, login, register } from '@/routes';
+import { catalog, dashboard, login, register } from '@/routes';
 import type { Book, BookCategory, Paginated } from '@/types';
+
+/** Props that change with the search, category, and page. The category list and total stay as loaded. */
+const CATALOG_PROPS = ['books', 'filters'];
 
 type CatalogFilters = {
     search: string | null;
@@ -46,7 +49,7 @@ function catalogUrl(filters: Partial<CatalogFilters> & { page?: number }): strin
         query.page = filters.page;
     }
 
-    return home.url({ query });
+    return catalog.url({ query });
 }
 
 export default function Welcome({ books, categories, totalBooks, filters }: WelcomeProps) {
@@ -72,7 +75,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
             router.get(
                 catalogUrl({ search: value.trim() || null, category: filters.category }),
                 {},
-                { preserveState: true, preserveScroll: true, replace: true },
+                { only: CATALOG_PROPS, preserveState: true, preserveScroll: true, replace: true },
             );
         }, 300);
     }
@@ -85,7 +88,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
             <div className="min-h-screen bg-background text-foreground">
                 <header className="sticky top-0 z-20 bg-card/90 backdrop-blur">
                     <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                        <Link href={home()} className="flex items-center gap-2.5">
+                        <Link href={catalog()} className="flex items-center gap-2.5">
                             {site.logo_url ? (
                                 <img src={site.logo_url} alt="" className="size-9 rounded-lg object-contain" />
                             ) : (
@@ -99,7 +102,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                             {auth.user ? (
                                 <Link
                                     href={dashboard()}
-                                    className="rounded-md border border-border px-4 py-1.5 font-medium transition-colors hover:bg-accent"
+                                    className="rounded-full border border-border px-4 py-1.5 font-medium transition-colors hover:bg-accent"
                                 >
                                     Dasbor
                                 </Link>
@@ -107,13 +110,13 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                                 <>
                                     <Link
                                         href={login()}
-                                        className="rounded-md px-4 py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                        className="rounded-full px-4 py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
                                     >
                                         Masuk
                                     </Link>
                                     <Link
                                         href={register()}
-                                        className="rounded-md bg-primary px-4 py-1.5 font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                                        className="rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground transition-opacity hover:opacity-90"
                                     >
                                         Daftar
                                     </Link>
@@ -139,7 +142,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                                 onChange={(event) => handleSearchChange(event.target.value)}
                                 placeholder="Cari judul atau penulis…"
                                 aria-label="Cari judul atau penulis"
-                                className="h-11 rounded-xl border-0 bg-card pl-9 text-base shadow-none"
+                                className="h-11 rounded-full border-0 bg-card pl-9 text-base shadow-none"
                             />
                         </div>
                     </section>
@@ -171,7 +174,7 @@ export default function Welcome({ books, categories, totalBooks, filters }: Welc
                         </p>
                         {hasFilters && (
                             <Link
-                                href={home()}
+                                href={catalog()}
                                 onClick={() => setSearch('')}
                                 className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
                             >
@@ -224,6 +227,7 @@ function CategoryChip({ label, count, href, active }: { label: string; count?: n
     return (
         <Link
             href={href}
+            only={CATALOG_PROPS}
             preserveScroll
             className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors',
@@ -250,7 +254,7 @@ function PageLink({ href, label, children }: { href: string | null; label: strin
     }
 
     return (
-        <Link href={href} aria-label={label} className={cn(className, 'transition-colors hover:bg-accent hover:text-accent-foreground')}>
+        <Link href={href} only={CATALOG_PROPS} aria-label={label} className={cn(className, 'transition-colors hover:bg-accent hover:text-accent-foreground')}>
             {children}
         </Link>
     );

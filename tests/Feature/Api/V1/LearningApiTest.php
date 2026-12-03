@@ -1,15 +1,19 @@
 <?php
 
 use App\Enums\BookStatus;
+use App\Enums\ContentLocale;
 use App\Models\Book;
+use App\Models\BookTranslation;
 use App\Models\Flashcard;
 use App\Models\Highlight;
 use App\Models\Playlist;
 use App\Models\ReadingPlan;
 use App\Models\ReadingProgress;
+use App\Models\Summary;
 use App\Models\SummaryChapter;
 use App\Models\SummaryTranslation;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 
 function learningBook(): Book
 {
@@ -47,6 +51,31 @@ test('a flashcard can use the quote of the member highlight', function () {
         ->postJson(route('api.v1.flashcards.store'), ['front' => 'Ingat', 'highlight_id' => $highlight->id])
         ->assertCreated()
         ->assertJsonPath('data.back', 'Kutipan');
+});
+
+function flashcardFromBook(User $user, Book $book, string $front): Flashcard
+{
+    $translation = SummaryTranslation::factory()->published()->for(Summary::factory()->for($book))->create();
+    $chapter = SummaryChapter::factory()->for($translation, 'translation')->create();
+    $highlight = Highlight::query()->create(['user_id' => $user->id, 'summary_chapter_id' => $chapter->id, 'start_offset' => 0, 'end_offset' => 5, 'quote' => 'Kutipan']);
+
+    return Flashcard::query()->create(['user_id' => $user->id, 'highlight_id' => $highlight->id, 'front' => $front, 'back' => 'Kutipan', 'next_review_at' => now()->addMinutes(strlen($front))]);
+}
+
+test('flashcards show the published book they came from in the reader language', function () {
+    $user = User::factory()->create();
+    $book = Book::factory()->create(['status' => BookStatus::Published, 'slug' => 'atomic-habits', 'title' => 'Atomic Habits', 'cover_image_path' => 'covers/atomic.jpg']);
+    BookTranslation::factory()->for($book)->create(['locale' => ContentLocale::English, 'title' => 'Atomic Habits (EN)']);
+    flashcardFromBook($user, $book, 'A');
+    flashcardFromBook($user, Book::factory()->create(['status' => BookStatus::Draft]), 'BB');
+    Flashcard::query()->create(['user_id' => $user->id, 'front' => 'CCC', 'back' => 'Ditulis sendiri', 'next_review_at' => now()->addMinutes(3)]);
+
+    $response = $this->actingAs($user, 'sanctum')->withHeader('Accept-Language', 'en')->getJson(route('api.v1.flashcards.index'));
+
+    $response->assertOk()
+        ->assertJsonPath('data.0.book', ['id' => $book->id, 'slug' => 'atomic-habits', 'title' => 'Atomic Habits (EN)', 'cover_url' => Storage::disk('public')->url('covers/atomic.jpg')])
+        ->assertJsonPath('data.1.book', null)
+        ->assertJsonPath('data.2.book', null);
 });
 
 test('another member highlight cannot be turned into a flashcard', function () {
@@ -164,6 +193,28 @@ test('the leaderboard only shows members who opted in', function () {
         ->assertDontSee($optedIn->email);
 });
 
+test('the leaderboard shows the photo of each member', function () {
+    $user = User::factory()->create(['avatar' => 'avatars/publik.jpg']);
+    $user->forceFill(['show_on_leaderboard' => true])->save();
+    finishSummary($user);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.leaderboard'))
+        ->assertOk()
+        ->assertJsonPath('data.0.avatar_url', Storage::disk('public')->url('avatars/publik.jpg'));
+});
+
+test('a new photo shows on the cached leaderboard at once', function () {
+    $user = User::factory()->create();
+    $user->forceFill(['show_on_leaderboard' => true])->save();
+    finishSummary($user);
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.leaderboard'))->assertJsonPath('data.0.avatar_url', null);
+
+    $user->forceFill(['avatar' => 'avatars/baru.jpg'])->save();
+
+    $this->getJson(route('api.v1.leaderboard'))->assertJsonPath('data.0.avatar_url', Storage::disk('public')->url('avatars/baru.jpg'));
+});
+
 test('the weekly leaderboard ignores older activity', function () {
     $user = User::factory()->create();
     $user->forceFill(['show_on_leaderboard' => true])->save();
@@ -182,4 +233,15 @@ test('members are hidden from the leaderboard by default and can opt in', functi
     $this->actingAs($user, 'sanctum')
         ->putJson(route('api.v1.me.leaderboard'), ['show_on_leaderboard' => true])
         ->assertJsonPath('data.show_on_leaderboard', true);
+});
+
+test('a member who hides from the cached leaderboard disappears at once', function () {
+    $user = User::factory()->create();
+    $user->forceFill(['show_on_leaderboard' => true])->save();
+    finishSummary($user);
+    $this->actingAs($user, 'sanctum')->getJson(route('api.v1.leaderboard'))->assertJsonCount(1, 'data');
+
+    $this->putJson(route('api.v1.me.leaderboard'), ['show_on_leaderboard' => false])->assertOk();
+
+    $this->getJson(route('api.v1.leaderboard'))->assertJsonCount(0, 'data');
 });

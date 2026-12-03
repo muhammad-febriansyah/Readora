@@ -3,6 +3,7 @@
 use App\Actions\Books\GenerateSummaryAudioAction;
 use App\Enums\AudioStatus;
 use App\Enums\ContentLocale;
+use App\Enums\NarrationStyle;
 use App\Enums\SettingGroup;
 use App\Jobs\GenerateSummaryAudio;
 use App\Models\Book;
@@ -18,7 +19,6 @@ use App\Services\Speech\RealtimeConnector;
 use App\Services\Speech\SpeechOptions;
 use App\Services\Speech\SpeechSynthesisException;
 use Illuminate\Process\PendingProcess;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -111,9 +111,10 @@ function useFakeRealtime(array $scriptedResponses = [], ?Closure $afterResponse 
 
 function enableVoice(bool $withKey = true): void
 {
+    config(['services.openai.key' => $withKey ? SPEECH_TEST_KEY : null]);
+
     app(SettingRepository::class)->save(SettingGroup::Ai, [
         'voice_enabled' => true,
-        'openai_api_key' => $withKey ? Crypt::encryptString(SPEECH_TEST_KEY) : null,
         'voice_id' => 'marin',
         'voice_instructions' => 'Hangat dan jelas',
     ]);
@@ -217,6 +218,54 @@ it('generates private mp3 audio with chapter timings', function () {
     expect($sessionUpdate['session']['instructions'])->toContain('Indonesian', 'word for word', 'Hangat dan jelas');
     expect(json_encode($server->sent))->not->toContain(SPEECH_TEST_KEY);
     expect(collect($server->sent)->where('type', 'response.create')->pluck('response.conversation')->unique()->all())->toBe(['none']);
+});
+
+it('narrates with the voice and style chosen for the book language', function () {
+    $server = useFakeRealtime();
+    enableVoice();
+    [$book, , $translation] = summaryWithChapters();
+    $book->translations()->where('locale', 'id')->update(['narration_voice' => 'cedar', 'narration_style' => 'teacher']);
+
+    app(GenerateSummaryAudioAction::class)->handle($translation);
+
+    $sessionUpdate = collect($server->sent)->firstWhere('type', 'session.update');
+    expect($sessionUpdate['session']['audio']['output']['voice'])->toBe('cedar')
+        ->and($sessionUpdate['session']['instructions'])->toContain(NarrationStyle::Teacher->instruction())->not->toContain('Hangat dan jelas')
+        ->and($translation->audio()->value('voice_name'))->toBe('cedar');
+});
+
+it('narrates the closing reflection after the last chapter and records where it starts', function () {
+    $server = useFakeRealtime();
+    enableVoice();
+    [, , $translation] = summaryWithChapters();
+    $translation->update(['reflection' => '<p>Apa yang akan kamu ubah?</p>']);
+
+    app(GenerateSummaryAudioAction::class)->handle($translation);
+
+    $spoken = collect($server->sent)->where('type', 'response.create')->pluck('response.input.0.content.0.text')->implode(' ');
+    expect($spoken)->toContain('Refleksi penutup.', 'Apa yang akan kamu ubah?')
+        ->and($translation->refresh()->reflection_audio_start_seconds)->toBe(3)
+        ->and($translation->audio->status)->toBe(AudioStatus::Ready)
+        ->and($translation->audio->content_hash)->toBe(SummaryTranslation::hashChapters($translation->chapters()->get()->all(), $translation->reflection));
+});
+
+it('marks audio stale when only the closing reflection changes', function () {
+    enableVoice();
+    [$book, $summary, $translation] = summaryWithChapters();
+    $chapters = [['title' => 'Bab satu', 'content' => 'Isi bab pertama.'], ['title' => 'Bab dua', 'content' => 'Isi bab kedua.']];
+    $translation->update(['reflection' => '<p>Lama.</p>', 'reflection_audio_start_seconds' => 9]);
+    SummaryAudio::factory()->ready()->for($translation, 'translation')->create(['content_hash' => SummaryTranslation::hashChapters($chapters, '<p>Lama.</p>')]);
+    $url = route('admin.books.summaries.translations.update', [$book, $summary, 'id']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->put($url, ['status' => 'draft', 'chapters' => $chapters, 'reflection' => '<p>Lama.</p>'])->assertSessionHasNoErrors();
+    expect($translation->audio()->first()->status)->toBe(AudioStatus::Ready);
+
+    $this->put($url, ['status' => 'published', 'chapters' => $chapters, 'reflection' => '<p>Baru.</p>'])->assertSessionHasErrors('status');
+    $this->put($url, ['status' => 'draft', 'chapters' => $chapters, 'reflection' => '<p>Baru.</p>'])->assertSessionHasNoErrors();
+
+    expect($translation->audio()->first()->status)->toBe(AudioStatus::Stale)
+        ->and($translation->refresh()->reflection_audio_start_seconds)->toBeNull();
 });
 
 it('retries a paraphrased narration', function () {

@@ -1,0 +1,80 @@
+# The first 50 books for AI summaries, spread over the categories.
+# Run: php artisan readora:generate-summaries database/summary-batches/first-50.txt --check
+
+# Career & Business
+how-to-win-friends-and-influence-people
+the-lean-startup
+good-to-great
+start-with-why
+zero-to-one
+never-split-the-difference
+influence-the-psychology-of-persuasion
+
+# Inspiration & Personal Growth
+atomic-habits
+the-subtle-art-of-not-giving-a-f-ck
+the-power-of-habit
+man-s-search-for-meaning
+outliers
+the-7-habits-of-highly-effective-people
+
+# Money & Economics
+rich-dad-poor-dad
+the-psychology-of-money
+think-and-grow-rich
+the-richest-man-in-babylon
+the-intelligent-investor
+freakonomics
+
+# Health & Mind
+thinking-fast-and-slow
+the-power-of-now
+why-we-sleep
+the-body-keeps-the-score
+emotional-intelligence
+
+# Health & Meditation
+being-mortal
+breath
+the-art-of-happiness
+
+# Culture & Humanity
+sapiens
+steve-jobs
+becoming
+the-tipping-point
+when-breath-becomes-air
+
+# Science & Technology
+a-brief-history-of-time
+a-short-history-of-nearly-everything
+homo-deus
+the-selfish-gene
+
+# Relationship & Family
+the-5-love-languages
+the-four-agreements
+grit
+attached
+
+# Fiction
+1984
+animal-farm
+the-alchemist
+to-kill-a-mockingbird
+
+# Classic Literature
+laskar-pelangi-andrea-hirata
+bumi-manusia-pramoedya
+
+# Biography & Memoir
+catatan-seorang-demonstran-soe-hok-gie
+
+# Indonesian Fiction
+perahu-kertas-dee-lestari
+
+# Mindset & Self-Development
+nanti-kita-cerita-tentang-hari-ini
+
+# Finance & Investing
+siapa-bilang-jadi-karyawan-nggak-bisa-kaya-safir-senduk

@@ -46,13 +46,11 @@ class EngagementController extends Controller
     public function notifications(Request $request, ContentLocaleResolver $locales): JsonResponse
     {
         $locale = $locales->resolve($request);
-        $userId = $request->user()->id;
+        $user = $request->user();
 
         $announcements = Announcement::query()
-            ->whereNotNull('published_at')
-            ->where('published_at', '<=', now())
-            ->where('published_at', '>=', $request->user()->created_at)
-            ->withExists(['readers as is_read' => fn ($query) => $query->where('users.id', $userId)])
+            ->visibleTo($user)
+            ->withExists(['readers as is_read' => fn ($query) => $query->where('users.id', $user->id)])
             ->latest('published_at')
             ->latest('id')
             ->paginate(20);
@@ -60,13 +58,19 @@ class EngagementController extends Controller
         return response()->json([
             'data' => $announcements->getCollection()->map(fn (Announcement $announcement): array => [
                 'id' => $announcement->id,
+                'type' => Announcement::TYPE,
                 'title' => $this->localized($announcement->title, $locale),
                 'body' => $this->localized($announcement->body, $locale),
                 'link_url' => $announcement->link_url,
                 'is_read' => (bool) $announcement->getAttribute('is_read'),
                 'published_at' => $announcement->published_at?->toIso8601String(),
             ])->values(),
-            'meta' => ['current_page' => $announcements->currentPage(), 'last_page' => $announcements->lastPage(), 'total' => $announcements->total()],
+            'meta' => [
+                'current_page' => $announcements->currentPage(),
+                'last_page' => $announcements->lastPage(),
+                'total' => $announcements->total(),
+                'unread_count' => Announcement::query()->unreadBy($user)->count(),
+            ],
         ]);
     }
 
@@ -87,6 +91,27 @@ class EngagementController extends Controller
     }
 
     /**
+     * Mark every announcement the member can see as read.
+     */
+    public function markAllNotificationsRead(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $readAt = now();
+
+        $rows = Announcement::query()
+            ->unreadBy($user)
+            ->pluck('id')
+            ->map(fn (int $id): array => ['announcement_id' => $id, 'user_id' => $user->id, 'read_at' => $readAt])
+            ->all();
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('announcement_reads')->insertOrIgnore($chunk);
+        }
+
+        return response()->json(['data' => ['unread_count' => Announcement::query()->unreadBy($user)->count()]]);
+    }
+
+    /**
      * Register this device for push notifications.
      */
     public function registerDevice(Request $request): JsonResponse
@@ -102,7 +127,7 @@ class EngagementController extends Controller
             'last_seen_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Perangkat terdaftar.']);
+        return response()->json(['message' => __('Perangkat terdaftar.')]);
     }
 
     /**
@@ -114,7 +139,7 @@ class EngagementController extends Controller
 
         DeviceToken::query()->where('user_id', $request->user()->id)->where('token', $validated['token'])->delete();
 
-        return response()->json(['message' => 'Perangkat dihapus.']);
+        return response()->json(['message' => __('Perangkat dihapus.')]);
     }
 
     /**

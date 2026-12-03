@@ -10,13 +10,17 @@ use App\Models\Order;
 use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
 use App\Models\User;
+use App\Services\Ai\AiTokenWallet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ResolveRefundAction
 {
+    public function __construct(private AiTokenWallet $wallet) {}
+
     /**
      * Approve or reject a refund. Approval records a transfer the admin already made manually.
+     * Top-up tokens were set aside when the refund was requested, so only a rejection changes the balance.
      *
      * @throws ValidationException
      */
@@ -37,6 +41,8 @@ class ResolveRefundAction
             ]);
 
             if ($decision !== RefundStatus::Approved) {
+                $this->wallet->releaseRefundHold($lockedRefund->order);
+
                 return;
             }
 

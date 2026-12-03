@@ -6,15 +6,22 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class SingaPayGateway implements PaymentGateway
 {
     private const string TOKEN_CACHE_KEY = 'singapay:access-token';
 
     private const int TOKEN_REFRESH_MARGIN_SECONDS = 60;
+
+    /**
+     * The token signature uses the date in SingaPay's own timezone.
+     */
+    private const string SINGAPAY_TIMEZONE = 'Asia/Jakarta';
 
     public function provider(): string
     {
@@ -38,6 +45,9 @@ class SingaPayGateway implements PaymentGateway
                     'total_amount' => $order->total,
                     'max_usage' => 1,
                     'expired_at' => $order->expires_at?->toIso8601String(),
+                    // Back to readora.id, which offers a button into the app. Custom schemes are not accepted here.
+                    'success_redirect_url' => route('payment.return', ['order' => $order->id, 'hasil' => 'berhasil']),
+                    'expired_redirect_url' => route('payment.return', ['order' => $order->id, 'hasil' => 'kedaluwarsa']),
                 ]);
         } catch (ConnectionException) {
             throw new PaymentGatewayException('SingaPay could not be reached.');
@@ -127,6 +137,67 @@ class SingaPayGateway implements PaymentGateway
         }
     }
 
+    /**
+     * Accounts of the merchant. The account ULID goes in SINGAPAY_ACCOUNT_ID.
+     *
+     * @return list<array{id: string, name: string, status: string, account_type: ?string}>
+     */
+    public function accounts(): array
+    {
+        $response = $this->securedRequest(fn (PendingRequest $client) => $client->get('/api/v1.0/accounts'));
+
+        return array_values(array_map(function (mixed $account): array {
+            $type = data_get($account, 'account_type');
+
+            return [
+                'id' => (string) data_get($account, 'id'),
+                'name' => (string) data_get($account, 'name'),
+                'status' => (string) data_get($account, 'status'),
+                'account_type' => is_string($type) ? $type : null,
+            ];
+        }, (array) $response->json('data')));
+    }
+
+    /**
+     * Create an account owned by the merchant and return its ULID.
+     */
+    public function createAccount(string $name): string
+    {
+        $response = $this->securedRequest(fn (PendingRequest $client) => $client->post('/api/v1.0/accounts', [
+            'name' => $name,
+            'account_type' => 'owned',
+        ]));
+
+        $accountId = $response->json('data.id');
+
+        if (! is_string($accountId) || $accountId === '') {
+            throw new PaymentGatewayException('SingaPay did not return the new account id.');
+        }
+
+        return $accountId;
+    }
+
+    /**
+     * @param  callable(PendingRequest): Response  $send
+     */
+    private function securedRequest(callable $send): Response
+    {
+        try {
+            $response = $send($this->client()->withToken($this->accessToken()));
+        } catch (ConnectionException) {
+            throw new PaymentGatewayException('SingaPay could not be reached.');
+        }
+
+        if (! $response->successful()) {
+            throw new PaymentGatewayException("SingaPay answered with status {$response->status()}: ".Str::limit((string) $response->json('message', $response->body()), 200));
+        }
+
+        return $response;
+    }
+
+    /**
+     * Exchange the client credentials for a token (v1.1: signed with the client secret instead of Basic auth).
+     */
     private function accessToken(): string
     {
         $cachedToken = Cache::get(self::TOKEN_CACHE_KEY);
@@ -135,10 +206,17 @@ class SingaPayGateway implements PaymentGateway
             return $cachedToken;
         }
 
+        $clientId = $this->requiredConfig('client_id');
+        $clientSecret = $this->requiredConfig('client_secret');
+        $date = now(self::SINGAPAY_TIMEZONE)->format('Ymd');
+
         try {
             $response = $this->client()
-                ->withBasicAuth($this->requiredConfig('client_id'), $this->requiredConfig('client_secret'))
-                ->post('/api/v1.0/access-token/b2b', ['grant_type' => 'client_credentials']);
+                ->withHeaders([
+                    'X-CLIENT-ID' => $clientId,
+                    'X-Signature' => hash_hmac('sha512', "{$clientId}_{$clientSecret}_{$date}", $clientSecret),
+                ])
+                ->post('/api/v1.1/access-token/b2b', ['grant_type' => 'client_credentials']);
         } catch (ConnectionException) {
             throw new PaymentGatewayException('SingaPay could not be reached.');
         }

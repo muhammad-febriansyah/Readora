@@ -6,7 +6,7 @@ import { destroy, index, store } from '@/actions/App/Http/Controllers/Admin/Anno
 import { ListSearch } from '@/components/admin/list-search';
 import { LocaleTabs } from '@/components/admin/locale-tabs';
 import { RowActions } from '@/components/admin/row-actions';
-import { TextareaField, TextField } from '@/components/admin/setting-fields';
+import { CheckboxField, TextareaField, TextField } from '@/components/admin/setting-fields';
 import { DataTable } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -64,14 +64,14 @@ const columns: ColumnDef<AdminAnnouncementRow>[] = [
     },
 ];
 
-function AnnouncementDialog({ locales }: { locales: AdminLocaleOption[] }) {
+function AnnouncementDialog({ locales, pushReady }: { locales: AdminLocaleOption[]; pushReady: boolean }) {
     const [isOpen, setIsOpen] = useState(false);
     const [activeLocale, setActiveLocale] = useState<ContentLocale>(locales[0]?.value ?? 'id');
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                <Button className="h-11 rounded-full px-5 font-semibold shadow-none">
                     <Plus />
                     Buat pengumuman
                 </Button>
@@ -90,6 +90,13 @@ function AnnouncementDialog({ locales }: { locales: AdminLocaleOption[] }) {
                                 </div>
                             ))}
                             <TextField name="link_url" type="url" label="Tautan" error={errors.link_url} maxLength={500} placeholder="https://readora.id/info" />
+                            <CheckboxField
+                                name="send_push"
+                                value="1"
+                                label="Kirim juga sebagai notifikasi push"
+                                checked={pushReady}
+                                description={pushReady ? 'Muncul di HP pembaca yang mengizinkan notifikasi, dalam bahasa aplikasi mereka.' : 'Belum bisa dikirim: isi FIREBASE_CREDENTIALS di server dulu. Pengumuman tetap masuk ke kotak notifikasi.'}
+                            />
                             <DialogFooter className="gap-2">
                                 <DialogClose asChild>
                                     <Button type="button" variant="secondary">
@@ -110,14 +117,14 @@ function AnnouncementDialog({ locales }: { locales: AdminLocaleOption[] }) {
     );
 }
 
-export default function AnnouncementsIndex({ announcements, filters, pageSizes, locales }: AdminAnnouncementsPageProps) {
-    const table = useListTable(index.url(), filters);
+export default function AnnouncementsIndex({ announcements, filters, pageSizes, locales, pushReady }: AdminAnnouncementsPageProps) {
+    const table = useListTable(index.url(), filters, { only: ['announcements', 'filters'] });
 
     return (
         <>
             <Head title="Pengumuman" />
             <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6">
-                <PageHeader title="Pengumuman" description="Kirim info ke kotak notifikasi pengguna" breadcrumbs={[{ title: 'Pengumuman', href: index() }]} actions={<AnnouncementDialog locales={locales} />} />
+                <PageHeader title="Pengumuman" description="Kirim info ke kotak notifikasi pengguna" breadcrumbs={[{ title: 'Pengumuman', href: index() }]} actions={<AnnouncementDialog locales={locales} pushReady={pushReady} />} />
                 <section className={cn('flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-5', ADMIN_FIELD_STYLES)}>
                     <ListSearch value={table.search} onChange={table.handleSearch} label="Cari pengumuman" />
                     <DataTable

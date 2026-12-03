@@ -4,9 +4,7 @@ namespace App\Repositories;
 
 use App\Enums\SettingGroup;
 use App\Models\Setting;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -40,7 +38,7 @@ class SettingRepository
             }
         });
 
-        Cache::forget(self::CACHE_KEY);
+        Cache::memo()->forget(self::CACHE_KEY);
     }
 
     /**
@@ -60,9 +58,8 @@ class SettingRepository
         if ($group === SettingGroup::Ai) {
             $apiKey = $this->openAiApiKey();
 
-            $values['has_openai_api_key'] = filled($values['openai_api_key']);
+            $values['has_openai_api_key'] = $apiKey !== null;
             $values['openai_api_key_hint'] = $apiKey === null ? null : substr($apiKey, -4);
-            unset($values['openai_api_key']);
         }
 
         if ($group === SettingGroup::Content) {
@@ -89,45 +86,81 @@ class SettingRepository
     }
 
     /**
-     * Whether AI voice generation is switched on and has a usable API key.
+     * What the public website footer shows: the about text, contact, filled social links, and store links.
+     *
+     * @return array{about: ?string, contact_email: ?string, whatsapp: ?string, phone: ?string, address: ?string, social: list<array{network: string, url: string}>, stores: array{android: ?string, ios: ?string}}
+     */
+    public function publicFooter(): array
+    {
+        $general = $this->group(SettingGroup::General);
+        $contact = $this->group(SettingGroup::Contact);
+        $social = $this->group(SettingGroup::Social);
+        $networks = ['instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'telegram'];
+        $whatsapp = filled($contact['whatsapp'] ?? null) ? preg_replace('/\D/', '', (string) $contact['whatsapp']) : null;
+
+        return [
+            'about' => $general['footer_text'] ?: $general['description'] ?: null,
+            'contact_email' => $contact['email'] ?: null,
+            'whatsapp' => $whatsapp ?: null,
+            'phone' => $general['contact_phone'] ?: null,
+            'address' => $general['address'] ?: null,
+            'social' => array_values(array_map(
+                fn (string $network): array => ['network' => $network, 'url' => (string) $social[$network]],
+                array_filter($networks, fn (string $network): bool => filled($social[$network] ?? null)),
+            )),
+            'stores' => $this->storeUrls(),
+        ];
+    }
+
+    /**
+     * Store pages of the mobile apps: the admin setting first, then the .env value, else null (not released yet).
+     *
+     * @return array{android: ?string, ios: ?string}
+     */
+    public function storeUrls(): array
+    {
+        $apps = $this->group(SettingGroup::Apps);
+
+        return [
+            'android' => ($apps['google_play_url'] ?: config('readora.app.android.store_url')) ?: null,
+            'ios' => ($apps['app_store_url'] ?: config('readora.app.ios.store_url')) ?: null,
+        ];
+    }
+
+    /**
+     * Whether AI voice can be generated. The OpenAI key in .env is the only switch.
      */
     public function isVoiceConfigured(): bool
     {
-        return $this->group(SettingGroup::Ai)['voice_enabled'] && $this->openAiApiKey() !== null;
+        return $this->openAiApiKey() !== null;
     }
 
     /**
-     * Whether the Libbi assistant is switched on and has a usable API key.
+     * Whether the Libbi assistant is available. The OpenAI key in .env is the only switch.
      */
     public function isAssistantConfigured(): bool
     {
-        return $this->group(SettingGroup::Ai)['assistant_enabled'] && $this->openAiApiKey() !== null;
+        return $this->openAiApiKey() !== null;
     }
 
     /**
-     * The decrypted OpenAI key, or null when none is stored or it can no longer be decrypted.
+     * The OpenAI key from the environment (OPENAI_API_KEY), or null when it is not set.
      */
     public function openAiApiKey(): ?string
     {
-        $encryptedKey = $this->group(SettingGroup::Ai)['openai_api_key'];
+        $apiKey = config('services.openai.key');
 
-        if (blank($encryptedKey)) {
-            return null;
-        }
-
-        try {
-            return Crypt::decryptString($encryptedKey);
-        } catch (DecryptException) {
-            return null;
-        }
+        return is_string($apiKey) && trim($apiKey) !== '' ? trim($apiKey) : null;
     }
 
     /**
+     * Stored values by group. Memoized for the rest of the request so repeated reads skip the cache store.
+     *
      * @return array<string, array<string, mixed>>
      */
     private function stored(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
+        return Cache::memo()->rememberForever(self::CACHE_KEY, function (): array {
             $stored = [];
 
             foreach (Setting::query()->get(['group', 'key', 'value']) as $setting) {

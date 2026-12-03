@@ -10,9 +10,13 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
 use App\Models\User;
+use App\Notifications\PaymentFailedNotification;
+use App\Notifications\PaymentSucceededNotification;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 
 const SINGAPAY_TEST_SECRET = 'rahasia-uji-singapay';
@@ -31,7 +35,7 @@ beforeEach(function () {
 function fakeSingaPay(): void
 {
     Http::fake([
-        'singapay.test/api/v1.0/access-token/b2b' => Http::response(['status' => 200, 'success' => true, 'data' => ['access_token' => 'token-uji', 'token_type' => 'Bearer', 'expires_in' => '3600']]),
+        'singapay.test/api/v1.1/access-token/b2b' => Http::response(['status' => 200, 'success' => true, 'data' => ['access_token' => 'token-uji', 'token_type' => 'Bearer', 'expires_in' => '3600']]),
         'singapay.test/api/v2.0/payment-link/*' => Http::response(['status' => 200, 'success' => true, 'data' => ['payment_url' => 'https://pay.singapay.test/b2b/link', 'status' => 'open']]),
     ]);
 }
@@ -106,6 +110,8 @@ test('checkout creates an order and a single-use payment link', function () {
         && $request['reff_no'] === $order->order_number
         && $request['total_amount'] === 99500
         && $request['max_usage'] === 1
+        && $request['success_redirect_url'] === route('payment.return', ['order' => $order->id, 'hasil' => 'berhasil'])
+        && $request['expired_redirect_url'] === route('payment.return', ['order' => $order->id, 'hasil' => 'kedaluwarsa'])
         && $request->hasHeader('X-PARTNER-ID', 'partner-uji'));
 });
 
@@ -284,6 +290,50 @@ test('paid orders can request a refund inside the window once', function () {
         ->assertUnprocessable();
 });
 
+test('an order shows when each step of its refund happened', function (string $decision, string $status, ?string $refundedAt) {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00:00', 'Asia/Jakarta'));
+    $user = User::factory()->create();
+    $order = Order::factory()->paid()->for($user)->create(['created_at' => now()->subMinutes(10)]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Jakarta'));
+    $this->actingAs($user, 'sanctum')
+        ->postJson(route('api.v1.orders.refund', $order), ['reason' => 'Kontennya tidak sesuai harapan saya'])
+        ->assertCreated();
+    $this->travelTo(CarbonImmutable::parse('2026-12-03 11:30:00', 'Asia/Jakarta'));
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route("admin.refunds.{$decision}", $order->refundRequests()->firstOrFail()), ['admin_note' => 'Catatan admin'])
+        ->assertRedirect();
+
+    $response = $this->actingAs($user, 'sanctum')->getJson(route('api.v1.orders.show', $order));
+
+    $response->assertOk()
+        ->assertJsonPath('data.created_at', '2026-12-01T08:50:00+07:00')
+        ->assertJsonPath('data.paid_at', '2026-12-01T09:00:00+07:00')
+        ->assertJsonPath('data.refund_status', $status)
+        ->assertJsonPath('data.refund', [
+            'id' => $order->refundRequests()->firstOrFail()->id,
+            'status' => $status,
+            'reason' => 'Kontennya tidak sesuai harapan saya',
+            'admin_note' => 'Catatan admin',
+            'requested_at' => '2026-12-02T10:00:00+07:00',
+            'processed_at' => '2026-12-03T11:30:00+07:00',
+            'refunded_at' => $refundedAt,
+        ]);
+    $this->getJson(route('api.v1.orders.index'))->assertJsonPath('data.0.refund.requested_at', '2026-12-02T10:00:00+07:00');
+})->with([
+    'approved' => ['approve', 'approved', '2026-12-03T11:30:00+07:00'],
+    'rejected' => ['reject', 'rejected', null],
+]);
+
+test('an order without a refund has no refund steps', function () {
+    $user = User::factory()->create();
+    $order = Order::factory()->paid()->for($user)->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson(route('api.v1.orders.show', $order))
+        ->assertOk()
+        ->assertJsonPath('data.refund', null);
+});
+
 test('refunds outside the window are rejected', function () {
     $user = User::factory()->create();
     $order = Order::factory()->paid()->for($user)->create(['paid_at' => now()->subDays(8)]);
@@ -302,3 +352,56 @@ test('deleting an account keeps its financial records', function () {
 
     expect($order->refresh()->user_id)->toBeNull();
 });
+
+test('the access token is requested with a signature dated in Jakarta time', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 18:30:00', 'UTC'));
+    fakeSingaPay();
+    $plan = MembershipPlan::factory()->create();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')->postJson(route('api.v1.orders.store'), ['plan' => $plan->slug])->assertCreated();
+
+    Http::assertSent(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/api/v1.1/access-token/b2b')
+        && $request['grant_type'] === 'client_credentials'
+        && $request->hasHeader('X-PARTNER-ID', 'partner-uji')
+        && $request->hasHeader('X-CLIENT-ID', 'client-uji')
+        && $request->hasHeader('X-Signature', hash_hmac('sha512', 'client-uji_'.SINGAPAY_TEST_SECRET.'_20261203', SINGAPAY_TEST_SECRET))
+        && ! $request->hasHeader('Authorization'));
+});
+
+test('the page singapay returns to leads back into the app', function () {
+    $this->get(route('payment.return', ['order' => 42, 'hasil' => 'berhasil']))
+        ->assertOk()
+        ->assertSee('Pembayaran diterima')
+        ->assertSee('readora://payment-status/42', false);
+
+    $this->get(route('payment.return', ['order' => 42, 'hasil' => 'kedaluwarsa']))
+        ->assertOk()
+        ->assertSee('Waktu pembayaran habis');
+
+    $this->get('/bayar/selesai/bukan-angka')->assertNotFound();
+});
+
+test('a paid webhook emails the receipt to the payer once', function () {
+    Notification::fake();
+    [$user, $order] = pendingOrder();
+
+    postSignedWebhook(paymentLinkPayload($order->order_number))->assertOk();
+    postSignedWebhook(paymentLinkPayload($order->order_number))->assertOk();
+
+    Notification::assertSentToTimes($user, PaymentSucceededNotification::class, 1);
+    Notification::assertNotSentTo($user, PaymentFailedNotification::class);
+});
+
+test('a failed or expired webhook tells the payer the payment did not go through', function (string $status, OrderStatus $orderStatus) {
+    Notification::fake();
+    [$user, $order] = pendingOrder();
+
+    postSignedWebhook(paymentLinkPayload($order->order_number, status: $status))->assertOk();
+
+    expect($order->refresh()->status)->toBe($orderStatus);
+    Notification::assertSentTo($user, PaymentFailedNotification::class, fn (PaymentFailedNotification $notification): bool => $notification->order->is($order));
+    Notification::assertNotSentTo($user, PaymentSucceededNotification::class);
+})->with([
+    'expired' => ['expired', OrderStatus::Expired],
+    'failed' => ['failed', OrderStatus::Failed],
+]);

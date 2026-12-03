@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\ContentLocale;
+use App\Models\Author;
+use App\Models\AuthorTranslation;
 use App\Models\Book;
 use App\Models\BookTranslation;
 use Illuminate\Support\Facades\Http;
@@ -13,8 +15,11 @@ it('serves local content for a book managed by an admin', function () {
         'locale' => ContentLocale::Indonesian,
         'overview' => 'Ringkasan Indonesia',
         'learning_points' => ['Poin satu'],
-        'author_bio' => 'Bio penulis',
     ]);
+    $author = Author::factory()->create();
+    $book->authors()->attach($author, ['position' => 0]);
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::English, 'bio' => 'English bio']);
+    AuthorTranslation::factory()->for($author)->create(['locale' => ContentLocale::Indonesian, 'bio' => 'Bio penulis']);
 
     $this->getJson(route('books.content', $book->slug))->assertOk()->assertExactJson([
         'overview' => 'Ringkasan Indonesia',

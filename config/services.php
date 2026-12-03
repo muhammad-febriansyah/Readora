@@ -34,15 +34,29 @@ return [
         'anon_key' => env('RINGKASPAHAM_ANON_KEY'),
     ],
 
+    'google' => [
+        // OAuth client IDs whose Google Sign-In tokens the API accepts, comma separated (the web client ID the app asks tokens for).
+        'client_ids' => explode(',', (string) env('GOOGLE_CLIENT_IDS', '')),
+    ],
+
+    'fcm' => [
+        // Absolute path to the Firebase service account JSON, kept outside the public folder and the repository.
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+    ],
+
     'singapay' => [
-        'base_url' => env('SINGAPAY_BASE_URL', 'https://sandbox-payment-b2b.singapay.id'),
-        'partner_id' => env('SINGAPAY_PARTNER_ID'),
+        // An empty value falls back to the sandbox too, so a blank line in .env never breaks payments.
+        'base_url' => env('SINGAPAY_BASE_URL') ?: 'https://sandbox-payment-b2b.singapay.id',
+        // The merchant API key from the SingaPay dashboard, sent as the X-PARTNER-ID header.
+        'partner_id' => env('SINGAPAY_API_KEY') ?: env('SINGAPAY_PARTNER_ID'),
         'client_id' => env('SINGAPAY_CLIENT_ID'),
         'client_secret' => env('SINGAPAY_CLIENT_SECRET'),
         'account_id' => env('SINGAPAY_ACCOUNT_ID'),
     ],
 
     'openai' => [
+        // OPEN_AI is accepted as a fallback for environments that already use that name.
+        'key' => env('OPENAI_API_KEY', env('OPEN_AI')),
         'realtime_url' => env('OPENAI_REALTIME_URL', 'wss://api.openai.com/v1/realtime'),
         'responses_url' => env('OPENAI_RESPONSES_URL', 'https://api.openai.com/v1/responses'),
     ],

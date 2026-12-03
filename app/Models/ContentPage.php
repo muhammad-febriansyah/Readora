@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $cover_image_path
  * @property-read string|null $cover_url
  * @property bool $is_published
+ * @property int $views_count
  * @property Carbon|null $published_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -70,6 +71,7 @@ class ContentPage extends Model
         return [
             'type' => ContentPageType::class,
             'is_published' => 'boolean',
+            'views_count' => 'integer',
             'published_at' => 'datetime',
         ];
     }

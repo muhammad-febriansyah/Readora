@@ -1,0 +1,23 @@
+# Site for the server's own Nginx (outside Docker). Copy to /etc/nginx/sites-available/readora.id,
+# enable it, then run: certbot --nginx -d readora.id -d www.readora.id
+server {
+    listen 80;
+    server_name readora.id www.readora.id;
+
+    client_max_body_size 25M;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_read_timeout 180s;
+        proxy_buffer_size 32k;
+        proxy_buffers 16 32k;
+
+        # Set, never append: the app trusts these headers from this proxy only.
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+}

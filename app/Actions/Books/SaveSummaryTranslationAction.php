@@ -7,30 +7,48 @@ use App\Enums\ContentLocale;
 use App\Enums\SummaryStatus;
 use App\Models\Summary;
 use App\Models\SummaryTranslation;
+use App\Services\HtmlSanitizer;
 use Illuminate\Support\Facades\DB;
 
 class SaveSummaryTranslationAction
 {
+    public function __construct(private HtmlSanitizer $sanitizer) {}
+
     /**
      * Save one language of a summary duration and replace its chapters.
      *
-     * @param  array{status: string, chapters: list<array{title: string, content: string}>}  $validated
+     * Key points and the reflection are only changed when they are given.
+     *
+     * @param  array{status: string, chapters: list<array{title: string, content: string}>, key_points?: list<string|null>|null, reflection?: string|null}  $validated
      */
     public function handle(Summary $summary, ContentLocale $locale, array $validated): SummaryTranslation
     {
         $translation = DB::transaction(function () use ($summary, $locale, $validated): SummaryTranslation {
             $status = SummaryStatus::from($validated['status']);
             $translation = $summary->translations()->firstOrNew(['locale' => $locale]);
+            $previousReflection = $translation->reflection;
 
             $translation->fill([
                 'status' => $status,
                 'word_count' => $this->countWords($validated['chapters']),
                 'published_at' => $status === SummaryStatus::Published ? ($translation->published_at ?? now()) : null,
-            ])->save();
+            ]);
+
+            if (array_key_exists('key_points', $validated)) {
+                $keyPoints = array_values(array_filter(array_map(fn (?string $point): ?string => $this->sanitizer->cleanInline($point), $validated['key_points'] ?? [])));
+                $translation->key_points = $keyPoints === [] ? null : $keyPoints;
+            }
+
+            if (array_key_exists('reflection', $validated)) {
+                $translation->reflection = $this->sanitizer->clean(HtmlSanitizer::fromPlainText($validated['reflection']));
+            }
+
+            $translation->save();
 
             $previousChapters = $translation->chapters()->get();
-            $textChanged = SummaryTranslation::hashChapters($previousChapters->all()) !== SummaryTranslation::hashChapters($validated['chapters']);
-            $audioStarts = $textChanged ? [] : $previousChapters->pluck('audio_start_seconds', 'position')->all();
+            $chaptersChanged = SummaryTranslation::hashChapters($previousChapters->all()) !== SummaryTranslation::hashChapters($validated['chapters']);
+            $textChanged = SummaryTranslation::hashChapters($previousChapters->all(), $previousReflection) !== SummaryTranslation::hashChapters($validated['chapters'], $translation->reflection);
+            $audioStarts = $chaptersChanged ? [] : $previousChapters->pluck('audio_start_seconds', 'position')->all();
 
             $translation->chapters()->delete();
             $translation->chapters()->createMany(array_map(
@@ -46,6 +64,7 @@ class SaveSummaryTranslationAction
 
             if ($textChanged) {
                 $translation->audio()->where('status', AudioStatus::Ready)->update(['status' => AudioStatus::Stale]);
+                $translation->update(['reflection_audio_start_seconds' => null]);
             }
 
             return $translation;
@@ -61,7 +80,7 @@ class SaveSummaryTranslationAction
      */
     private function countWords(array $chapters): int
     {
-        $text = trim(implode(' ', array_column($chapters, 'content')));
+        $text = trim(implode(' ', array_map(HtmlSanitizer::toPlainText(...), array_column($chapters, 'content'))));
 
         return $text === '' ? 0 : count(preg_split('/\s+/u', $text) ?: []);
     }

@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\SubCategory;
+use App\Services\CatalogCache;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -88,6 +89,8 @@ class BookRepository
      */
     private array $resolvedCategories = [];
 
+    public function __construct(private CatalogCache $catalogCache) {}
+
     /**
      * Paginate the public catalog, optionally filtered by a title/author search and main category.
      *
@@ -118,16 +121,15 @@ class BookRepository
      */
     public function mainCategoryCounts(): array
     {
-        $categories = Category::query()
+        return $this->catalogCache->remember('main-category-counts', fn (): array => Category::query()
             ->whereHas('books')
             ->withCount('books')
             ->orderByDesc('books_count')
             ->orderBy('name')
             ->get()
             ->map(fn (Category $category): array => ['name' => $category->name, 'count' => (int) $category->getAttribute('books_count')])
-            ->all();
-
-        return array_values($categories);
+            ->values()
+            ->all());
     }
 
     /**
@@ -163,7 +165,7 @@ class BookRepository
      */
     public function count(): int
     {
-        return Book::query()->count();
+        return $this->catalogCache->remember('book-count', fn (): int => Book::query()->count());
     }
 
     /**
@@ -194,6 +196,8 @@ class BookRepository
 
         if ($syncableRows !== []) {
             Book::upsert($syncableRows, uniqueBy: ['slug'], update: self::UPDATABLE_COLUMNS);
+            // Bulk upserts skip model events, so invalidate the cached catalog here.
+            $this->catalogCache->flush();
         }
 
         return count($rows);
@@ -238,12 +242,12 @@ class BookRepository
      */
     public function categoryFilterOptions(): array
     {
-        return Category::query()
+        return $this->catalogCache->remember('category-filter-options', fn (): array => Category::query()
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Category $category): array => ['id' => $category->id, 'name' => $category->name])
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -253,7 +257,7 @@ class BookRepository
      */
     public function categoryOptions(): array
     {
-        return Category::query()
+        return $this->catalogCache->remember('category-options', fn (): array => Category::query()
             ->with(['subCategories' => fn ($query) => $query->select(['id', 'category_id', 'name'])->orderBy('name')])
             ->orderBy('name')
             ->get(['id', 'name'])
@@ -266,6 +270,6 @@ class BookRepository
                     ->all(),
             ])
             ->values()
-            ->all();
+            ->all());
     }
 }

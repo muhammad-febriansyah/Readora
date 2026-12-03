@@ -4,8 +4,10 @@ namespace App\Actions\Payments;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentWebhookEvent;
+use App\Notifications\PaymentFailedNotification;
 use App\Services\Payments\PaymentNotification;
 use Illuminate\Support\Facades\DB;
 
@@ -74,9 +76,20 @@ class ProcessPaymentNotificationAction
                 $payment->order->update([
                     'status' => $notification->status === PaymentStatus::Expired ? OrderStatus::Expired : OrderStatus::Failed,
                 ]);
+                $this->tellPayer($payment->order_id);
             }
         }
 
         return null;
+    }
+
+    /**
+     * Email the payer that the order did not go through, once the change is saved.
+     */
+    private function tellPayer(int $orderId): void
+    {
+        $order = Order::query()->with('user')->find($orderId);
+
+        $order?->user?->notify((new PaymentFailedNotification($order))->afterCommit());
     }
 }

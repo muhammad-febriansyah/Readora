@@ -24,10 +24,11 @@ class BookResource extends JsonResource
             'slug' => $this->slug,
             'title' => $this->translations->first()->title ?? $this->title,
             'cover_url' => $this->cover_url,
+            // A plain array, so cached copies of this resource keep the authors.
             'authors' => $this->authors->map(fn (Author $author): array => [
                 'slug' => $author->slug,
                 'name' => $author->name,
-            ])->values(),
+            ])->values()->all(),
             'category' => [
                 'id' => $this->category->id,
                 'name' => $this->category->translations->first()->name ?? $this->category->name,
@@ -42,6 +43,7 @@ class BookResource extends JsonResource
             'is_featured' => $this->is_featured,
             'is_popular' => $this->is_popular,
             'tier' => $this->tier,
+            'is_saved' => $this->whenHas('is_saved'),
         ];
     }
 }

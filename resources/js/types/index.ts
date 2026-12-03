@@ -1,3 +1,4 @@
+export type * from './admin-analytics';
 export type * from './admin-books';
 export type * from './admin-engagement';
 export type * from './admin-growth';
@@ -8,3 +9,4 @@ export type * from './auth';
 export type * from './navigation';
 export type * from './settings';
 export type * from './ui';
+export type * from './marketing';

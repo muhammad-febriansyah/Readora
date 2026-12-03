@@ -82,7 +82,7 @@ const columns: ColumnDef<AdminCoupon>[] = [
 ];
 
 export default function CouponsIndex({ coupons, filters, pageSizes }: AdminCouponsPageProps) {
-    const table = useListTable(index.url(), filters);
+    const table = useListTable(index.url(), filters, { only: ['coupons', 'filters'] });
 
     return (
         <>
@@ -94,7 +94,7 @@ export default function CouponsIndex({ coupons, filters, pageSizes }: AdminCoupo
                     description={`${coupons.total.toLocaleString('id-ID')} kupon`}
                     breadcrumbs={[{ title: 'Kupon', href: index() }]}
                     actions={
-                        <Button asChild className="h-11 rounded-xl px-5 font-semibold shadow-none">
+                        <Button asChild className="h-11 rounded-full px-5 font-semibold shadow-none">
                             <Link href={create()}>
                                 <Plus />
                                 Tambah kupon

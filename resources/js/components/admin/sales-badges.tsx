@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { ORDER_STATUS_LABELS, REFUND_STATUS_LABELS } from '@/lib/admin';
-import { ORDER_STATUS_TONES, REFUND_STATUS_TONES } from '@/lib/badge-tones';
+import { ACTIVE_TONES, ORDER_STATUS_TONES, REFUND_STATUS_TONES } from '@/lib/badge-tones';
 import type { OrderStatus, RefundStatus } from '@/types';
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
@@ -21,7 +21,7 @@ export function RefundStatusBadge({ status }: { status: RefundStatus }) {
 
 export function ActiveBadge({ isActive }: { isActive: boolean }) {
     return (
-        <Badge variant={isActive ? 'success' : 'neutral'} className="rounded-full">
+        <Badge variant={ACTIVE_TONES[isActive ? 'active' : 'inactive']} className="rounded-full">
             {isActive ? 'Aktif' : 'Nonaktif'}
         </Badge>
     );

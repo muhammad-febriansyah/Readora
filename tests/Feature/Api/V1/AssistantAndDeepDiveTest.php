@@ -16,7 +16,6 @@ use App\Models\User;
 use App\Repositories\SettingRepository;
 use App\Services\Ai\TextGenerationException;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -25,10 +24,10 @@ beforeEach(fn () => $this->withHeader('Accept-Language', 'id'));
 
 function enableAssistant(int $dailyLimit = 20): void
 {
+    config(['services.openai.key' => 'sk-test-key-for-fake-http-only']);
     app(SettingRepository::class)->save(SettingGroup::Ai, [
         'assistant_enabled' => true,
         'assistant_daily_limit' => $dailyLimit,
-        'openai_api_key' => Crypt::encryptString('sk-test-key-for-fake-http-only'),
     ]);
 }
 
@@ -298,4 +297,25 @@ test('a published deep dive is readable by members only', function () {
         ->assertOk()
         ->assertJsonPath('data.content', 'Isi final')
         ->assertJsonPath('data.is_ai_generated', true);
+});
+
+test('the deep dive comes as safe html for the app', function () {
+    $book = bookWithPublishedSummary();
+    DeepDiveReport::query()->create([
+        'book_id' => $book->id,
+        'locale' => 'id',
+        'status' => DeepDiveStatus::Published,
+        'content' => "## Inti gagasan\n\nTeks **tebal**.\n\n<script>alert(1)</script>\n\n[tautan](javascript:alert(1))",
+    ]);
+
+    $html = $this->actingAs(assistantMember(), 'sanctum')
+        ->getJson(route('api.v1.books.deep-dive', $book))
+        ->assertOk()
+        ->json('data.content_html');
+
+    expect($html)
+        ->toContain('<h2>Inti gagasan</h2>')
+        ->toContain('<strong>tebal</strong>')
+        ->not->toContain('<script>')
+        ->not->toContain('javascript:');
 });

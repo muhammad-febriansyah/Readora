@@ -19,7 +19,7 @@ export function CategoryForm({ category, locales }: { category?: AdminCategory; 
                     <TextField name="name" label="Nama kategori" value={category?.name} error={errors.name} required maxLength={255} placeholder="Contoh: Bisnis" hint="Nama utama untuk filter dan admin." />
                     <NamedTranslationFields locales={locales} translations={category?.translations} errors={errors} namePlaceholder="Nama kategori di bahasa ini" descriptionPlaceholder="Penjelasan singkat kategori" />
                     <div className="flex justify-end">
-                        <Button type="submit" disabled={processing} className="h-11 rounded-xl px-6 font-semibold shadow-none">
+                        <Button type="submit" disabled={processing} className="h-11 rounded-full px-6 font-semibold shadow-none">
                             {processing ? <Spinner /> : <Save />}
                             {category ? 'Simpan kategori' : 'Buat kategori'}
                         </Button>

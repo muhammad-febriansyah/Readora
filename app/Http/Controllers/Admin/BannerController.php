@@ -114,7 +114,7 @@ class BannerController extends Controller
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ], attributes: ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'teks', 'link_url' => 'tautan', 'ends_at' => 'tanggal berakhir']);
+        ], ['title.id.required_without_all' => 'Isi judul banner minimal dalam satu bahasa.'], ['title.*' => 'judul', 'title.id' => 'judul', 'body.*' => 'teks', 'link_url' => 'tautan', 'ends_at' => 'tanggal berakhir']);
 
         $previousImage = $banner->image_path;
         $upload = $validated['image'] ?? null;

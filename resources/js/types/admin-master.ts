@@ -133,14 +133,30 @@ export type AdminGrantablePlan = {
     duration_days: number | null;
 };
 
+export type AdminAiTokenTransaction = {
+    id: number;
+    type: string;
+    label: string;
+    feature: string | null;
+    order: { id: number; order_number: string } | null;
+    amount: number;
+    balance_after: number;
+    created_at: string | null;
+};
+
+export type AdminUserAiTokens = { balance: number; transactions: AdminAiTokenTransaction[] };
+
 export type AdminUserDetailProps = {
     managedUser: AdminEditableUser & {
+        /** Place names the reader's phone sent after they allowed location. */
+        location: { city: string | null; province: string | null; country: string | null; updated_at: string | null } | null;
         two_factor_enabled: boolean;
         passkeys_count: number;
         updated_at: string | null;
     };
     memberships: AdminUserMembership[];
     orders: AdminUserOrder[];
+    aiTokens: AdminUserAiTokens;
     plans: AdminGrantablePlan[];
     canChangeStatus: boolean;
     statusBlockedReason: string | null;

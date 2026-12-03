@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\SettingGroup;
+use App\Enums\SummaryWritingStyle;
 use App\Repositories\SettingRepository;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -35,6 +36,8 @@ class UpdateSiteSettingsRequest extends FormRequest
     {
         return match ($this->settingGroup()) {
             SettingGroup::General => $this->generalRules(),
+            SettingGroup::Contact => $this->contactRules(),
+            SettingGroup::Apps => $this->appsRules(),
             SettingGroup::Branding => $this->brandingRules(),
             SettingGroup::Seo => $this->seoRules(),
             SettingGroup::Social => $this->socialRules(),
@@ -53,16 +56,12 @@ class UpdateSiteSettingsRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($this->settingGroup() !== SettingGroup::Ai
-                    || (! $this->boolean('voice_enabled') && ! $this->boolean('assistant_enabled'))
-                    || $validator->errors()->has('openai_api_key')
-                    || filled($this->input('openai_api_key'))) {
+                    || (! $this->boolean('voice_enabled') && ! $this->boolean('assistant_enabled'))) {
                     return;
                 }
 
-                $hasStoredKey = filled(app(SettingRepository::class)->group(SettingGroup::Ai)['openai_api_key']);
-
-                if (! $hasStoredKey || $this->boolean('remove_openai_api_key')) {
-                    $validator->errors()->add('openai_api_key', 'API key wajib diisi untuk mengaktifkan fitur AI.');
+                if (app(SettingRepository::class)->openAiApiKey() === null) {
+                    $validator->errors()->add('openai_api_key', 'Isi OPENAI_API_KEY di file .env untuk mengaktifkan fitur AI.');
                 }
             },
         ];
@@ -92,7 +91,9 @@ class UpdateSiteSettingsRequest extends FormRequest
             'site_name' => 'nama situs',
             'tagline' => 'tagline',
             'description' => 'deskripsi',
-            'contact_email' => 'email kontak',
+            'email' => 'email kontak',
+            'google_play_url' => 'link Google Play',
+            'app_store_url' => 'link App Store',
             'contact_phone' => 'telepon kontak',
             'address' => 'alamat',
             'footer_text' => 'teks footer',
@@ -105,7 +106,6 @@ class UpdateSiteSettingsRequest extends FormRequest
             'google_analytics_id' => 'ID Google Analytics',
             'google_site_verification' => 'kode verifikasi Google',
             'whatsapp' => 'nomor WhatsApp',
-            'openai_api_key' => 'API key',
             'openai_organization' => 'ID organisasi',
             'openai_project' => 'ID project',
             'tts_model' => 'model voice',
@@ -151,10 +151,35 @@ class UpdateSiteSettingsRequest extends FormRequest
             'site_name' => ['required', 'string', 'max:80'],
             'tagline' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
-            'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9 ()-]{6,30}$/'],
             'address' => ['nullable', 'string', 'max:255'],
             'footer_text' => ['nullable', 'string', 'max:160'],
+        ];
+    }
+
+    /**
+     * The email and WhatsApp number readers use to reach the team.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function contactRules(): array
+    {
+        return [
+            'email' => ['nullable', 'email', 'max:255'],
+            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
+        ];
+    }
+
+    /**
+     * Store pages of the mobile apps. Empty means the app is not released there yet.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function appsRules(): array
+    {
+        return [
+            'google_play_url' => ['nullable', 'url:https', 'max:500', 'starts_with:https://play.google.com/'],
+            'app_store_url' => ['nullable', 'url:https', 'max:500', 'starts_with:https://apps.apple.com/'],
         ];
     }
 
@@ -203,7 +228,6 @@ class UpdateSiteSettingsRequest extends FormRequest
             'x' => $urlRules,
             'linkedin' => $urlRules,
             'telegram' => $urlRules,
-            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
         ];
     }
 
@@ -215,8 +239,6 @@ class UpdateSiteSettingsRequest extends FormRequest
         $voiceRules = ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9_-]+$/'];
 
         return [
-            'openai_api_key' => ['nullable', 'string', 'max:255', 'regex:/^sk-[A-Za-z0-9_-]{20,}$/'],
-            'remove_openai_api_key' => ['boolean'],
             'openai_organization' => ['nullable', 'string', 'max:60', 'regex:/^org-[A-Za-z0-9]+$/'],
             'openai_project' => ['nullable', 'string', 'max:60', 'regex:/^proj_[A-Za-z0-9]+$/'],
             'voice_enabled' => ['boolean'],
@@ -228,6 +250,8 @@ class UpdateSiteSettingsRequest extends FormRequest
             'assistant_enabled' => ['boolean'],
             'text_model' => ['sometimes', 'required', 'string', 'max:60', 'regex:/^[a-z0-9][a-z0-9.-]*$/'],
             'assistant_daily_limit' => ['sometimes', 'required', 'integer', 'between:1,200'],
+            'writing_style' => ['sometimes', 'required', Rule::enum(SummaryWritingStyle::class)],
+            'writing_guidelines' => ['nullable', 'string', 'max:3000'],
         ];
     }
 

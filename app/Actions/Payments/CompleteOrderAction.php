@@ -11,12 +11,17 @@ use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\ReferralConversion;
 use App\Models\RefundRequest;
+use App\Models\User;
+use App\Notifications\PaymentSucceededNotification;
+use App\Services\Ai\AiTokenWallet;
 use Illuminate\Support\Facades\DB;
 
 class CompleteOrderAction
 {
+    public function __construct(private AiTokenWallet $wallet) {}
+
     /**
-     * Mark an order as paid and grant its membership exactly once.
+     * Mark an order as paid and grant its membership or AI tokens exactly once.
      */
     public function handle(Order $order): Order
     {
@@ -33,7 +38,9 @@ class CompleteOrderAction
                 Coupon::query()->whereKey($lockedOrder->coupon_id)->increment('redeemed_count');
             }
 
-            if ($lockedOrder->user_id !== null) {
+            if ($lockedOrder->isTopUp()) {
+                $this->wallet->creditPurchase($lockedOrder);
+            } elseif ($lockedOrder->user_id !== null) {
                 $plan = MembershipPlan::query()->findOrFail($lockedOrder->membership_plan_id, ['id', 'duration_days']);
 
                 Membership::query()->firstOrCreate(['order_id' => $lockedOrder->id], [
@@ -46,9 +53,22 @@ class CompleteOrderAction
             }
 
             $this->recordReferral($lockedOrder);
+            $this->sendReceipt($lockedOrder);
 
             return $lockedOrder;
         });
+    }
+
+    /**
+     * Email the receipt once the order is saved, so a rolled back payment never sends one.
+     */
+    private function sendReceipt(Order $order): void
+    {
+        if ($order->user_id === null) {
+            return;
+        }
+
+        User::query()->find($order->user_id)?->notify((new PaymentSucceededNotification($order))->afterCommit());
     }
 
     private function recordReferral(Order $order): void

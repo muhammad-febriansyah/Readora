@@ -2,13 +2,26 @@
 
 namespace App\Providers;
 
+use App\Models\AiTopUpPackage;
+use App\Models\Author;
+use App\Models\AuthorTranslation;
+use App\Models\Book;
 use App\Models\BookComment;
+use App\Models\BookTranslation;
+use App\Models\Category;
+use App\Models\CategoryTranslation;
 use App\Models\Membership;
 use App\Models\MembershipInvite;
 use App\Models\MembershipPlan;
 use App\Models\RefundRequest;
+use App\Models\SubCategory;
+use App\Models\SubCategoryTranslation;
+use App\Models\Summary;
+use App\Models\SummaryTranslation;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Services\CatalogCache;
+use App\Services\LeaderboardCache;
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\SingaPayGateway;
 use App\Services\Speech\PhrityRealtimeConnector;
@@ -52,6 +65,35 @@ class AppServiceProvider extends ServiceProvider
         Route::model('seat', Membership::class);
         $this->configureApiRateLimits();
         $this->configureVerificationLinks();
+        $this->configureCatalogCache();
+    }
+
+    /**
+     * Invalidate cached catalog reads whenever a record they are built from changes.
+     */
+    protected function configureCatalogCache(): void
+    {
+        $models = [
+            Book::class, BookTranslation::class, Summary::class, SummaryTranslation::class,
+            Category::class, CategoryTranslation::class, SubCategory::class, SubCategoryTranslation::class,
+            Author::class, AuthorTranslation::class, MembershipPlan::class, AiTopUpPackage::class,
+        ];
+
+        // Flush after the transaction commits, so a concurrent request cannot cache the old rows under the new version.
+        $flush = fn () => DB::afterCommit(fn () => app(CatalogCache::class)->flush());
+
+        foreach ($models as $model) {
+            $model::saved($flush);
+            $model::deleted($flush);
+        }
+
+        // Hiding from the leaderboard, a rename, a new photo, or a deactivation must show in the rankings at once.
+        User::saved(function (User $user): void {
+            if ($user->wasChanged(['show_on_leaderboard', 'name', 'avatar', 'deactivated_at'])) {
+                DB::afterCommit(fn () => app(LeaderboardCache::class)->flush());
+            }
+        });
+        User::deleted(fn () => DB::afterCommit(fn () => app(LeaderboardCache::class)->flush()));
     }
 
     /**

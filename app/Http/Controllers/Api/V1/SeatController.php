@@ -37,14 +37,14 @@ class SeatController extends Controller
         $membership = $this->ownedMembership($request->user());
 
         if ($membership === null) {
-            throw ValidationException::withMessages(['seat' => 'Paket kamu tidak punya kursi tambahan.']);
+            throw ValidationException::withMessages(['seat' => __('Paket kamu tidak punya kursi tambahan.')]);
         }
 
         $invite = DB::transaction(function () use ($membership): MembershipInvite {
             $lockedMembership = Membership::query()->whereKey($membership->id)->lockForUpdate()->firstOrFail();
 
             if ($this->usedExtraSeats($lockedMembership) >= $membership->plan->seats - 1) {
-                throw ValidationException::withMessages(['seat' => 'Semua kursi sudah terpakai.']);
+                throw ValidationException::withMessages(['seat' => __('Semua kursi sudah terpakai.')]);
             }
 
             return $lockedMembership->invites()->create(['code' => Str::upper(Str::random(10))]);
@@ -64,7 +64,7 @@ class SeatController extends Controller
 
         $invite->delete();
 
-        return response()->json(['message' => 'Undangan dibatalkan.']);
+        return response()->json(['message' => __('Undangan dibatalkan.')]);
     }
 
     /**
@@ -80,11 +80,11 @@ class SeatController extends Controller
             $owner = $invite === null ? null : Membership::query()->currentlyActive()->whereKey($invite->membership_id)->first();
 
             if ($invite === null || $invite->redeemed_at !== null || $owner === null) {
-                throw ValidationException::withMessages(['code' => 'Kode undangan tidak valid.']);
+                throw ValidationException::withMessages(['code' => __('Kode undangan tidak valid.')]);
             }
 
             if ($owner->user_id === $user->id || $user->hasActiveMembership()) {
-                throw ValidationException::withMessages(['code' => 'Akun ini sudah punya membership aktif.']);
+                throw ValidationException::withMessages(['code' => __('Akun ini sudah punya membership aktif.')]);
             }
 
             $invite->update(['redeemed_by' => $user->id, 'redeemed_at' => now()]);
@@ -99,7 +99,7 @@ class SeatController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Berhasil bergabung.'], 201);
+        return response()->json(['message' => __('Berhasil bergabung.')], 201);
     }
 
     /**
@@ -113,7 +113,7 @@ class SeatController extends Controller
 
         $seat->update(['status' => MembershipStatus::Revoked, 'revoked_at' => now()]);
 
-        return response()->json(['message' => 'Anggota dihapus.']);
+        return response()->json(['message' => __('Anggota dihapus.')]);
     }
 
     private function ownedMembership(User $user): ?Membership
@@ -139,14 +139,14 @@ class SeatController extends Controller
     private function seatData(Membership $membership): array
     {
         $membership->load([
-            'seatMemberships' => fn ($query) => $query->where('status', MembershipStatus::Active)->with('user:id,name'),
+            'seatMemberships' => fn ($query) => $query->where('status', MembershipStatus::Active)->with('user:id,name,avatar'),
             'invites' => fn ($query) => $query->whereNull('redeemed_at'),
         ]);
 
         return [
             'plan' => $membership->plan->name,
             'seats' => $membership->plan->seats,
-            'members' => $membership->seatMemberships->map(fn (Membership $seat): array => ['id' => $seat->id, 'name' => $seat->user->name])->values(),
+            'members' => $membership->seatMemberships->map(fn (Membership $seat): array => ['id' => $seat->id, 'name' => $seat->user->name, 'avatar_url' => $seat->user->avatar_url])->values(),
             'invites' => $membership->invites->map(fn (MembershipInvite $invite): array => ['id' => $invite->id, 'code' => $invite->code])->values(),
         ];
     }

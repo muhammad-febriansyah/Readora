@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $title
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property-read Book|null $book
+ * @property-read AiMessage|null $latestMessage
  */
 #[Fillable(['user_id', 'book_id', 'title'])]
 class AiConversation extends Model
@@ -33,6 +36,14 @@ class AiConversation extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
+    }
+
+    /**
+     * @return HasOne<AiMessage, $this>
+     */
+    public function latestMessage(): HasOne
+    {
+        return $this->hasOne(AiMessage::class)->latestOfMany();
     }
 
     /**

@@ -64,7 +64,8 @@ function ariaSort(direction: false | 'asc' | 'desc'): 'ascending' | 'descending'
     return direction === 'desc' ? 'descending' : 'none';
 }
 
-function visiblePages(currentPage: number, lastPage: number): (number | 'ellipsis')[] {
+/** Page numbers around the current page, with ellipses for the gaps. */
+export function visiblePages(currentPage: number, lastPage: number): (number | 'ellipsis')[] {
     const pages = [...new Set([1, currentPage - 1, currentPage, currentPage + 1, lastPage])]
         .filter((page) => page >= 1 && page <= lastPage)
         .sort((first, second) => first - second);
@@ -83,7 +84,8 @@ function SortableHeader<TData>({ column, title }: { column: Column<TData>; title
     );
 }
 
-function DataTablePager({ pagination }: { pagination: DataTablePagination }) {
+/** Page summary, page size, and page links, shared by tables and card grids. */
+export function DataTablePager({ pagination }: { pagination: DataTablePagination }) {
     const { currentPage, lastPage, perPage, total, from, to, pageSizes, pageUrl, onPageChange, onPageSizeChange } = pagination;
     const isFirstPage = currentPage <= 1;
     const isLastPage = currentPage >= lastPage;

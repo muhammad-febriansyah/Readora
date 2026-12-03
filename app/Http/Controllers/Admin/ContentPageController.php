@@ -10,11 +10,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveContentPageRequest;
 use App\Models\ContentPage;
 use App\Models\ContentPageTranslation;
+use App\Services\HtmlSanitizer;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,11 +31,14 @@ class ContentPageController extends Controller
      */
     public function index(Request $request, ContentPageType $type): Response
     {
-        $filters = $this->listFilters($request, ['slug', 'published_at', 'updated_at']);
+        $filters = $this->listFilters($request, ['slug', 'published_at', 'updated_at'], [
+            'status' => ['nullable', Rule::in(['draft', 'published'])],
+        ]);
 
         $pages = ContentPage::query()
             ->where('type', $type)
-            ->with('translations:id,content_page_id,locale,title')
+            ->with('translations:id,content_page_id,locale,title,excerpt')
+            ->when($filters['status'], fn ($query, string $status) => $query->where('is_published', $status === 'published'))
             ->when($filters['search'], function ($query, string $search): void {
                 $pattern = $this->likePattern($search);
 
@@ -44,15 +51,22 @@ class ContentPageController extends Controller
             )
             ->paginate($filters['per_page'])
             ->withQueryString()
-            ->through(fn (ContentPage $page): array => [
-                'id' => $page->id,
-                'slug' => $page->slug,
-                'title' => $page->translations->first()->title ?? $page->slug,
-                'locales' => $page->translations->map(fn (ContentPageTranslation $translation): string => $translation->locale->value)->values(),
-                'is_published' => $page->is_published,
-                'is_required' => $page->isRequired(),
-                'updated_at' => $page->updated_at?->toIso8601String(),
-            ]);
+            ->through(function (ContentPage $page): array {
+                $translations = $this->orderedTranslations($page);
+
+                return [
+                    'id' => $page->id,
+                    'slug' => $page->slug,
+                    'title' => $translations->first()->title ?? $page->slug,
+                    'excerpt' => $translations->first()?->excerpt,
+                    'cover_url' => $page->cover_url,
+                    'locales' => $translations->map(fn (ContentPageTranslation $translation): string => $translation->locale->value)->values(),
+                    'is_published' => $page->is_published,
+                    'is_required' => $page->isRequired(),
+                    'published_at' => $page->published_at?->toIso8601String(),
+                    'updated_at' => $page->updated_at?->toIso8601String(),
+                ];
+            });
 
         return Inertia::render('admin/content/index', [
             'type' => ['value' => $type->value, 'label' => $type->label()],
@@ -88,6 +102,36 @@ class ContentPageController extends Controller
     }
 
     /**
+     * Return one content item with its bodies for the detail dialog.
+     */
+    public function show(ContentPageType $type, ContentPage $contentPage, HtmlSanitizer $sanitizer): JsonResponse
+    {
+        abort_unless($contentPage->type === $type, 404);
+
+        $contentPage->load('translations:id,content_page_id,locale,title,excerpt,body');
+
+        return response()->json(['data' => [
+            'id' => $contentPage->id,
+            'slug' => $contentPage->slug,
+            'cover_url' => $contentPage->cover_url,
+            'is_published' => $contentPage->is_published,
+            'published_at' => $contentPage->published_at?->toIso8601String(),
+            'updated_at' => $contentPage->updated_at?->toIso8601String(),
+            'translations' => $this->orderedTranslations($contentPage)->map(function (ContentPageTranslation $translation) use ($sanitizer): array {
+                $body = $sanitizer->clean(HtmlSanitizer::fromPlainText($translation->body)) ?? '';
+
+                return [
+                    'locale' => $translation->locale->value,
+                    'title' => $translation->title,
+                    'excerpt' => $translation->excerpt,
+                    'body' => $body,
+                    'word_count' => count(preg_split('/\s+/u', HtmlSanitizer::toPlainText($body), flags: PREG_SPLIT_NO_EMPTY) ?: []),
+                ];
+            }),
+        ]]);
+    }
+
+    /**
      * Show the form for editing content.
      */
     public function edit(ContentPageType $type, ContentPage $contentPage): Response
@@ -104,7 +148,7 @@ class ContentPageController extends Controller
                 'cover_url' => $contentPage->cover_url,
                 'is_published' => $contentPage->is_published,
                 'is_required' => $contentPage->isRequired(),
-                'translations' => (object) $contentPage->translations->mapWithKeys(fn (ContentPageTranslation $translation): array => [
+                'translations' => (object) $this->orderedTranslations($contentPage)->mapWithKeys(fn (ContentPageTranslation $translation): array => [
                     $translation->locale->value => ['title' => $translation->title, 'excerpt' => $translation->excerpt, 'body' => $translation->body],
                 ])->all(),
             ],
@@ -178,6 +222,18 @@ class ContentPageController extends Controller
         if ($previousCover !== null && $previousCover !== $coverPath) {
             Storage::disk('public')->delete($previousCover);
         }
+    }
+
+    /**
+     * Translations in the order of ContentLocale, so Indonesian comes first. The database order is not stable.
+     *
+     * @return Collection<int, ContentPageTranslation>
+     */
+    private function orderedTranslations(ContentPage $page): Collection
+    {
+        return $page->translations
+            ->sortBy(fn (ContentPageTranslation $translation): int|false => array_search($translation->locale, ContentLocale::cases(), true))
+            ->values();
     }
 
     /**
