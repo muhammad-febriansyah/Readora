@@ -32,14 +32,14 @@ return [
     |--------------------------------------------------------------------------
     |
     | Sent to the app on startup. A build older than the minimum version must
-    | ask the reader to update from the store before it continues.
+    | ask the reader to update from the store before it continues. Android
+    | learns about newer optional versions from Google Play itself.
     |
     */
 
     'app' => [
         'android' => [
             'minimum_version' => env('READORA_ANDROID_MINIMUM_VERSION', '1.0.0'),
-            'latest_version' => env('READORA_ANDROID_LATEST_VERSION', '1.0.0'),
             'store_url' => env('READORA_ANDROID_STORE_URL'),
         ],
         'ios' => [

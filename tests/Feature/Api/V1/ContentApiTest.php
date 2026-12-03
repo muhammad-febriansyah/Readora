@@ -290,16 +290,18 @@ test('key points are shown to everyone but the closing reflection only to full r
 
 test('settings tell the app which versions are still supported', function () {
     config([
-        'readora.app.android' => ['minimum_version' => '1.2.0', 'latest_version' => '1.4.0', 'store_url' => 'https://play.google.com/store/apps/details?id=test'],
+        'readora.app.android' => ['minimum_version' => '1.2.0', 'store_url' => 'https://play.google.com/store/apps/details?id=test'],
         'readora.app.ios.minimum_version' => '1.3.0',
+        'readora.app.ios.latest_version' => '1.4.0',
     ]);
 
     $this->getJson(route('api.v1.settings'))
         ->assertOk()
         ->assertJsonPath('data.app.android.minimum_version', '1.2.0')
-        ->assertJsonPath('data.app.android.latest_version', '1.4.0')
+        ->assertJsonMissingPath('data.app.android.latest_version')
         ->assertJsonPath('data.app.android.store_url', 'https://play.google.com/store/apps/details?id=test')
-        ->assertJsonPath('data.app.ios.minimum_version', '1.3.0');
+        ->assertJsonPath('data.app.ios.minimum_version', '1.3.0')
+        ->assertJsonPath('data.app.ios.latest_version', '1.4.0');
 });
 
 test('settings give the app the site identity an admin saved', function () {
